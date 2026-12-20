@@ -1,5 +1,7 @@
 /// 应用核心常量配置
 library;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AppConstants {
@@ -49,6 +51,98 @@ class AppConstants {
 
 /// 环境变量配置（从 .env 文件读取）
 class EnvConfig {
+  // Debug opt-in only. Release always uses Ocean and never falls back to client Coze.
+  static const useClientCoze =
+      kDebugMode && bool.fromEnvironment('USE_CLIENT_COZE');
+
+  /// Read only explicitly allowed --dart-define keys. Never package .env as an asset.
+  static void initialize() {
+    const values = {
+      if (kDebugMode) 'MOCK_API': String.fromEnvironment('MOCK_API'),
+      if (kDebugMode) 'MOCK_PRO': String.fromEnvironment('MOCK_PRO'),
+      'DOUBAO_ASR_APP_KEY': String.fromEnvironment('DOUBAO_ASR_APP_KEY'),
+      'DOUBAO_ASR_ACCESS_KEY': String.fromEnvironment('DOUBAO_ASR_ACCESS_KEY'),
+      'DOUBAO_ASR_RESOURCE_ID':
+          String.fromEnvironment('DOUBAO_ASR_RESOURCE_ID'),
+      'OCEAN_API_BASE_URL': String.fromEnvironment('OCEAN_API_BASE_URL'),
+      if (kDebugMode)
+        'DOUBAO_LLM_API_KEY': String.fromEnvironment('DOUBAO_LLM_API_KEY'),
+      'DOUBAO_MODEL_ID': String.fromEnvironment('DOUBAO_MODEL_ID'),
+      if (useClientCoze)
+        'COZE_API_TOKEN': String.fromEnvironment('COZE_API_TOKEN'),
+      if (useClientCoze)
+        'COZE_BASE_URL': String.fromEnvironment('COZE_BASE_URL'),
+      if (useClientCoze)
+        'COZE_PROJECT_ID': String.fromEnvironment('COZE_PROJECT_ID'),
+      if (useClientCoze) 'COZE_BOT_ID': String.fromEnvironment('COZE_BOT_ID'),
+      if (useClientCoze)
+        'COZE_INSIGHT_API_TOKEN':
+            String.fromEnvironment('COZE_INSIGHT_API_TOKEN'),
+      if (useClientCoze)
+        'COZE_INSIGHT_BASE_URL':
+            String.fromEnvironment('COZE_INSIGHT_BASE_URL'),
+      if (useClientCoze)
+        'COZE_INSIGHT_PROJECT_ID':
+            String.fromEnvironment('COZE_INSIGHT_PROJECT_ID'),
+      if (useClientCoze)
+        'COZE_DAILY_SUMMARY_API_TOKEN':
+            String.fromEnvironment('COZE_DAILY_SUMMARY_API_TOKEN'),
+      if (useClientCoze)
+        'COZE_DAILY_SUMMARY_BASE_URL':
+            String.fromEnvironment('COZE_DAILY_SUMMARY_BASE_URL'),
+      if (useClientCoze)
+        'COZE_DAILY_SUMMARY_PROJECT_ID':
+            String.fromEnvironment('COZE_DAILY_SUMMARY_PROJECT_ID'),
+      if (useClientCoze)
+        'COZE_DEEP_ANALYSIS_API_TOKEN':
+            String.fromEnvironment('COZE_DEEP_ANALYSIS_API_TOKEN'),
+      if (useClientCoze)
+        'COZE_DEEP_ANALYSIS_BASE_URL':
+            String.fromEnvironment('COZE_DEEP_ANALYSIS_BASE_URL'),
+      if (useClientCoze)
+        'COZE_DEEP_ANALYSIS_PROJECT_ID':
+            String.fromEnvironment('COZE_DEEP_ANALYSIS_PROJECT_ID'),
+      if (useClientCoze)
+        'COZE_DEEP_CBT_API_TOKEN':
+            String.fromEnvironment('COZE_DEEP_CBT_API_TOKEN'),
+      if (useClientCoze)
+        'COZE_DEEP_CBT_BASE_URL':
+            String.fromEnvironment('COZE_DEEP_CBT_BASE_URL'),
+      if (useClientCoze)
+        'COZE_DEEP_CBT_PROJECT_ID':
+            String.fromEnvironment('COZE_DEEP_CBT_PROJECT_ID'),
+      if (useClientCoze)
+        'COZE_DEEP_ACT_API_TOKEN':
+            String.fromEnvironment('COZE_DEEP_ACT_API_TOKEN'),
+      if (useClientCoze)
+        'COZE_DEEP_ACT_BASE_URL':
+            String.fromEnvironment('COZE_DEEP_ACT_BASE_URL'),
+      if (useClientCoze)
+        'COZE_DEEP_ACT_PROJECT_ID':
+            String.fromEnvironment('COZE_DEEP_ACT_PROJECT_ID'),
+      if (useClientCoze)
+        'COZE_DEEP_DBT_API_TOKEN':
+            String.fromEnvironment('COZE_DEEP_DBT_API_TOKEN'),
+      if (useClientCoze)
+        'COZE_DEEP_DBT_BASE_URL':
+            String.fromEnvironment('COZE_DEEP_DBT_BASE_URL'),
+      if (useClientCoze)
+        'COZE_DEEP_DBT_PROJECT_ID':
+            String.fromEnvironment('COZE_DEEP_DBT_PROJECT_ID'),
+      if (useClientCoze)
+        'COZE_DEEP_BA_API_TOKEN':
+            String.fromEnvironment('COZE_DEEP_BA_API_TOKEN'),
+      if (useClientCoze)
+        'COZE_DEEP_BA_BASE_URL':
+            String.fromEnvironment('COZE_DEEP_BA_BASE_URL'),
+      if (useClientCoze)
+        'COZE_DEEP_BA_PROJECT_ID':
+            String.fromEnvironment('COZE_DEEP_BA_PROJECT_ID'),
+    };
+    dotenv.testLoad(
+        mergeWith: Map.of(values)..removeWhere((_, value) => value.isEmpty));
+  }
+
   static bool get isMockApiEnabled =>
       dotenv.get('MOCK_API', fallback: 'false').trim().toLowerCase() == 'true';
 
@@ -62,9 +156,9 @@ class EnvConfig {
   static String get doubaoAsrAccessKey =>
       dotenv.get('DOUBAO_ASR_ACCESS_KEY', fallback: '').trim();
 
-  static String get doubaoAsrResourceId =>
-      dotenv.get('DOUBAO_ASR_RESOURCE_ID',
-          fallback: 'volc.seedasr.sauc.duration').trim(); // 豆包2.0小时版
+  static String get doubaoAsrResourceId => dotenv
+      .get('DOUBAO_ASR_RESOURCE_ID', fallback: 'volc.seedasr.sauc.duration')
+      .trim(); // 豆包2.0小时版
 
   static String get oceanApiBaseUrl => dotenv
       .get('OCEAN_API_BASE_URL', fallback: AppConstants.defaultOceanApiBaseUrl)
@@ -81,41 +175,48 @@ class EnvConfig {
   static String get cozeApiToken =>
       dotenv.get('COZE_API_TOKEN', fallback: '').trim();
 
-  static String get cozeBaseUrl =>
-      dotenv.get('COZE_BASE_URL', fallback: 'https://qfcvbpvr72.coze.site').trim();
+  static String get cozeBaseUrl => dotenv
+      .get('COZE_BASE_URL', fallback: 'https://qfcvbpvr72.coze.site')
+      .trim();
 
   static String get cozeProjectId =>
       dotenv.get('COZE_PROJECT_ID', fallback: '').trim();
 
-  static String get cozeBotId =>
-      dotenv.get('COZE_BOT_ID', fallback: '').trim();
+  static String get cozeBotId => dotenv.get('COZE_BOT_ID', fallback: '').trim();
 
   // Coze 洞察智能体配置（独立的 Token 和 URL）
   static String get cozeInsightApiToken =>
       dotenv.get('COZE_INSIGHT_API_TOKEN', fallback: '').trim();
 
-  static String get cozeInsightBaseUrl =>
-      dotenv.get('COZE_INSIGHT_BASE_URL', fallback: 'https://3my47k2yw9.coze.site').trim();
+  static String get cozeInsightBaseUrl => dotenv
+      .get('COZE_INSIGHT_BASE_URL', fallback: 'https://3my47k2yw9.coze.site')
+      .trim();
 
-  static String get cozeInsightProjectId =>
-      dotenv.get('COZE_INSIGHT_PROJECT_ID', fallback: '7600361830606815268').trim();
+  static String get cozeInsightProjectId => dotenv
+      .get('COZE_INSIGHT_PROJECT_ID', fallback: '7600361830606815268')
+      .trim();
 
   // Coze 日总结智能体配置
   static String get cozeDailySummaryApiToken =>
-      dotenv.get('COZE_DAILY_SUMMARY_API_TOKEN', fallback: 'eyJhbGciOiJSUzI1NiIsImtpZCI6Ijk0MTc4MjA4LTg3ZjUtNDNlMS1hNzNlLWIyYjE2ZDg2ZGYzMyJ9.eyJpc3MiOiJodHRwczovL2FwaS5jb3plLmNuIiwiYXVkIjpbImdYZEpPREFPZ0Zia29oWjl3dHZzRmtyTU1UUlFTdmdvIl0sImV4cCI6ODIxMDI2Njg3Njc5OSwiaWF0IjoxNzcyMDE2MzA0LCJzdWIiOiJzcGlmZmU6Ly9hcGkuY296ZS5jbi93b3JrbG9hZF9pZGVudGl0eS9pZDo3NjEwNzIzNzYxNTU3MzQwMjAyIiwic3JjIjoiaW5ib3VuZF9hdXRoX2FjY2Vzc190b2tlbl9pZDo3NjEwNzUyMDc2OTEzNTczODk0In0.AndWEYHD41EM_eez7NDAs-MIHy3K0ALKbaVjAZVl8_Gt8yv6tEmukcuFhyo7CbTJErFT6hsKo8SdmE_9LxSwDlwEN569CP1moYZ6KULSTubR9QpF-t-1Rw-e5SV-DNBLioWzzyKyBxqMM4yhqpRGvVUnBzxjq2UyNLI3o8HV0ETB7j1O7s-0DeOSGisPKhmgkWBUauOGFnJo-VKdXworhMfBJn1M5y5jbr2xxil7o7GJUYYV4oCE1ABT4wLjnLKMp6PVkIfc62JzRkfjam0TV_5DEhvfDMUCDsrmM6-RIpdSowlpJlN-9BtuvR8u8UxeqgIN33Nm7k3y3iSVlkoSOg').trim();
+      dotenv.get('COZE_DAILY_SUMMARY_API_TOKEN', fallback: '').trim();
 
-  static String get cozeDailySummaryBaseUrl =>
-      dotenv.get('COZE_DAILY_SUMMARY_BASE_URL', fallback: 'https://6n23cqs4qb.coze.site').trim();
+  static String get cozeDailySummaryBaseUrl => dotenv
+      .get('COZE_DAILY_SUMMARY_BASE_URL',
+          fallback: 'https://6n23cqs4qb.coze.site')
+      .trim();
 
-  static String get cozeDailySummaryProjectId =>
-      dotenv.get('COZE_DAILY_SUMMARY_PROJECT_ID', fallback: '7610722093646233641').trim();
+  static String get cozeDailySummaryProjectId => dotenv
+      .get('COZE_DAILY_SUMMARY_PROJECT_ID', fallback: '7610722093646233641')
+      .trim();
 
   // Coze 深入分析智能体配置（自我关怀与滋养，token 只放 .env，不在源码留 fallback）
   static String get cozeDeepAnalysisApiToken =>
       dotenv.get('COZE_DEEP_ANALYSIS_API_TOKEN', fallback: '').trim();
 
-  static String get cozeDeepAnalysisBaseUrl =>
-      dotenv.get('COZE_DEEP_ANALYSIS_BASE_URL', fallback: 'https://fq5dmj28t8.coze.site').trim();
+  static String get cozeDeepAnalysisBaseUrl => dotenv
+      .get('COZE_DEEP_ANALYSIS_BASE_URL',
+          fallback: 'https://fq5dmj28t8.coze.site')
+      .trim();
 
   static String get cozeDeepAnalysisProjectId =>
       dotenv.get('COZE_DEEP_ANALYSIS_PROJECT_ID', fallback: '').trim();
@@ -123,33 +224,31 @@ class EnvConfig {
   /// 验证配置是否完整
   static bool get isConfigured {
     return doubaoAsrAppKey.isNotEmpty &&
-           doubaoAsrAccessKey.isNotEmpty &&
-           doubaoLlmApiKey.isNotEmpty &&
-           doubaoModelId.isNotEmpty;
+        doubaoAsrAccessKey.isNotEmpty &&
+        doubaoLlmApiKey.isNotEmpty &&
+        doubaoModelId.isNotEmpty;
   }
 
   /// 验证 Coze AI 配置是否完整（只需要 API Token 和 Project ID）
   static bool get isCozeConfigured {
-    return cozeApiToken.isNotEmpty &&
-           cozeProjectId.isNotEmpty;
+    return cozeApiToken.isNotEmpty && cozeProjectId.isNotEmpty;
   }
 
   /// 验证洞察智能体配置是否完整
   static bool get isInsightConfigured {
-    return cozeInsightApiToken.isNotEmpty &&
-           cozeInsightProjectId.isNotEmpty;
+    return cozeInsightApiToken.isNotEmpty && cozeInsightProjectId.isNotEmpty;
   }
 
   /// 验证日总结智能体配置是否完整
   static bool get isDailySummaryConfigured {
     return cozeDailySummaryApiToken.isNotEmpty &&
-           cozeDailySummaryProjectId.isNotEmpty;
+        cozeDailySummaryProjectId.isNotEmpty;
   }
 
   /// 验证深入分析智能体（自我关怀与滋养）配置是否完整
   static bool get isDeepAnalysisConfigured {
     return cozeDeepAnalysisApiToken.isNotEmpty &&
-           cozeDeepAnalysisProjectId.isNotEmpty;
+        cozeDeepAnalysisProjectId.isNotEmpty;
   }
 
   /// 按深入分析方法查询智能体配置（一方法一智能体）
@@ -208,10 +307,10 @@ class EnvConfig {
   /// 获取配置状态信息（用于调试）
   static Map<String, dynamic> getConfigStatus() {
     return {
-      'doubaoAsrAppKey': doubaoAsrAppKey.isEmpty ? '未配置' : '已配置 (${doubaoAsrAppKey.substring(0, 8)}...)',
-      'doubaoAsrAccessKey': doubaoAsrAccessKey.isEmpty ? '未配置' : '已配置 (${doubaoAsrAccessKey.substring(0, 8)}...)',
+      'doubaoAsrAppKey': doubaoAsrAppKey.isEmpty ? '未配置' : '已配置',
+      'doubaoAsrAccessKey': doubaoAsrAccessKey.isEmpty ? '未配置' : '已配置',
       'doubaoAsrResourceId': doubaoAsrResourceId,
-      'doubaoLlmApiKey': doubaoLlmApiKey.isEmpty ? '未配置' : '已配置 (${doubaoLlmApiKey.substring(0, 8)}...)',
+      'doubaoLlmApiKey': doubaoLlmApiKey.isEmpty ? '未配置' : '已配置',
       'doubaoModelId': doubaoModelId,
       'isConfigured': isConfigured,
     };

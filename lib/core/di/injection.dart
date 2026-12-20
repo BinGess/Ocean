@@ -77,7 +77,8 @@ Future<void> configureDependencies() async {
 
   // Coze AI 服务（智能体）
   getIt.registerLazySingleton<CozeAIService>(
-    () => CozeAIService(),
+    () => CozeAIService(
+        auth: getIt<AIAuthService>(), ocean: getIt<OceanApiClient>()),
   );
 
   getIt.registerLazySingleton<OceanTokenStore>(
@@ -191,6 +192,7 @@ Future<void> configureDependencies() async {
   // AI 仓储
   getIt.registerLazySingleton<AIRepository>(
     () => AIRepositoryImpl(
+      auth: getIt<AIAuthService>(),
       doubaoDataSource: getIt<DoubaoDataSource>(),
       cozeAIService: getIt<CozeAIService>(),
     ),
@@ -239,6 +241,7 @@ Future<void> configureDependencies() async {
   // 日总结服务
   getIt.registerLazySingleton<DailySummaryService>(
     () => DailySummaryService(
+      auth: getIt<AIAuthService>(),
       database: getIt<HiveDatabase>(),
       cozeAIService: getIt<CozeAIService>(),
       userDataApi: getIt<OceanApiClient>(),

@@ -6,7 +6,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'core/constants/app_constants.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
@@ -40,14 +40,7 @@ import 'data/datasources/local/hive_database.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 加载环境变量
-  try {
-    await dotenv.load(fileName: '.env');
-    debugPrint('✅ 环境变量已加载');
-  } catch (e) {
-    debugPrint('⚠️ 加载 .env 文件失败: $e');
-    debugPrint('⚠️ 应用将使用默认配置运行');
-  }
+  EnvConfig.initialize();
 
   // 初始化依赖注入
   await configureDependencies();

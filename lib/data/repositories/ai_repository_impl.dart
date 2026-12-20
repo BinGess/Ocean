@@ -2,6 +2,7 @@
 /// 使用豆包 API 进行语音识别和 NVC 分析
 library;
 
+import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/nvc_analysis.dart';
@@ -16,13 +17,20 @@ class AIRepositoryImpl implements AIRepository {
   final DoubaoDataSource doubaoDataSource;
   final CozeAIService? cozeAIService;
 
+  final AIAuthService auth;
+  Future<void> _checkConsent() async {
+    if (!await auth.isAuthorized) throw StateError("ai_authorization_required");
+  }
+
   AIRepositoryImpl({
+    required this.auth,
     required this.doubaoDataSource,
     this.cozeAIService,
   });
 
   @override
   Future<String> transcribeAudioFile(String audioPath) async {
+    await _checkConsent();
     if (kDebugMode && EnvConfig.isMockApiEnabled) {
       debugPrint('AIRepository: 使用本地 Mock 转写结果');
       return _buildMockTranscription();
@@ -38,6 +46,7 @@ class AIRepositoryImpl implements AIRepository {
       final audioBytes = await audioFile.readAsBytes();
 
       // 调用转写服务
+      await _checkConsent();
       return await doubaoDataSource.transcribeAudio(
         audioData: Uint8List.fromList(audioBytes),
         appKey: EnvConfig.doubaoAsrAppKey,
@@ -52,6 +61,7 @@ class AIRepositoryImpl implements AIRepository {
 
   @override
   Future<String> transcribeAudioStream(Stream<List<int>> audioStream) async {
+    await _checkConsent();
     if (kDebugMode && EnvConfig.isMockApiEnabled) {
       debugPrint('AIRepository: 使用本地 Mock 流式转写结果');
       return _buildMockTranscription();
@@ -69,6 +79,7 @@ class AIRepositoryImpl implements AIRepository {
       }
 
       // 转写音频
+      await _checkConsent();
       return await doubaoDataSource.transcribeAudio(
         audioData: Uint8List.fromList(audioData),
         appKey: EnvConfig.doubaoAsrAppKey,
@@ -83,6 +94,7 @@ class AIRepositoryImpl implements AIRepository {
 
   @override
   Future<NVCAnalysis> analyzeWithNVC(String transcription) async {
+    await _checkConsent();
     if (kDebugMode && EnvConfig.isMockApiEnabled) {
       debugPrint('AIRepository: 使用本地 Mock NVC 分析');
       return _buildMockNVCAnalysis(transcription);
@@ -90,6 +102,9 @@ class AIRepositoryImpl implements AIRepository {
 
     Exception? lastError;
 
+    if (!EnvConfig.useClientCoze) {
+      return cozeAIService!.analyzeNVC(transcription);
+    }
     // 优先使用 Coze AI 进行 NVC 洞察
     if (cozeAIService != null && EnvConfig.isCozeConfigured) {
       try {
@@ -104,6 +119,7 @@ class AIRepositoryImpl implements AIRepository {
 
     // 降级：使用豆包 LLM
     try {
+      await _checkConsent();
       final result = await doubaoDataSource.analyzeWithNVC(
         transcription: transcription,
       );
@@ -133,7 +149,10 @@ class AIRepositoryImpl implements AIRepository {
   @override
   Future<List<String>> identifyNeeds(String transcription) async {
     try {
-      final result = await doubaoDataSource.recommendNeeds(moods: [transcription]);
+      if (!EnvConfig.useClientCoze) return [];
+      await _checkConsent();
+      final result =
+          await doubaoDataSource.recommendNeeds(moods: [transcription]);
       return result;
     } catch (e) {
       return [];

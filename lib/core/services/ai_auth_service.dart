@@ -89,11 +89,10 @@ class AIAuthService {
 
   /// 撤销授权
   Future<void> revoke() async {
+    _isAuthorized = false;
+    _authStateController.add(false);
     try {
       await _secureStorage.write(key: _keyAIAuthStatus, value: 'false');
-
-      _isAuthorized = false;
-      _authStateController.add(false);
 
       debugPrint('AIAuthService: 授权已撤销');
     } catch (e) {

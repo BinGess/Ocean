@@ -2,6 +2,7 @@
 /// 用于首次使用AI功能时请求用户授权
 library;
 
+import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,6 +10,14 @@ import '../../core/theme/app_typography.dart';
 
 class AIAuthDialog extends StatelessWidget {
   const AIAuthDialog({super.key});
+
+  static Future<bool> ensure(
+      BuildContext context, AIAuthService service) async {
+    if (await service.isAuthorized) return true;
+    if (!context.mounted || await show(context: context) != true) return false;
+    await service.grant();
+    return service.isAuthorized;
+  }
 
   /// 显示授权对话框（带模糊背景，底部弹出）
   static Future<bool?> show({required BuildContext context}) {

@@ -646,6 +646,103 @@ class OceanApiClient
     return Map<String, dynamic>.from(response.data ?? const {});
   }
 
+  // Guest credentials stay in memory and never enter the account token store.
+  ({String token, DateTime expires})? _guest;
+  Future<String>? _issuingGuest;
+
+  Future<String> _guestToken() {
+    final cached = _guest;
+    if (cached != null &&
+        cached.expires
+            .isAfter(DateTime.now().add(const Duration(seconds: 30)))) {
+      return Future.value(cached.token);
+    }
+    return _issuingGuest ??=
+        _issueGuest().whenComplete(() => _issuingGuest = null);
+  }
+
+  Future<String> _issueGuest() async {
+    // The account APIs set a shared Authorization header. Strip it on this
+    // request only, including when signing out and immediately using AI.
+    final options = Options(method: 'POST', followRedirects: false).compose(
+        _dio.options, '/api/v1/ai/guest-token',
+        data: const <String, dynamic>{});
+    options.headers
+        .removeWhere((name, _) => name.toLowerCase() == 'authorization');
+    final response = await _dio.fetch<Map<String, dynamic>>(options);
+    final token = response.data?['guestToken'];
+    final expiry =
+        DateTime.tryParse(response.data?['expiresAt']?.toString() ?? '');
+    if (token is! String ||
+        !token.startsWith('guest_') ||
+        expiry == null ||
+        !expiry.isAfter(DateTime.now())) {
+      throw const OceanAuthException('Invalid guest credentials');
+    }
+    _guest = (token: token, expires: expiry);
+    return token;
+  }
+
+  Future<Map<String, dynamic>> postAI(String path, Map<String, dynamic> body,
+      Future<bool> Function() authorized) async {
+    if (!const {'ai/nvc', 'ai/daily-summary', 'ai/deep-analysis'}
+        .contains(path)) {
+      throw ArgumentError.value(path, 'path');
+    }
+    final initial = await tokenStore.readTokens();
+    final owner = initial?.userId ?? initial?.phone ?? initial?.email;
+    Future<OceanAuthTokens?> checkAccess() async {
+      if (!await authorized()) throw StateError('ai_authorization_required');
+      final current = await tokenStore.readTokens();
+      if ((initial == null) != (current == null) ||
+          owner != (current?.userId ?? current?.phone ?? current?.email)) {
+        throw const OceanAuthException('Account changed during analysis');
+      }
+      return current;
+    }
+
+    Future<Response<Map<String, dynamic>>> send(String token) =>
+        _dio.post<Map<String, dynamic>>('/api/v1/$path',
+            data: body,
+            options: Options(
+                followRedirects: false,
+                headers: {'Authorization': 'Bearer $token'}));
+
+    Future<Response<Map<String, dynamic>>> guestRequest(
+        {bool retry = true}) async {
+      await checkAccess();
+      final token = await _guestToken();
+      await checkAccess();
+      try {
+        return await send(token);
+      } on DioException catch (error) {
+        if (error.response?.statusCode != 401) rethrow;
+        if (_guest?.token == token) _guest = null;
+        if (!retry) rethrow;
+        return guestRequest(retry: false);
+      }
+    }
+
+    try {
+      final response = initial == null
+          ? await guestRequest()
+          : await _authorizedRequest<Map<String, dynamic>>(() async {
+              final access = (await checkAccess())?.accessToken;
+              if (access == null) {
+                throw const OceanAuthException('Missing access token');
+              }
+              return send(access);
+            });
+      await checkAccess();
+      if (response.data == null) {
+        throw const FormatException('Empty AI response');
+      }
+      return response.data!;
+    } on DioException catch (error) {
+      throw OceanApiException.fromDio(error);
+    }
+  }
+
   Future<Response<T>> _authorizedRequest<T>(
     Future<Response<T>> Function() request, {
     bool hasRetried = false,

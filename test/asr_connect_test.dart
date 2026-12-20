@@ -3,27 +3,16 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mindflow/core/network/doubao_asr_client.dart';
 import 'package:mindflow/core/constants/app_constants.dart';
 
 void main() {
   test('ASR WebSocket Connection Integration Test', () async {
-    // 1. Load environment variables
-    try {
-      await dotenv.load(fileName: ".env");
-    } catch (e) {
-      print('Warning: Could not load .env file. Ensure it exists in project root.');
-      print('Error: $e');
-      return; // Skip test if .env is missing
-    }
-
-    if (!EnvConfig.isConfigured) {
-      print('Skipping test: Missing API keys in .env');
-      print('Status: ${EnvConfig.getConfigStatus()}');
-      return;
-    }
-
+    EnvConfig.initialize();
+    expect(
+        EnvConfig.doubaoAsrAppKey.isNotEmpty &&
+            EnvConfig.doubaoAsrAccessKey.isNotEmpty,
+        isTrue);
     print('Starting ASR Connection Test...');
     print('Endpoint: ${AppConstants.doubaoAsrEndpoint}');
     print('Cluster ID: ${EnvConfig.doubaoAsrResourceId}');
@@ -44,7 +33,9 @@ void main() {
 
         if (!response.success) {
           hasError = true;
-          if (!completer.isCompleted) completer.completeError('ASR Error: ${response.error}');
+          if (!completer.isCompleted) {
+            completer.completeError('ASR Error: ${response.error}');
+          }
         } else {
           // Received a valid response (even if empty text)
           if (!completer.isCompleted) completer.complete();
@@ -71,8 +62,8 @@ void main() {
       // Sending in chunks
       print('Sending silent audio...');
       const chunkSize = 6400; // 200ms
-      final silence = Uint8List(chunkSize); 
-      
+      final silence = Uint8List(chunkSize);
+
       for (int i = 0; i < 5; i++) {
         await client.sendAudio(silence);
         await Future.delayed(const Duration(milliseconds: 200));
@@ -82,18 +73,19 @@ void main() {
       print('Finished sending audio.');
 
       // Wait for response or timeout
-      await completer.future.timeout(const Duration(seconds: 10), onTimeout: () {
+      await completer.future.timeout(const Duration(seconds: 10),
+          onTimeout: () {
         if (!hasError) {
-          print('Timeout waiting for response. This might be normal if silence yielded no result.');
+          print(
+              'Timeout waiting for response. This might be normal if silence yielded no result.');
           // Consider success if no error occurred during connection and sending
-          return; 
+          return;
         } else {
-           throw TimeoutException('Timed out waiting for successful response');
+          throw TimeoutException('Timed out waiting for successful response');
         }
       });
 
       print('Test Completed Successfully.');
-
     } catch (e) {
       print('Test Failed: $e');
       rethrow;
@@ -102,5 +94,5 @@ void main() {
       await client.disconnect();
       client.dispose();
     }
-  });
+  }, skip: !const bool.fromEnvironment('RUN_LIVE_ASR'));
 }

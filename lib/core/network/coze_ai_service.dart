@@ -7,6 +7,8 @@
 /// - 灵活的JSON解析
 library;
 
+import 'package:mindflow/core/services/ai_auth_service.dart';
+import 'package:mindflow/core/network/ocean_api_client.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -21,8 +23,19 @@ class CozeAIService {
   final Dio _dio;
   final Uuid _uuid = const Uuid();
 
-  CozeAIService({Dio? dio}) : _dio = dio ?? Dio() {
-    _configureDio();
+  final OceanApiClient? ocean;
+  final AIAuthService? auth;
+  Future<void> _checkConsent() async {
+    if (await auth?.isAuthorized != true) {
+      throw StateError('ai_authorization_required');
+    }
+  }
+
+  Future<Map<String, dynamic>> _proxy(String name, Map<String, dynamic> body) =>
+      ocean!.postAI('ai/$name', body, () => auth!.isAuthorized);
+
+  CozeAIService({Dio? dio, this.ocean, this.auth}) : _dio = dio ?? Dio() {
+    if (EnvConfig.useClientCoze) _configureDio();
   }
 
   /// 配置 Dio 客户端
@@ -34,13 +47,6 @@ class CozeAIService {
       'Authorization': 'Bearer ${EnvConfig.cozeApiToken}',
       'Content-Type': 'application/json',
     };
-
-    // 添加日志拦截器（仅开发环境）
-    _dio.interceptors.add(LogInterceptor(
-      requestBody: true,
-      responseBody: false, // SSE响应太大，不记录
-      logPrint: (obj) => print('CozeAI: $obj'),
-    ));
   }
 
   /// NVC 洞察分析
@@ -54,6 +60,11 @@ class CozeAIService {
   Future<NVCAnalysis> analyzeNVC(String transcription,
       {int maxRetries = 2}) async {
     // 检查配置（只需要 Token 和 Project ID）
+    await _checkConsent();
+    if (!EnvConfig.useClientCoze) {
+      return NVCAnalysis.fromJson(
+          await _proxy('nvc', {'transcription': transcription}));
+    }
     if (EnvConfig.cozeApiToken.isEmpty || EnvConfig.cozeProjectId.isEmpty) {
       throw CozeAPIException(
         'Coze AI 配置未完成，请在 .env 文件中配置 COZE_API_TOKEN 和 COZE_PROJECT_ID',
@@ -69,40 +80,28 @@ class CozeAIService {
       );
     }
 
-    print('🤖 CozeAI: 开始NVC分析，文本长度: ${userInput.length}');
-
     CozeAPIException? lastError;
 
     for (int attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         if (attempt > 0) {
-          print('🔄 CozeAI: 第 $attempt 次重试...');
           // 短暂延迟后重试
           await Future.delayed(Duration(milliseconds: 500 * attempt));
         }
 
         // 调用 Coze API
+        await _checkConsent();
         final responseText = await _callCozeAPI(userInput);
-
-        print('✅ CozeAI: 收到AI响应，长度: ${responseText.length}');
-        print('📝 CozeAI: AI原始响应内容:\n$responseText');
 
         // 解析响应
         final nvcAnalysis = _parseNVCResponse(responseText, transcription);
 
-        print('✅ CozeAI: NVC分析完成');
-        print('📊 CozeAI: 解析结果 - 观察: ${nvcAnalysis.observation}');
-        print('📊 CozeAI: 解析结果 - 感受: ${nvcAnalysis.feelings}');
-        print('📊 CozeAI: 解析结果 - 需要: ${nvcAnalysis.needs}');
-        print('📊 CozeAI: 解析结果 - 请求: ${nvcAnalysis.request}');
-        print('📊 CozeAI: 解析结果 - AI洞察: ${nvcAnalysis.insight}');
         return nvcAnalysis;
       } on CozeAPIException catch (e) {
         lastError = e;
         // 对于服务错误（5xx错误码），尝试重试
         if (e.code?.startsWith('SERVICE_ERROR') == true &&
             attempt < maxRetries) {
-          print('⚠️ CozeAI: 服务暂时不可用，准备重试 (${attempt + 1}/$maxRetries)');
           continue;
         }
         // 其他错误或已用完重试次数，直接抛出
@@ -113,7 +112,6 @@ class CozeAIService {
         if ((e.type == DioExceptionType.connectionTimeout ||
                 e.type == DioExceptionType.receiveTimeout) &&
             attempt < maxRetries) {
-          print('⚠️ CozeAI: 网络超时，准备重试 (${attempt + 1}/$maxRetries)');
           continue;
         }
         throw lastError;
@@ -145,8 +143,6 @@ class CozeAIService {
       );
     }
 
-    print('🔄 CozeAI: 发送请求，session_id: $sessionId');
-
     final response = await _dio.post(
       '/stream_run',
       data: {
@@ -171,7 +167,6 @@ class CozeAIService {
     if (response.statusCode == 200 && response.data is ResponseBody) {
       // 解析SSE流
       final streamText = await utf8.decoder.bind(response.data.stream).join();
-      print('📥 CozeAI: 收到流式响应，长度: ${streamText.length}');
 
       final answer = _extractAnswerFromSSE(streamText);
       return answer.isNotEmpty ? answer : streamText;
@@ -189,9 +184,6 @@ class CozeAIService {
     final buffer = StringBuffer();
     final lines = streamText.split(RegExp(r'\r?\n'));
 
-    int eventCount = 0;
-    int answerEventCount = 0;
-
     for (final line in lines) {
       final trimmed = line.trim();
 
@@ -203,7 +195,6 @@ class CozeAIService {
 
       try {
         final jsonData = jsonDecode(data) as Map<String, dynamic>;
-        eventCount++;
 
         final eventType = jsonData['type'] ?? 'unknown';
 
@@ -217,8 +208,6 @@ class CozeAIService {
 
             // 如果有错误码且不是成功码，抛出异常
             if (errorCode != null && errorCode != '0' && errorCode.isNotEmpty) {
-              print(
-                  '⚠️ CozeAI: SSE流中检测到服务端错误: code=$errorCode, message=$errorMessage');
               throw CozeAPIException(
                 '服务暂时不可用，请稍后重试',
                 code: 'SERVICE_ERROR_$errorCode',
@@ -230,7 +219,6 @@ class CozeAIService {
 
         // 只有answer类型的事件才包含实际内容
         if (eventType == 'answer') {
-          answerEventCount++;
           final answer = _tryExtractAnswer(jsonData);
 
           if (answer != null && answer.isNotEmpty) {
@@ -248,8 +236,6 @@ class CozeAIService {
     }
 
     final result = buffer.toString();
-    print(
-        '✅ CozeAI: SSE解析完成: $eventCount个事件, $answerEventCount个answer事件, 提取${result.length}字符');
 
     return result;
   }
@@ -281,16 +267,11 @@ class CozeAIService {
     try {
       // 尝试从响应中提取JSON（可能被markdown代码块包裹）
       final jsonText = _extractJsonFromText(responseText);
-      print('🔍 CozeAI: 提取的JSON文本:\n$jsonText');
 
       final jsonData = jsonDecode(jsonText) as Map<String, dynamic>;
-      print('🔍 CozeAI: 解析的JSON对象: $jsonData');
 
       return _parseFlexibleNVCJson(jsonData, originalText);
     } catch (e) {
-      print('⚠️ CozeAI: JSON解析失败: $e');
-      print('⚠️ CozeAI: 原始响应文本: $responseText');
-
       // 检查响应是否包含错误信息
       if (responseText.contains('503003') ||
           responseText.contains('数据库连接') ||
@@ -352,6 +333,10 @@ class CozeAIService {
     String weekRange,
   ) async {
     // 检查配置（洞察智能体使用独立的 Token）
+    await _checkConsent();
+    if (!EnvConfig.useClientCoze) {
+      throw UnsupportedError('Reports are generated by Ocean');
+    }
     if (EnvConfig.cozeInsightApiToken.isEmpty ||
         EnvConfig.cozeInsightProjectId.isEmpty) {
       throw CozeAPIException(
@@ -366,8 +351,6 @@ class CozeAIService {
         code: 'NO_RECORDS',
       );
     }
-
-    print('🔮 CozeAI: 开始生成洞察，记录数: ${records.length}');
 
     try {
       // 仅上传用户记录内容（record_time + content），不拼接本地提示词
@@ -391,14 +374,10 @@ class CozeAIService {
       // 调用洞察 API
       final responseText = await _callInsightAPI(userInputText);
 
-      print('✅ CozeAI: 收到洞察响应，长度: ${responseText.length}');
-      print('📝 CozeAI: 洞察原始响应:\n$responseText');
-
       // 解析响应
       final report =
           _parseInsightResponse(responseText, weekRange, records.length);
 
-      print('✅ CozeAI: 洞察生成完成');
       return report;
     } on DioException catch (e) {
       throw CozeAPIException.fromDioError(e);
@@ -430,14 +409,6 @@ class CozeAIService {
     // 生成唯一的 session_id
     final sessionId = _uuid.v4().replaceAll('-', '');
 
-    print('🔄 CozeAI: 发送洞察请求');
-    print('   Base URL: $baseUrl');
-    print('   Full URL: $baseUrl/stream_run');
-    print('   Session ID: $sessionId');
-    print('   Project ID: ${EnvConfig.cozeInsightProjectId}');
-    print(
-        '   Token configured: ${EnvConfig.cozeInsightApiToken.isNotEmpty ? "是 (${EnvConfig.cozeInsightApiToken.substring(0, 10)}...)" : "否"}');
-
     final projectIdStr = EnvConfig.cozeInsightProjectId;
     final projectId = int.tryParse(projectIdStr);
 
@@ -448,46 +419,38 @@ class CozeAIService {
       );
     }
 
-    try {
-      final response = await insightDio.post(
-        '/stream_run',
-        data: {
-          'content': {
-            'query': {
-              'prompt': [
-                {
-                  'type': 'text',
-                  'content': {'text': userInputText},
-                },
-              ],
-            },
+    await _checkConsent();
+    final response = await insightDio.post(
+      '/stream_run',
+      data: {
+        'content': {
+          'query': {
+            'prompt': [
+              {
+                'type': 'text',
+                'content': {'text': userInputText},
+              },
+            ],
           },
-          'type': 'query',
-          'session_id': sessionId,
-          'project_id': projectId,
         },
-        options: Options(responseType: ResponseType.stream),
-      );
+        'type': 'query',
+        'session_id': sessionId,
+        'project_id': projectId,
+      },
+      options: Options(responseType: ResponseType.stream),
+    );
 
-      if (response.statusCode == 200 && response.data is ResponseBody) {
-        final streamText = await utf8.decoder.bind(response.data.stream).join();
-        print('📥 CozeAI: 收到洞察流式响应，长度: ${streamText.length}');
+    if (response.statusCode == 200 && response.data is ResponseBody) {
+      final streamText = await utf8.decoder.bind(response.data.stream).join();
 
-        final answer = _extractAnswerFromSSE(streamText);
-        return answer.isNotEmpty ? answer : streamText;
-      }
-
-      throw CozeAPIException(
-        '洞察API响应无效: HTTP ${response.statusCode}',
-        code: 'INVALID_RESPONSE',
-      );
-    } on DioException catch (e) {
-      print('❌ CozeAI: 洞察API请求失败');
-      print('   Status: ${e.response?.statusCode}');
-      print('   Message: ${e.message}');
-      print('   Response: ${e.response?.data}');
-      rethrow;
+      final answer = _extractAnswerFromSSE(streamText);
+      return answer.isNotEmpty ? answer : streamText;
     }
+
+    throw CozeAPIException(
+      '洞察API响应无效: HTTP ${response.statusCode}',
+      code: 'INVALID_RESPONSE',
+    );
   }
 
   /// 解析洞察响应
@@ -496,7 +459,6 @@ class CozeAIService {
     try {
       // 尝试从响应中提取 JSON
       var jsonText = _extractJsonFromText(responseText);
-      print('🔍 CozeAI: 提取的洞察JSON:\n$jsonText');
 
       // 尝试修复常见的 JSON 格式问题
       jsonText = _repairInsightJson(jsonText);
@@ -505,9 +467,6 @@ class CozeAIService {
 
       return _parseInsightJson(jsonData, weekRange, recordCount);
     } catch (e) {
-      print('⚠️ CozeAI: 洞察JSON解析失败: $e');
-      print('⚠️ CozeAI: 原始响应: $responseText');
-
       // 检查是否是服务错误
       if (responseText.contains('error') ||
           responseText.contains('Error') ||
@@ -555,7 +514,6 @@ class CozeAIService {
       final lastBrace = jsonText.lastIndexOf('}');
       if (lastBrace > 0) {
         jsonText = jsonText.substring(0, lastBrace + 1);
-        print('🔧 CozeAI: 修复了不完整的 JSON 末尾');
       }
     }
 
@@ -804,6 +762,21 @@ class CozeAIService {
     DateTime date,
   ) async {
     // 检查配置
+    await _checkConsent();
+    if (!EnvConfig.useClientCoze) {
+      final day = date.toIso8601String().split('T').first;
+      final data = await _proxy('daily-summary', {
+        'date': day,
+        'records': [
+          for (final r in records)
+            {'recordTime': r.recordTime, 'content': r.content}
+        ]
+      });
+      if (data['date'] != day || data['score'] is! num) {
+        throw const FormatException('Invalid daily summary');
+      }
+      return DailySummary.fromJson(data);
+    }
     if (!EnvConfig.isDailySummaryConfigured) {
       throw CozeAPIException(
         '日总结智能体配置未完成',
@@ -819,8 +792,6 @@ class CozeAIService {
       );
     }
 
-    print('📅 CozeAI: 开始生成日总结，记录数: ${records.length}');
-
     try {
       // 构建输入数据
       final inputData = records
@@ -835,17 +806,9 @@ class CozeAIService {
       // 调用 API
       final responseText = await _callDailySummaryAPI(inputText);
 
-      print('✅ CozeAI: 收到日总结响应，长度: ${responseText.length}');
-      print('📝 CozeAI: 日总结原始响应:\n$responseText');
-
       // 解析响应
       final summary =
           _parseDailySummaryResponse(responseText, date, records.length);
-
-      print('✅ CozeAI: 日总结生成完成');
-      print('📊 CozeAI: 情绪关键词: ${summary.moodWord}');
-      print('📊 CozeAI: 一句话概括: ${summary.oneSentence}');
-      print('📊 CozeAI: 分数: ${summary.score}');
 
       return summary;
     } on DioException catch (e) {
@@ -876,10 +839,6 @@ class CozeAIService {
     // 生成唯一的 session_id
     final sessionId = _uuid.v4().replaceAll('-', '');
 
-    print('🔄 CozeAI: 发送日总结请求');
-    print('   Base URL: $baseUrl');
-    print('   Session ID: $sessionId');
-
     final projectIdStr = EnvConfig.cozeDailySummaryProjectId;
     final projectId = int.tryParse(projectIdStr);
 
@@ -890,50 +849,43 @@ class CozeAIService {
       );
     }
 
-    try {
-      final response = await dailySummaryDio.post(
-        '/stream_run',
-        data: {
-          'content': {
-            'query': {
-              'prompt': [
-                {
-                  'type': 'text',
-                  'content': {'text': inputText},
-                },
-              ],
-            },
+    await _checkConsent();
+    final response = await dailySummaryDio.post(
+      '/stream_run',
+      data: {
+        'content': {
+          'query': {
+            'prompt': [
+              {
+                'type': 'text',
+                'content': {'text': inputText},
+              },
+            ],
           },
-          'type': 'query',
-          'session_id': sessionId,
-          'project_id': projectId,
         },
-        options: Options(responseType: ResponseType.stream),
+        'type': 'query',
+        'session_id': sessionId,
+        'project_id': projectId,
+      },
+      options: Options(responseType: ResponseType.stream),
+    );
+
+    if (response.statusCode == 200 && response.data is ResponseBody) {
+      // 逐行解析 SSE，遇到 message_end / [DONE] 立即停止读取，
+      // 避免因流未关闭而永远挂起。兜底超时 45s。
+      final streamText = await _readSSEStreamUntilDone(
+        response.data.stream,
+        timeout: const Duration(seconds: 45),
       );
 
-      if (response.statusCode == 200 && response.data is ResponseBody) {
-        // 逐行解析 SSE，遇到 message_end / [DONE] 立即停止读取，
-        // 避免因流未关闭而永远挂起。兜底超时 45s。
-        final streamText = await _readSSEStreamUntilDone(
-          response.data.stream,
-          timeout: const Duration(seconds: 45),
-        );
-        print('📥 CozeAI: 收到日总结流式响应，长度: ${streamText.length}');
-
-        final answer = _extractAnswerFromSSE(streamText);
-        return answer.isNotEmpty ? answer : streamText;
-      }
-
-      throw CozeAPIException(
-        '日总结API响应无效: HTTP ${response.statusCode}',
-        code: 'INVALID_RESPONSE',
-      );
-    } on DioException catch (e) {
-      print('❌ CozeAI: 日总结API请求失败');
-      print('   Status: ${e.response?.statusCode}');
-      print('   Message: ${e.message}');
-      rethrow;
+      final answer = _extractAnswerFromSSE(streamText);
+      return answer.isNotEmpty ? answer : streamText;
     }
+
+    throw CozeAPIException(
+      '日总结API响应无效: HTTP ${response.statusCode}',
+      code: 'INVALID_RESPONSE',
+    );
   }
 
   /// 逐行读取 SSE 流，遇到终止信号（message_end / [DONE]）立即返回，
@@ -1026,7 +978,6 @@ class CozeAIService {
     try {
       // 尝试从响应中提取 JSON
       final jsonText = _extractJsonFromText(responseText);
-      print('🔍 CozeAI: 提取的日总结JSON:\n$jsonText');
 
       final jsonData = jsonDecode(jsonText) as Map<String, dynamic>;
 
@@ -1057,9 +1008,6 @@ class CozeAIService {
         generatedAt: DateTime.now(),
       );
     } catch (e) {
-      print('⚠️ CozeAI: 日总结JSON解析失败: $e');
-      print('⚠️ CozeAI: 原始响应: $responseText');
-
       // 如果解析失败，返回默认值
       if (responseText.contains('error') || responseText.length < 20) {
         throw CozeAPIException(
@@ -1154,6 +1102,15 @@ class CozeAIService {
       );
     }
 
+    await _checkConsent();
+    if (!EnvConfig.useClientCoze) {
+      final result = DeepAnalysisResult.fromJson(await _proxy('deep-analysis',
+          {'methodType': methodType, 'transcription': transcription}));
+      if (result.type != methodType) {
+        throw const FormatException('Unexpected method');
+      }
+      return result;
+    }
     final config = EnvConfig.deepAnalysisConfigFor(methodType);
     if (config == null ||
         config.token.isEmpty ||
@@ -1165,14 +1122,10 @@ class CozeAIService {
       );
     }
 
-    print('🫶 CozeAI: 开始深入分析（${meta.title}），输入长度: ${transcription.length}');
-
     try {
       final responseText = await _callDeepAnalysisAPI(config, transcription);
-      print('✅ CozeAI: 收到深入分析响应，长度: ${responseText.length}');
 
       final result = parseDeepAnalysisResponse(methodType, responseText);
-      print('✅ CozeAI: 深入分析解析完成（${meta.title}），face: ${result.face}');
       return result;
     } on DioException catch (e) {
       throw CozeAPIException.fromDioError(e);
@@ -1211,50 +1164,40 @@ class CozeAIService {
       );
     }
 
-    print('🔄 CozeAI: 发送深入分析请求');
-    print('   Base URL: $baseUrl');
-    print('   Session ID: $sessionId');
-
-    try {
-      final response = await deepAnalysisDio.post(
-        '/stream_run',
-        data: {
-          'content': {
-            'query': {
-              'prompt': [
-                {
-                  'type': 'text',
-                  'content': {'text': inputText},
-                },
-              ],
-            },
+    await _checkConsent();
+    final response = await deepAnalysisDio.post(
+      '/stream_run',
+      data: {
+        'content': {
+          'query': {
+            'prompt': [
+              {
+                'type': 'text',
+                'content': {'text': inputText},
+              },
+            ],
           },
-          'type': 'query',
-          'session_id': sessionId,
-          'project_id': projectId,
         },
-        options: Options(responseType: ResponseType.stream),
-      );
+        'type': 'query',
+        'session_id': sessionId,
+        'project_id': projectId,
+      },
+      options: Options(responseType: ResponseType.stream),
+    );
 
-      if (response.statusCode == 200 && response.data is ResponseBody) {
-        final streamText = await _readSSEStreamUntilDone(
-          response.data.stream,
-          timeout: const Duration(seconds: 45),
-        );
-        final answer = _extractAnswerFromSSE(streamText);
-        return answer.isNotEmpty ? answer : streamText;
-      }
-
-      throw CozeAPIException(
-        '深入分析API响应无效: HTTP ${response.statusCode}',
-        code: 'INVALID_RESPONSE',
+    if (response.statusCode == 200 && response.data is ResponseBody) {
+      final streamText = await _readSSEStreamUntilDone(
+        response.data.stream,
+        timeout: const Duration(seconds: 45),
       );
-    } on DioException catch (e) {
-      print('❌ CozeAI: 深入分析API请求失败');
-      print('   Status: ${e.response?.statusCode}');
-      print('   Message: ${e.message}');
-      rethrow;
+      final answer = _extractAnswerFromSSE(streamText);
+      return answer.isNotEmpty ? answer : streamText;
     }
+
+    throw CozeAPIException(
+      '深入分析API响应无效: HTTP ${response.statusCode}',
+      code: 'INVALID_RESPONSE',
+    );
   }
 
   /// 解析深入分析智能体响应 → DeepAnalysisResult（五方法同构）

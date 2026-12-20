@@ -319,6 +319,124 @@ void main() {
     expect(tokenStore.accessToken, 'new-access');
     expect(tokenStore.refreshToken, 'new-refresh');
   });
+  group('AI identity', () {
+    late _MemoryTokenStore store;
+    late OceanApiClient api;
+    final paths = <String>[];
+    final headers = <String?>[];
+    int signings = 0;
+    int failures = 0;
+    int status = 401;
+    bool granted = true;
+    bool expired = false;
+    Future<Map<String, dynamic>> analyze() =>
+        api.postAI('ai/nvc', {'transcription': 'test'}, () async => granted);
+    setUp(() {
+      paths.clear();
+      headers.clear();
+      signings = 0;
+      failures = 0;
+      status = 401;
+      granted = true;
+      expired = false;
+      store = _MemoryTokenStore();
+      final dio = Dio(BaseOptions(
+          baseUrl: 'https://api.example.test',
+          headers: {'Authorization': 'Bearer stale'}));
+      dio.httpClientAdapter = _FakeAdapter((options) async {
+        paths.add(options.path);
+        headers.add(options.headers['Authorization'] as String?);
+        ResponseBody response(Map<String, dynamic> body, [int code = 200]) =>
+            _jsonResponse(
+                body: body, statusCode: code, requestOptions: options);
+        if (options.path == '/api/v1/ai/guest-token') {
+          signings++;
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          return response({
+            'guestToken': 'guest_$signings',
+            'expiresAt': DateTime.now()
+                .toUtc()
+                .add(Duration(minutes: expired ? -1 : 15))
+                .toIso8601String()
+          });
+        }
+        if (options.path == '/auth/refresh')
+          return response({'accessToken': 'new', 'refreshToken': 'next'});
+        if (failures > 0) {
+          failures--;
+          return response({'message': 'failed'}, status);
+        }
+        return response({'ok': true});
+      });
+      api = OceanApiClient(tokenStore: store, dio: dio);
+    });
+
+    test('shares issuance, never leaks account headers or persists guest login',
+        () async {
+      await Future.wait([analyze(), analyze()]);
+      await analyze();
+      expect(signings, 1);
+      expect(headers,
+          [null, 'Bearer guest_1', 'Bearer guest_1', 'Bearer guest_1']);
+      expect(await api.isSignedIn, isFalse);
+    });
+    test('renews guest once on 401 and never refreshes an account', () async {
+      failures = 2;
+      await expectLater(analyze(), throwsA(isA<OceanApiException>()));
+      expect(signings, 2);
+      expect(headers, [null, 'Bearer guest_1', null, 'Bearer guest_2']);
+    });
+    test('does not renew on rate limits', () async {
+      failures = 1;
+      status = 429;
+      await expectLater(analyze(), throwsA(isA<OceanApiException>()));
+      expect(paths.length, 2);
+    });
+    test('refuses an expired credential before transmitting text', () async {
+      expired = true;
+      await expectLater(analyze(), throwsA(isA<OceanAuthException>()));
+      expect(paths, ['/api/v1/ai/guest-token']);
+    });
+    test(
+        'uses login refresh after guest and a scoped guest header after logout',
+        () async {
+      await analyze();
+      store.accessToken = 'account';
+      store.refreshToken = 'refresh';
+      failures = 1;
+      await analyze();
+      expect(headers.last, 'Bearer new');
+      expect(paths.where((p) => p == '/auth/refresh'), hasLength(1));
+      await store.clear();
+      await analyze();
+      expect(headers.last, 'Bearer guest_1');
+    });
+    test('does not fall back to guest on a rejected login token', () async {
+      store.accessToken = 'account';
+      store.refreshToken = 'refresh';
+      failures = 2;
+      await expectLater(analyze(), throwsA(isA<OceanApiException>()));
+      expect(signings, 0);
+    });
+    test('requires consent and limits guest calls to analysis routes',
+        () async {
+      granted = false;
+      await expectLater(analyze(), throwsStateError);
+      await expectLater(api.postAI('sync/snapshot', {}, () async => true),
+          throwsArgumentError);
+      expect(paths, isEmpty);
+    });
+    test('stops if user signs in while waiting for guest issuance', () async {
+      final pending = analyze();
+      while (paths.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      store.accessToken = 'account';
+      store.refreshToken = 'refresh';
+      await expectLater(pending, throwsA(isA<OceanAuthException>()));
+      expect(paths, ['/api/v1/ai/guest-token']);
+    });
+  });
 }
 
 typedef _Responder = FutureOr<ResponseBody> Function(RequestOptions options);

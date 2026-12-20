@@ -102,4 +102,3 @@ flutter:
     - assets/images/moods/
     - assets/data/
     - assets/fonts/
-    - .env

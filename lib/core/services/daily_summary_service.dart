@@ -2,6 +2,7 @@
 /// 管理日总结的生成、缓存和更新
 library;
 
+import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -26,13 +27,17 @@ class DailySummaryService {
   final StreamController<DailySummaryUpdate> _summaryUpdatesController =
       StreamController<DailySummaryUpdate>.broadcast();
 
+  bool get isGenerating => _inFlightGenerations.isNotEmpty;
+
   /// 最小记录数
   static const int minRecordCount = 2;
 
   /// 防抖延迟时间（毫秒）
   static const int debounceDelayMs = 5000;
 
+  final AIAuthService auth;
   DailySummaryService({
+    required this.auth,
     required HiveDatabase database,
     required CozeAIService cozeAIService,
     OceanUserDataApi? userDataApi,
@@ -206,6 +211,7 @@ class DailySummaryService {
     List<Record> records, {
     bool force = false,
   }) async {
+    if (!await auth.isAuthorized) return getDailySummary(date);
     // 检查记录数量
     if (records.length < minRecordCount) {
       debugPrint(
@@ -232,12 +238,14 @@ class DailySummaryService {
         );
       }).toList();
 
+      final account = _ownershipService?.activeAccount;
       // 调用 AI 生成
       final summary = await _cozeAIService.generateDailySummary(
         summaryRecords,
         date,
       );
 
+      if (account != _ownershipService?.activeAccount) return null;
       // 保存到缓存
       // 保留用户覆盖标记，避免强制刷新后丢失状态
       final summaryToSave = summary.copyWith(

@@ -1,3 +1,5 @@
+import 'package:mindflow/core/services/ai_auth_service.dart';
+import 'package:mindflow/presentation/widgets/ai_auth_dialog.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -465,7 +467,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
       loader = widget.analysisLoader!;
     } else {
       if (getIt.isRegistered<CozeAIService>() &&
-          EnvConfig.isDeepAnalysisConfiguredFor(widget.analysis.type)) {
+          (!EnvConfig.useClientCoze || EnvConfig.isDeepAnalysisConfiguredFor(widget.analysis.type))) {
         loader =
             (methodType, input) => getIt<CozeAIService>().generateDeepAnalysis(
                   methodType: methodType,
@@ -488,6 +490,20 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
     String transcription,
   ) async {
     try {
+      if (getIt.isRegistered<AIAuthService>()) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        if (!await AIAuthDialog.ensure(context, getIt<AIAuthService>())) {
+          if (mounted) {
+            setState(() {
+              _agentError = '请先授权 AI 分析';
+              _loadingAgent = false;
+            });
+          }
+          return;
+        }
+        if (!mounted) return;
+      }
       final result = await loader(widget.analysis.type, transcription);
       if (!mounted) return;
       setState(() {
@@ -511,7 +527,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
 
     final DeepAnalysisLoader? loader = widget.analysisLoader ??
         (getIt.isRegistered<CozeAIService>() &&
-                EnvConfig.isDeepAnalysisConfiguredFor(widget.analysis.type)
+                (!EnvConfig.useClientCoze || EnvConfig.isDeepAnalysisConfiguredFor(widget.analysis.type))
             ? (methodType, input) =>
                 getIt<CozeAIService>().generateDeepAnalysis(
                   methodType: methodType,
