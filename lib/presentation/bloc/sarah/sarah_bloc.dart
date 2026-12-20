@@ -67,7 +67,7 @@ class SarahBloc extends Bloc<SarahEvent, SarahState> {
     emit(state.copyWith(
       status: SarahStatus.success,
       letters: _sorted(letters),
-      errorMessage: errors.isEmpty ? null : errors.first.toString(),
+      errorMessage: errors.isEmpty ? null : '来信暂时无法加载，请稍后重试',
     ));
   }
 

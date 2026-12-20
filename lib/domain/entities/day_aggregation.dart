@@ -68,9 +68,6 @@ extension DayAggregationExtensions on DayAggregation {
 
   /// 获取日记
   Record? get journal {
-    return records.firstWhere(
-      (r) => r.type == RecordType.journal,
-      orElse: () => null as Record,
-    );
+    return records.where((r) => r.type == RecordType.journal).firstOrNull;
   }
 }

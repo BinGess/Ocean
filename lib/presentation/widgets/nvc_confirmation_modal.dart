@@ -1,3 +1,4 @@
+import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -600,6 +601,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                           recommendedType: recommendedType,
                           hasProAccess: hasProAccess,
                         ),
+                      const AiNotice(),
                       const SizedBox(height: 28),
                     ],
                   ),

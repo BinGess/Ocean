@@ -1,0 +1,9 @@
+# Hive generates ?.toList() after ?.map() on nullable lists.
+# Limit this diagnostic exception to generated source files.
+targets:
+  $default:
+    builders:
+      source_gen:combining_builder:
+        options:
+          ignore_for_file:
+            - invalid_null_aware_operator

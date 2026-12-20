@@ -12,7 +12,6 @@ class QuoteUpdateManager {
   static const Duration _defaultUpdateInterval = Duration(days: 7);
 
   // 版本存储键
-  static const String _versionKey = 'quote_version';
   static const String _lastUpdateKey = 'quote_last_update';
 
   // 当前版本

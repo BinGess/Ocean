@@ -2,6 +2,7 @@
 /// 用于首次使用AI功能时请求用户授权
 library;
 
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -9,28 +10,37 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_typography.dart';
 
 class AIAuthDialog extends StatelessWidget {
-  const AIAuthDialog({super.key});
+  const AIAuthDialog({super.key, this.allowManualInput = false});
 
-  static Future<bool> ensure(
-      BuildContext context, AIAuthService service) async {
+  final bool allowManualInput;
+
+  static Future<bool> ensure(BuildContext context, AIAuthService service,
+      {bool allowManualInput = false}) async {
     if (await service.isAuthorized) return true;
-    if (!context.mounted || await show(context: context) != true) return false;
+    if (!context.mounted ||
+        await show(context: context, allowManualInput: allowManualInput) !=
+            true) {
+      return false;
+    }
     await service.grant();
     return service.isAuthorized;
   }
 
   /// 显示授权对话框（带模糊背景，底部弹出）
-  static Future<bool?> show({required BuildContext context}) {
+  static Future<bool?> show(
+      {required BuildContext context, bool allowManualInput = false}) {
     return showDialog<bool>(
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.black.withValues(alpha: 0.35),
-      builder: (context) => const AIAuthDialog(),
+      builder: (context) => AIAuthDialog(allowManualInput: allowManualInput),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings =
+        AppLocalizations.of(context) ?? AppLocalizations(const Locale("zh"));
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
       child: Align(
@@ -50,7 +60,7 @@ class AIAuthDialog extends StatelessWidget {
           ),
           child: Material(
             color: Colors.transparent,
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -60,9 +70,9 @@ class AIAuthDialog extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          '隐私功能使用协议',
+                          strings.aiServiceAuth,
                           style: AppTypography.modalTitle,
                         ),
                       ),
@@ -92,24 +102,10 @@ class AIAuthDialog extends StatelessWidget {
                       color: const Color(0xFFF7F0E8),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: RichText(
-                      text: const TextSpan(
-                        style: AppTypography.modalBody,
-                        children: [
-                          TextSpan(
-                            text: '为提供 AI 情绪分析与结构化洞察服务，本应用集成了',
-                          ),
-                          TextSpan(
-                            text: '火山引擎（字节跳动旗下云服务）',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          TextSpan(
-                            text:
-                                '提供的豆包大模型。\n\n只有在您确认后，我们才会将当前日记的文本内容加密传输至上述服务商。我们承诺不会包含您的手机号、姓名或设备标识符等个人身份信息，且数据仅用于实时分析，不用于模型训练。',
-                          ),
-                        ],
-                      ),
-                    ),
+                    child: Text(
+                        [strings.aiServiceAuthSubtitle, strings.aiExplain]
+                            .join('\n\n'),
+                        style: AppTypography.modalBody),
                   ),
                   const SizedBox(height: 20),
 
@@ -117,8 +113,8 @@ class AIAuthDialog extends StatelessWidget {
                   Center(
                     child: GestureDetector(
                       onTap: () => _openPrivacyPolicy(context),
-                      child: const Text(
-                        '查看完整隐私政策 →',
+                      child: Text(
+                        strings.aiPolicy,
                         style: AppTypography.modalCaption,
                       ),
                     ),
@@ -135,8 +131,8 @@ class AIAuthDialog extends StatelessWidget {
                         color: AppColors.accent,
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Text(
-                        '同意并继续',
+                      child: Text(
+                        strings.aiAgree,
                         textAlign: TextAlign.center,
                         style: AppTypography.modalButtonPrimary,
                       ),
@@ -149,7 +145,9 @@ class AIAuthDialog extends StatelessWidget {
                     onTap: () => Navigator.of(context).pop(false),
                     child: Center(
                       child: Text(
-                        '暂不开启',
+                        allowManualInput
+                            ? strings.aiManualInput
+                            : strings.aiDecline,
                         style: AppTypography.modalBody.copyWith(
                           color: const Color(0xFF8F7760),
                           fontWeight: FontWeight.w600,
@@ -160,9 +158,9 @@ class AIAuthDialog extends StatelessWidget {
                   const SizedBox(height: 10),
 
                   // 提示文字
-                  const Center(
+                  Center(
                     child: Text(
-                      '您可以随时在「设置」中重新开启',
+                      strings.aiLater,
                       style: AppTypography.modalCaption,
                     ),
                   ),

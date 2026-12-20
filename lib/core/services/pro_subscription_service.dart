@@ -8,10 +8,17 @@ import '../../data/datasources/local/hive_database.dart';
 /// 使用 in_app_purchase 接入 iOS StoreKit 真实订阅
 class ProSubscriptionService {
   final HiveDatabase _database;
-  final InAppPurchase _iap = InAppPurchase.instance;
+  final InAppPurchase _iap;
 
-  /// App Store Connect 中配置的月度订阅商品 ID
-  static const String monthlySubscriptionId = 'mindflow_pro_monthly';
+  static const monthlySubscriptionId = 'mindflow_pro_monthly';
+
+  /// 年卡 ID 待 App Store Connect 最终确认。
+  static const yearlySubscriptionId = 'mindflow_pro_yearly';
+  static Duration? period(String id) => switch (id) {
+        yearlySubscriptionId => const Duration(days: 365),
+        monthlySubscriptionId => const Duration(days: 30),
+        _ => null,
+      };
 
   static const String _proStatusKey = 'pro_subscription_active';
   static const String _proExpiryKey = 'pro_subscription_expiry';
@@ -35,8 +42,13 @@ class ProSubscriptionService {
   Stream<void> get priceStream => _priceController.stream;
 
   /// 当前可用的商品信息（从 App Store 获取）
-  ProductDetails? _productDetails;
-  ProductDetails? get productDetails => _productDetails;
+  final Map<String, ProductDetails> _products = {};
+  ProductDetails? get productDetails =>
+      _products[yearlySubscriptionId] ?? _products[monthlySubscriptionId];
+  List<ProductDetails> get products => [
+        for (final id in [yearlySubscriptionId, monthlySubscriptionId])
+          if (_products.containsKey(id)) _products[id]!
+      ];
 
   /// IAP 是否可用
   bool _storeAvailable = false;
@@ -50,17 +62,12 @@ class ProSubscriptionService {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
-  ProSubscriptionService({required HiveDatabase database})
-      : _database = database;
+  ProSubscriptionService({required HiveDatabase database, InAppPurchase? store})
+      : _database = database,
+        _iap = store ?? InAppPurchase.instance;
 
   /// 初始化 IAP，监听购买流，加载商品信息
   Future<void> init() async {
-    _storeAvailable = await _iap.isAvailable();
-    if (!_storeAvailable) {
-      debugPrint('[ProSubscription] Store not available');
-      return;
-    }
-
     // 监听购买更新流
     _purchaseSubscription = _iap.purchaseStream.listen(
       _onPurchaseUpdate,
@@ -70,14 +77,22 @@ class ProSubscriptionService {
     );
 
     // 加载商品信息
-    await _loadProducts();
+    // Price fetches can stall offline and must not hold the first Flutter frame.
+    unawaited(_loadProducts());
   }
 
   /// 从 App Store 加载商品信息（可被外部调用以重试）
   Future<void> _loadProducts() async {
     _loading = true;
     try {
-      final response = await _iap.queryProductDetails({monthlySubscriptionId});
+      _products.clear();
+      _storeAvailable =
+          await _iap.isAvailable().timeout(const Duration(seconds: 8));
+      if (!_storeAvailable) return;
+      final response = await _iap.queryProductDetails({
+        monthlySubscriptionId,
+        yearlySubscriptionId
+      }).timeout(const Duration(seconds: 12));
       if (response.error != null) {
         debugPrint('[ProSubscription] Query products error: ${response.error}');
         return;
@@ -86,26 +101,25 @@ class ProSubscriptionService {
         debugPrint(
             '[ProSubscription] Products not found: ${response.notFoundIDs}');
       }
-      if (response.productDetails.isNotEmpty) {
-        _productDetails = response.productDetails.first;
-        debugPrint(
-            '[ProSubscription] Product loaded: ${_productDetails!.title} - ${_productDetails!.price}');
+      for (final product in response.productDetails) {
+        if (period(product.id) != null && product.price.trim().isNotEmpty) {
+          _products[product.id] = product;
+        }
       }
     } catch (e) {
       debugPrint('[ProSubscription] Load products failed: $e');
     } finally {
       _loading = false;
-      _priceController.add(null); // 通知 UI 价格状态已更新（无论成功或失败）
+      if (!_priceController.isClosed) {
+        _priceController.add(null); // 通知 UI 价格状态已更新（无论成功或失败）
+      }
     }
   }
 
   /// 主动重新拉取价格（供 UI 在打开页面或点击重试时调用）
   Future<void> reloadProducts() async {
     if (_loading) return;
-    if (!_storeAvailable) {
-      _storeAvailable = await _iap.isAvailable();
-      if (!_storeAvailable) return;
-    }
+
     await _loadProducts();
   }
 
@@ -141,12 +155,10 @@ class ProSubscriptionService {
 
   /// 是否可使用 Pro 限定功能（真实订阅或 DEBUG）
   bool get hasProFeatureAccess =>
-      isPro ||
-      isDebugModeEnabled ||
-      (kDebugMode && EnvConfig.isMockProEnabled);
+      isPro || isDebugModeEnabled || (kDebugMode && EnvConfig.isMockProEnabled);
 
   /// 发起购买
-  Future<bool> purchase() async {
+  Future<bool> purchase({String? productId}) async {
     _errorMessage = null;
 
     if (!_storeAvailable) {
@@ -154,15 +166,12 @@ class ProSubscriptionService {
       return false;
     }
 
-    if (_productDetails == null) {
-      await _loadProducts();
-      if (_productDetails == null) {
-        _errorMessage = 'product_not_available'; // UI 层用本地化字符串替换
-        return false;
-      }
+    final selected = productId == null ? productDetails : _products[productId];
+    if (selected == null) {
+      _errorMessage = 'product_not_available';
+      return false;
     }
-
-    final purchaseParam = PurchaseParam(productDetails: _productDetails!);
+    final purchaseParam = PurchaseParam(productDetails: selected);
     try {
       // 自动续期订阅使用 buyNonConsumable
       final started = await _iap.buyNonConsumable(purchaseParam: purchaseParam);
@@ -228,10 +237,25 @@ class ProSubscriptionService {
     // 注意：生产环境应该将 receipt 发送到自己的服务器进行验证
     // 这里采用客户端本地验证（适合小型 App 快速上线）
     try {
-      if (purchase.productID == monthlySubscriptionId) {
+      final duration = period(purchase.productID);
+      if (duration != null) {
+        final millis = int.tryParse(purchase.transactionDate ?? '');
+        if (millis == null && purchase.status == PurchaseStatus.restored) {
+          return;
+        }
+        final expiry = (millis == null
+                ? DateTime.now()
+                : DateTime.fromMillisecondsSinceEpoch(millis))
+            .add(duration);
+        final old = DateTime.tryParse(
+            _database.settingsBox.get(_proExpiryKey) as String? ?? '');
+        if (!expiry.isAfter(DateTime.now()) ||
+            (isPro && old != null && old.isAfter(expiry))) {
+          return;
+        }
         await _activateSubscription(
           productId: purchase.productID,
-          duration: const Duration(days: 30),
+          expiry: expiry,
         );
       }
     } catch (e) {
@@ -243,22 +267,13 @@ class ProSubscriptionService {
   /// 激活 Pro 订阅
   Future<void> _activateSubscription({
     required String productId,
-    required Duration duration,
+    required DateTime expiry,
   }) async {
-    final expiry = DateTime.now().add(duration);
     await _database.settingsBox.put(_proStatusKey, true);
     await _database.settingsBox.put(_proExpiryKey, expiry.toIso8601String());
     await _database.settingsBox.put(_proProductIdKey, productId);
     _statusController.add(true);
     debugPrint('[ProSubscription] Activated until ${expiry.toIso8601String()}');
-  }
-
-  /// 获取商品价格展示文本（从 App Store 动态获取）
-  String get priceString {
-    if (_productDetails != null) {
-      return _productDetails!.price;
-    }
-    return '¥1/月'; // 默认回退
   }
 
   void dispose() {

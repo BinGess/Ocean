@@ -617,8 +617,8 @@ class ExportFormatter {
   static String _formatDuration(double seconds) {
     final m = (seconds / 60).floor();
     final s = (seconds % 60).floor();
-    if (m > 0) return '${m}分${s}秒';
-    return '${s}秒';
+    if (m > 0) return '$m分$s秒';
+    return '$s秒';
   }
 
   /// CSV 字段转义

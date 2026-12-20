@@ -52,7 +52,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
 
     // 使用 concurrent 转换器，允许转写和分析/创建并行执行
     // 这对于防止长时间运行的转写阻塞其他操作至关重要
-    on<RecordTranscribe>(_onTranscribe, transformer: concurrent());
+    on<RecordTranscribe>(_onTranscribe, transformer: sequential());
     on<RecordAnalyzeNVC>(_onAnalyzeNVC, transformer: concurrent());
   }
 
@@ -75,7 +75,6 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     }
 
     // 2. 已授权，继续原有逻辑
-    debugPrint('RecordBloc: 开始NVC分析，文本: ${event.text}');
     // 更新状态为 analyzing，并同时更新 transcription，确保 UI 显示的是用于分析的文本
     // 同时清除之前的错误状态，避免错误弹窗误触发
     emit(state.copyWith(
@@ -89,24 +88,32 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     try {
       final nvc = await aiRepository.analyzeWithNVC(event.text);
       debugPrint('RecordBloc: NVC分析完成');
-      debugPrint('RecordBloc: 观察: ${nvc.observation}');
-      debugPrint('RecordBloc: 感受: ${nvc.feelings}');
-      debugPrint('RecordBloc: 需要: ${nvc.needs}');
-      debugPrint('RecordBloc: 请求: ${nvc.request}');
-      debugPrint('RecordBloc: AI洞察: ${nvc.insight}');
       emit(state.copyWith(
         status: RecordStatus.analyzed,
         nvcAnalysis: nvc,
       ));
     } catch (e) {
       debugPrint('RecordBloc: NVC分析失败: $e');
+      final requiresConsent = _needsConsent(e);
       emit(state.copyWith(
-        status: RecordStatus.error,
-        errorMessage: '分析失败: $e',
+        status: requiresConsent ? RecordStatus.needsAIAuth : RecordStatus.error,
+        transcription: event.text,
+        clearError: requiresConsent,
+        errorMessage: requiresConsent ? null : '分析服务暂时不可用，请稍后重试',
         clearTranscriptionError: true,
       ));
     }
   }
+
+  bool _needsConsent(Object error) =>
+      error is StateError && error.message == 'ai_authorization_required';
+
+  RecordState _transcriptionConsentRequired() => state.copyWith(
+        status: RecordStatus.needsAIAuth,
+        clearTranscription: true,
+        clearTranscriptionError: true,
+        clearError: true,
+      );
 
   /// 转写音频
   Future<void> _onTranscribe(
@@ -116,15 +123,24 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     debugPrint('RecordBloc: Starting transcription for: ${event.audioPath}');
     // 转写属于局部流程，不再污染全局 error 状态。
     emit(state.copyWith(
+      status: state.status == RecordStatus.needsAIAuth
+          ? RecordStatus.initial
+          : state.status,
       transcription: '正在转写中...',
       clearError: true,
       clearTranscriptionError: true,
     ));
 
     try {
+      if (!await aiAuthService.isAuthorized) {
+        emit(_transcriptionConsentRequired());
+        return;
+      }
       final transcription =
           await aiRepository.transcribeAudioFile(event.audioPath);
-      debugPrint('RecordBloc: Transcription completed: $transcription');
+      if (transcription.trim().isEmpty) {
+        throw const FormatException('Empty transcription');
+      }
       // 转写成功，只更新 transcription
       emit(state.copyWith(
         transcription: transcription,
@@ -134,6 +150,10 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
       debugPrint('RecordBloc: State updated with transcription');
     } catch (e) {
       debugPrint('RecordBloc: Transcription failed: $e');
+      if (_needsConsent(e)) {
+        emit(_transcriptionConsentRequired());
+        return;
+      }
       // 转写失败只记录在局部字段中，避免其他页面将其当成全局错误。
       emit(state.copyWith(
         clearTranscription: true,
@@ -206,7 +226,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
       debugPrint('RecordBloc: Create quick note failed: $e');
       emit(state.copyWith(
         status: RecordStatus.error,
-        errorMessage: '创建记录失败: $e',
+        errorMessage: '保存失败，请稍后重试',
         clearTranscriptionError: true,
       ));
     }
@@ -315,7 +335,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     } catch (e) {
       emit(state.copyWith(
         status: RecordStatus.error,
-        errorMessage: '加载记录失败: $e',
+        errorMessage: '加载记录失败，请稍后重试',
         clearTranscriptionError: true,
       ));
     }
@@ -408,7 +428,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     } catch (e) {
       emit(state.copyWith(
         status: RecordStatus.error,
-        errorMessage: '更新记录失败: $e',
+        errorMessage: '更新记录失败，请稍后重试',
         clearTranscriptionError: true,
       ));
     }
@@ -441,7 +461,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     } catch (e) {
       emit(state.copyWith(
         status: RecordStatus.error,
-        errorMessage: '删除记录失败: $e',
+        errorMessage: '删除记录失败，请稍后重试',
         clearTranscriptionError: true,
       ));
     }

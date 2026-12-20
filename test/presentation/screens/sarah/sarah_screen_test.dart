@@ -78,6 +78,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
+    expect(find.textContaining('内容由 AI 生成'), findsOneWidget);
     expect(bloc.events.whereType<SarahLetterRead>().single.letterId, 'weekly');
   });
 
@@ -158,7 +159,7 @@ void main() {
       final shadows = decoration.boxShadow ?? const [];
       expect(shadows, isNotEmpty);
       for (final shadow in shadows) {
-        expect(shadow.color.opacity <= 0.15, isTrue);
+        expect(shadow.color.a <= 0.15, isTrue);
         expect(shadow.blurRadius <= 20, isTrue);
         expect(shadow.offset.dy <= 8, isTrue);
       }

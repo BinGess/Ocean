@@ -160,6 +160,7 @@ Future<void> configureDependencies() async {
   // 豆包远程数据源
   getIt.registerLazySingleton<DoubaoDataSource>(
     () => DoubaoDataSource(
+      auth: getIt<AIAuthService>(),
       asrClient: getIt<DoubaoASRClient>(),
       llmClient: getIt<DoubaoLLMClient>(),
     ),
@@ -364,6 +365,7 @@ Future<void> configureDependencies() async {
   // 音频 BLoC（工厂模式，每次创建新实例）
   getIt.registerFactory<AudioBloc>(
     () => AudioBloc(
+      auth: getIt<AIAuthService>(),
       audioRepository: getIt<AudioRepository>(),
       asrClient: getIt<DoubaoASRClient>(),
     ),

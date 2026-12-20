@@ -20,7 +20,9 @@
 - lib/data/models/record_model.dart
 */
 
+import 'dart:io';
+
 // 已由修复脚本处理
 void main() {
-  print('请参考文件中的注释，手动复制代码到对应文件');
+  stdout.writeln('请参考文件中的注释，手动复制代码到对应文件');
 }

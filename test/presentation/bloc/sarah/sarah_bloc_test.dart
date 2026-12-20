@@ -142,7 +142,7 @@ void main() {
       createdAt: DateTime(2026, 5, 18),
       isRead: false,
     );
-    // cacheWelcomeOnEnsure defaults to true —— 模拟真实 repo 行为：
+    // 模拟真实 repo 行为：
     // ensureWelcomeLetter 内部调用 upsertLocalLetter，信件写入本地缓存，
     // 步骤5再次 syncRemoteLetters 时即可读到。
     final repository = _FakeSarahLetterRepository(
@@ -237,13 +237,11 @@ class _FakeSarahLetterRepository implements SarahLetterRepository {
     required this.syncedLetters,
     this.welcomeLetter,
     this.welcomeError,
-    this.cacheWelcomeOnEnsure = true,
   });
 
   List<SarahLetter> syncedLetters;
   final SarahLetter? welcomeLetter;
   final Object? welcomeError;
-  final bool cacheWelcomeOnEnsure;
   bool didEnsureWelcome = false;
   final List<String> markedReadIds = [];
 
@@ -256,7 +254,7 @@ class _FakeSarahLetterRepository implements SarahLetterRepository {
     final error = welcomeError;
     if (error != null) throw error;
     final letter = welcomeLetter;
-    if (letter != null && cacheWelcomeOnEnsure) {
+    if (letter != null) {
       syncedLetters = [
         letter,
         ...syncedLetters.where((item) => item.id != letter.id),

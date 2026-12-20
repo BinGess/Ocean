@@ -213,29 +213,36 @@ flutter pub run build_runner build --delete-conflicting-outputs
 flutter pub run build_runner watch --delete-conflicting-outputs
 ```
 
-### 4. 配置环境变量
+### 4. 配置语音识别
 
-创建 `.env` 文件：
+应用不打包 `.env`。NVC、日总结和深入分析均通过 Ocean 代理，游客使用短期凭证。手选情绪只保存标签，不再调用独立的需要推荐接口。需要分析由 NVC 提供。
 
-```env
-DOUBAO_ASR_APP_KEY=your_app_key
-DOUBAO_ASR_ACCESS_KEY=your_access_key
-DOUBAO_ASR_RESOURCE_ID=your_resource_id
-DOUBAO_LLM_API_KEY=your_llm_api_key
+在仓库外创建 `~/.config/ocean/asr.json`，将以下空值替换为语音识别凭证。资源 ID 可省略，默认使用下方值。请限制文件权限（`chmod 600`），CI 通过密钥管理器写入临时文件并设置环境变量 `OCEAN_ASR_FILE` 指向该文件的绝对路径。
+
+```json
+{
+  "DOUBAO_ASR_APP_KEY": "",
+  "DOUBAO_ASR_ACCESS_KEY": "",
+  "DOUBAO_ASR_RESOURCE_ID": "volc.seedasr.sauc.duration"
+}
 ```
 
-### 5. 运行应用
+### 5. 启动和 Release 打包
 
 ```bash
-# iOS
-flutter run -d ios
-
-# Android
-flutter run -d android
-
-# 指定环境变量
-flutter run --dart-define=DOUBAO_ASR_APP_KEY=xxx
+flutter run --dart-define-from-file="$HOME/.config/ocean/asr.json"
+python3 tool/release_asr.py check
+python3 tool/release_asr.py ipa
+python3 tool/release_asr.py appbundle
 ```
+
+脚本先校验白名单和必填值，再执行 `flutter build <target> --release --dart-define-from-file=...`，也支持 `ios --no-codesign` 和 `apk`。Android Release 请统一使用脚本，直接运行 Flutter 命令会跳过校验。
+
+使用 iOS 27 SDK 构建时，App、扩展和 Pods 的最低系统版本为 iOS 15，较早 SDK 沿用原部署目标。
+
+Xcode 直接 Archive 时打开 `ios/Runner.xcworkspace`，选择 Runner 的 Release 配置。Runner 的 Run Script 在 Flutter 编译前从同一文件注入 Base64 编码的 `DART_DEFINES`，覆盖上次调试遗留的 ASR 配置。自定义路径可在 Xcode User-Defined Build Settings 中设置 `OCEAN_ASR_FILE`。文件不存在或缺任一密钥时停止构建。首次构建前运行 `flutter pub get` 和 `(cd ios && pod install)`。
+
+`--dart-define` 的值可从二进制中提取。只使用权限受限、可轮换的 ASR 凭证，不要加入 Coze Token、LLM 密钥或服务端凭证。不要提交生成的构建配置或公开详细构建日志。提交前执行 `python3 tool/check_release_coze.py <产物路径>`，支持 .app 目录、IPA、APK 和 AAB。
 
 ## 开发指南
 

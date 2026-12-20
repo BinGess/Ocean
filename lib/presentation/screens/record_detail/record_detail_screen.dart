@@ -2,6 +2,7 @@
 /// 用于查看和编辑单条记录，支持添加标签和触发NVC分析
 library;
 
+import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../domain/entities/record.dart';
@@ -430,6 +431,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         ..._buildBasicTabCards(nvc)
       else
         ..._buildProfessionalTab(nvc),
+      const AiNotice(),
     ];
   }
 

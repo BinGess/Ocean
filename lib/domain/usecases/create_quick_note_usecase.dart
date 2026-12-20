@@ -72,13 +72,8 @@ class CreateQuickNoteUseCase extends UseCase<Record, CreateQuickNoteParams> {
         break;
 
       case ProcessingMode.withMood:
-        // 保存转写文本 + 用户选择的情绪
+        // 独立推荐需要已下线。手动选情绪仅保存在本条记录中，需要由 NVC 分析提取。
         moods = params.selectedMoods;
-
-        // 可选：根据情绪推荐需要
-        if (moods != null && moods.isNotEmpty) {
-          needs = await aiRepository.identifyNeeds(moods.join(', '));
-        }
         break;
 
       case ProcessingMode.withNVC:

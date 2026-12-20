@@ -360,8 +360,9 @@ void main() {
                 .toIso8601String()
           });
         }
-        if (options.path == '/auth/refresh')
+        if (options.path == '/auth/refresh') {
           return response({'accessToken': 'new', 'refreshToken': 'next'});
+        }
         if (failures > 0) {
           failures--;
           return response({'message': 'failed'}, status);

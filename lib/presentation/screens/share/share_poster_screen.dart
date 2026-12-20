@@ -360,6 +360,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       await file.writeAsBytes(imageBytes);
 
       // 获取分享位置（iOS需要）
+      if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
       final sharePosition = box != null
           ? box.localToGlobal(Offset.zero) & box.size
@@ -421,6 +422,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       await file.writeAsBytes(imageBytes);
 
       // 获取分享位置（iOS需要）
+      if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
       final sharePosition = box != null
           ? box.localToGlobal(Offset.zero) & box.size

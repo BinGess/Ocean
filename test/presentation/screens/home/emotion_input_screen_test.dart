@@ -17,30 +17,64 @@ import 'package:mindflow/domain/usecases/update_record_usecase.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/presentation/bloc/audio/audio_bloc.dart';
 import 'package:mindflow/presentation/bloc/record/record_bloc.dart';
+import 'package:mindflow/presentation/bloc/record/record_event.dart';
+import 'package:mindflow/presentation/bloc/record/record_state.dart';
+import 'package:mindflow/core/network/ocean_api_client.dart';
 import 'package:mindflow/presentation/screens/home/emotion_input_screen.dart';
 
 void main() {
-  testWidgets('header keeps date control as icon-only action', (tester) async {
-    final audioBloc = AudioBloc(audioRepository: _FakeAudioRepository());
+  RecordBloc buildBloc(
+      _FakeAIRepository aiRepository, _FakeAIAuthService auth) {
     final repository = _FakeRecordRepository();
-    final aiRepository = _FakeAIRepository();
-    final recordBloc = RecordBloc(
+    final bloc = RecordBloc(
       createQuickNoteUseCase: CreateQuickNoteUseCase(
-        recordRepository: repository,
-        aiRepository: aiRepository,
-      ),
+          recordRepository: repository, aiRepository: aiRepository),
       getRecordsUseCase: GetRecordsUseCase(recordRepository: repository),
       updateRecordUseCase: UpdateRecordUseCase(recordRepository: repository),
       recordRepository: repository,
       aiRepository: aiRepository,
-      aiAuthService: _FakeAIAuthService(),
+      aiAuthService: auth,
       dailySummaryService: _FakeDailySummaryService(),
     );
+    addTearDown(bloc.close);
+    return bloc;
+  }
 
-    addTearDown(() async {
-      await audioBloc.close();
-      await recordBloc.close();
+  for (final revokedDuringRequest in [false, true]) {
+    test(
+        'file transcription requires consent and retries after grant (revoked in flight: $revokedDuringRequest)',
+        () async {
+      final auth = _FakeAIAuthService()..allowed = revokedDuringRequest;
+      final ai = _FakeAIRepository()..revoked = revokedDuringRequest;
+      final bloc = buildBloc(ai, auth);
+      bloc.add(const RecordTranscribe('voice.wav'));
+      final blocked = await bloc.stream
+          .firstWhere((s) => s.status == RecordStatus.needsAIAuth);
+      expect(blocked.needsTranscriptionAuth, isTrue);
+      expect(blocked.hasTranscriptionError, isFalse);
+      expect(ai.calls, revokedDuringRequest ? 1 : 0);
+      auth.allowed = true;
+      ai.revoked = false;
+      bloc.add(const RecordTranscribe('voice.wav'));
+      final done = await bloc.stream.firstWhere((s) => s.transcription == '内容');
+      expect(done.needsTranscriptionAuth, isFalse);
     });
+  }
+
+  test('proxy exceptions do not reach the user', () async {
+    final bloc =
+        buildBloc(_FakeAIRepository()..fail = true, _FakeAIAuthService());
+    bloc.add(const RecordAnalyzeNVC('测试'));
+    final error = await bloc.stream.firstWhere((s) => s.hasError);
+    expect(error.errorMessage, '分析服务暂时不可用，请稍后重试');
+  });
+
+  testWidgets('voice input can be declined without losing the typed draft',
+      (tester) async {
+    final audioBloc = AudioBloc(audioRepository: _FakeAudioRepository());
+    final recordBloc =
+        buildBloc(_FakeAIRepository(), _FakeAIAuthService()..allowed = false);
+    addTearDown(audioBloc.close);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -64,7 +98,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.calendar_month_rounded), findsOneWidget);
+    expect(find.text('AI服务授权'), findsNothing);
     expect(find.textContaining(RegExp(r'\d+月\d+日·')), findsNothing);
+    await tester.enterText(find.byType(TextField), '原来的草稿');
+    await tester.tap(find.byIcon(Icons.mic_none_rounded));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('语音识别与 AI 分析服务'), findsOneWidget);
+    await tester.tap(find.text('改用手动输入'));
+    await tester.pumpAndSettle();
+    expect(find.text('原来的草稿'), findsOneWidget);
+    expect(audioBloc.state.isRecording, isFalse);
+    expect(find.text('AI服务授权'), findsNothing);
   });
 
   testWidgets('NVC confirmation completion saves record and exits input screen',
@@ -138,6 +182,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
+    expect(find.textContaining('内容由 AI 生成'), findsOneWidget);
     expect(find.text('行动 Tips'), findsOneWidget);
 
     await tester.tap(
@@ -205,11 +250,22 @@ class _FakeRecordRepository extends Fake implements RecordRepository {
 }
 
 class _FakeAIRepository extends Fake implements AIRepository {
+  bool revoked = false;
+  bool fail = false;
+  int calls = 0;
+  @override
+  Future<String> transcribeAudioFile(String audioPath) async {
+    calls++;
+    if (revoked) throw StateError('ai_authorization_required');
+    return '内容';
+  }
+
   @override
   bool isConfigured() => true;
 
   @override
   Future<NVCAnalysis> analyzeWithNVC(String transcription) async {
+    if (fail) throw const OceanApiException('private error details');
     return NVCAnalysis(
       observation: transcription,
       feelings: const [
@@ -226,8 +282,9 @@ class _FakeAIRepository extends Fake implements AIRepository {
 }
 
 class _FakeAIAuthService extends Fake implements AIAuthService {
+  bool allowed = true;
   @override
-  Future<bool> get isAuthorized async => true;
+  Future<bool> get isAuthorized async => allowed;
 }
 
 class _FakeDailySummaryService extends Fake implements DailySummaryService {

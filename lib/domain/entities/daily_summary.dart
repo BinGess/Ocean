@@ -43,7 +43,7 @@ class DailySummary {
       date: DateTime.parse(json['date'] as String),
       moodWord: json['mood_word'] as String,
       oneSentence: json['one_sentence'] as String,
-      score: json['score'] as int,
+      score: (json['score'] as num).round().clamp(0, 10),
       recordCount: json['record_count'] as int,
       generatedAt: DateTime.parse(json['generated_at'] as String),
       userOverridden: json['user_overridden'] as bool? ?? false,

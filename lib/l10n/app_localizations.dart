@@ -43,8 +43,26 @@ class AppLocalizations {
       'securityAndPrivacy': '安全与隐私',
       'appLock': '应用锁',
       'appLockSubtitle': '使用密码或生物识别保护隐私',
+      'aiServiceAuthSubtitle':
+          "开启语音识别与 AI 分析服务后，语音将发送至豆包进行识别，日记文本将通过 Ocean 发送至 AI 分析服务。可随时关闭。",
+      'ageNotice': "本应用主要面向成年人。未满 14 周岁请在监护人同意下使用。",
+      'ageConfirm': "我已满 14 周岁",
+      'guardianConfirm': "监护人已同意",
+      'aiNotice': "内容由 AI 生成，仅供自我觉察参考，不构成专业建议。",
+      'aiUnavailable': "分析服务暂时不可用，请稍后重试",
+      'aiAgree': "同意并继续",
+      'aiDecline': "暂不开启",
+      'aiManualInput': "改用手动输入",
+      'aiPolicy': "查看完整隐私政策 →",
+      'aiLater': "您可以随时在「设置」中重新开启",
+      'aiExplain': "AI 会根据日记内容生成情绪分析、日总结和深入分析。关闭后仍可用文字记录，已生成的结果会保留。",
+      'aiRequired': "请先开启 AI 服务授权",
+      'proYear': "年卡",
+      'proMonth': "月卡",
+      'proPerYear': "年",
+      'proFeatureExportDesc': "支持 Markdown、CSV 和 JSON，方便备份和迁移。",
+      'proPurchaseSubtitle': "用 5 种 AI 深入分析方法，找到适合自己的下一步。",
       'aiServiceAuth': 'AI服务授权',
-      'aiServiceAuthSubtitle': '允许使用火山引擎豆包大模型分析日记',
       'dataManagement': '数据管理',
       'export': '导出',
       'exportSubtitle': '导出所有记录或洞察信息',
@@ -203,16 +221,10 @@ class AppLocalizations {
       // Pro 订阅相关
       'pro': 'Pro',
       'proMembership': 'Pro 会员',
-      'proPrice': '¥1/月',
       'proPurchaseTitle': '升级为 Pro 会员',
-      'proPurchaseSubtitle': '解锁深入分析与数据导出，让每条记录都多走一步',
-      'proFeatureDeepAnalysis': '深入分析',
-      'proFeatureDeepAnalysisDesc': '5种心理学方法逐条拆解你的记录，每条都帮你看到真实的情况，给你一个能做的小行动',
+      'proFeatureDeepAnalysis': "5 种深入分析",
+      'proFeatureDeepAnalysisDesc': "从不同角度理解这条记录，找到下一步可以尝试的小行动。",
       'proFeatureExport': '导出所有记录',
-      'proFeatureExportDesc': '将你的情绪记录导出为 JSON 文件，随时备份和迁移数据',
-      'proFeatureICloud': 'iCloud 云同步',
-      'proFeatureICloudDesc': '自动同步到 iCloud，多设备无缝切换，数据永不丢失',
-      'proSubscribeButton': '立即订阅 — ¥1/月',
       'proRestorePurchase': '恢复购买',
       'proAlreadySubscribed': '你已经是 Pro 会员',
       'proSubscribeSuccess': '订阅成功，欢迎成为 Pro 会员！',
@@ -261,8 +273,31 @@ class AppLocalizations {
       'securityAndPrivacy': 'Security & Privacy',
       'appLock': 'App Lock',
       'appLockSubtitle': 'Protect privacy with password or biometrics',
+      'aiServiceAuthSubtitle':
+          "Speech recognition and AI analysis send audio to Doubao for transcription and journal text through Ocean for analysis. You can turn these services off at any time.",
+      'ageNotice':
+          "This app is intended for adults. If you are under 14, please obtain consent from a guardian.",
+      'ageConfirm': "I am 14 or older",
+      'guardianConfirm': "My guardian has consented",
+      'aiNotice':
+          "AI-generated for personal reflection only. This is not professional advice.",
+      'aiUnavailable':
+          "Analysis is temporarily unavailable. Please try again later.",
+      'aiAgree': "Agree and continue",
+      'aiDecline': "Not now",
+      'aiManualInput': "Type instead",
+      'aiPolicy': "Read the privacy policy →",
+      'aiLater': "You can enable this later in Settings.",
+      'aiExplain':
+          "AI uses your entries for emotional analysis, daily summaries and deep analysis. You can still write and keep past results with AI off.",
+      'aiRequired': "Please enable AI services first",
+      'proYear': "Yearly",
+      'proMonth': "Monthly",
+      'proPerYear': "yr",
+      'proFeatureExportDesc': "Back up your entries in Markdown, CSV or JSON.",
+      'proPurchaseSubtitle':
+          "Explore your next step with five AI deep analysis methods.",
       'aiServiceAuth': 'AI Service Authorization',
-      'aiServiceAuthSubtitle': 'Allow using AI to analyze your journal',
       'dataManagement': 'Data Management',
       'export': 'Export',
       'exportSubtitle': 'Export all records or insights',
@@ -432,20 +467,11 @@ class AppLocalizations {
       // Pro subscription
       'pro': 'Pro',
       'proMembership': 'Pro Membership',
-      'proPrice': '¥1/mo',
       'proPurchaseTitle': 'Upgrade to Pro',
-      'proPurchaseSubtitle':
-          'Unlock deep analysis and data export — take every entry one step further',
-      'proFeatureDeepAnalysis': 'Deep Analysis',
+      'proFeatureDeepAnalysis': "5 Deep Analysis Methods",
       'proFeatureDeepAnalysisDesc':
-          '5 psychology-based methods unpack each entry, helping you see what is really going on — with one small doable step',
+          "Explore your entry from a different perspective and find a small next step.",
       'proFeatureExport': 'Export All Records',
-      'proFeatureExportDesc':
-          'Export your emotion records as JSON files for backup and migration',
-      'proFeatureICloud': 'iCloud Sync',
-      'proFeatureICloudDesc':
-          'Auto-sync to iCloud across devices, never lose your data',
-      'proSubscribeButton': 'Subscribe — ¥1/mo',
       'proRestorePurchase': 'Restore Purchase',
       'proAlreadySubscribed': 'You are already a Pro member',
       'proSubscribeSuccess': 'Subscribed successfully! Welcome to Pro!',
@@ -503,8 +529,25 @@ class AppLocalizations {
   String get securityAndPrivacy => _translate('securityAndPrivacy');
   String get appLock => _translate('appLock');
   String get appLockSubtitle => _translate('appLockSubtitle');
-  String get aiServiceAuth => _translate('aiServiceAuth');
   String get aiServiceAuthSubtitle => _translate('aiServiceAuthSubtitle');
+  String get ageNotice => _translate('ageNotice');
+  String get ageConfirm => _translate('ageConfirm');
+  String get guardianConfirm => _translate('guardianConfirm');
+  String get aiNotice => _translate('aiNotice');
+  String get aiUnavailable => _translate('aiUnavailable');
+  String get aiAgree => _translate('aiAgree');
+  String get aiManualInput => _translate('aiManualInput');
+  String get aiDecline => _translate('aiDecline');
+  String get aiPolicy => _translate('aiPolicy');
+  String get aiLater => _translate('aiLater');
+  String get aiExplain => _translate('aiExplain');
+  String get aiRequired => _translate('aiRequired');
+  String get proYear => _translate('proYear');
+  String get proMonth => _translate('proMonth');
+  String get proPerYear => _translate('proPerYear');
+  String get proFeatureExportDesc => _translate('proFeatureExportDesc');
+  String get proPurchaseSubtitle => _translate('proPurchaseSubtitle');
+  String get aiServiceAuth => _translate('aiServiceAuth');
   String get dataManagement => _translate('dataManagement');
   String get export => _translate('export');
   String get exportSubtitle => _translate('exportSubtitle');
@@ -683,17 +726,11 @@ class AppLocalizations {
   // Pro 订阅相关
   String get pro => _translate('pro');
   String get proMembership => _translate('proMembership');
-  String get proPrice => _translate('proPrice');
   String get proPurchaseTitle => _translate('proPurchaseTitle');
-  String get proPurchaseSubtitle => _translate('proPurchaseSubtitle');
   String get proFeatureDeepAnalysis => _translate('proFeatureDeepAnalysis');
   String get proFeatureDeepAnalysisDesc =>
       _translate('proFeatureDeepAnalysisDesc');
   String get proFeatureExport => _translate('proFeatureExport');
-  String get proFeatureExportDesc => _translate('proFeatureExportDesc');
-  String get proFeatureICloud => _translate('proFeatureICloud');
-  String get proFeatureICloudDesc => _translate('proFeatureICloudDesc');
-  String get proSubscribeButton => _translate('proSubscribeButton');
   String get proRestorePurchase => _translate('proRestorePurchase');
   String get proAlreadySubscribed => _translate('proAlreadySubscribed');
   String get proSubscribeSuccess => _translate('proSubscribeSuccess');
@@ -711,7 +748,8 @@ class AppLocalizations {
   String get proTermsOfUse => _translate('proTermsOfUse');
   String get deleteAccount => _translate('deleteAccount');
   String get deleteAccountSubtitle => _translate('deleteAccountSubtitle');
-  String get deleteAccountConfirmTitle => _translate('deleteAccountConfirmTitle');
+  String get deleteAccountConfirmTitle =>
+      _translate('deleteAccountConfirmTitle');
   String get deleteAccountConfirmMessage =>
       _translate('deleteAccountConfirmMessage');
   String get deleteAccountButton => _translate('deleteAccountButton');

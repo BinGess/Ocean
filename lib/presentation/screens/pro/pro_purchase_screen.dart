@@ -24,6 +24,7 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
   StreamSubscription<void>? _priceSubscription;
   bool _purchasing = false;
   bool _restoring = false;
+  String? _selectedId;
   bool _priceLoading = false;
 
   @override
@@ -41,9 +42,7 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
         );
       } else if (_purchasing) {
         // false 代表取消或支付失败，只在购买流程中才提示
-        final msg = _proService.errorMessage?.isNotEmpty == true
-            ? _proService.errorMessage!
-            : l10n.proSubscribeFailed;
+        final msg = l10n.proSubscribeFailed;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg)),
         );
@@ -61,6 +60,7 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
     });
 
     // 页面打开时如果价格未加载，立即触发一次拉取
+    _priceLoading = _proService.loading;
     if (_proService.productDetails == null && !_proService.loading) {
       _priceLoading = true;
       _proService.reloadProducts();
@@ -139,8 +139,8 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(AppColors.textMuted),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors.textMuted),
                         ),
                       ),
                     )
@@ -321,18 +321,53 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
 
   /// 订阅按钮 - 优先使用 App Store 返回的真实价格
   Widget _buildSubscribeButton(AppLocalizations l10n) {
-    final priceReady = _proService.productDetails != null;
-    final buttonText = priceReady
-        ? '${l10n.proSubscribeNow} — ${_proService.priceString}/${l10n.proPerMonth}'
-        : l10n.proSubscribeButton;
-
+    final plans = _proService.products;
+    final selected = plans.where((p) => p.id == _selectedId).firstOrNull ??
+        plans.firstOrNull;
+    if (!_priceLoading && selected == null) {
+      return Column(children: [
+        Text(l10n.proProductNotAvailable, textAlign: TextAlign.center),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: () {
+            setState(() => _priceLoading = true);
+            _proService.reloadProducts();
+          },
+          child: Text(l10n.proPriceRetry),
+        ),
+      ]);
+    }
+    final unit = selected?.id == ProSubscriptionService.yearlySubscriptionId
+        ? l10n.proPerYear
+        : l10n.proPerMonth;
+    final buttonText = selected == null
+        ? l10n.proProductNotAvailable
+        : '${l10n.proSubscribeNow} — ${selected.price}/$unit';
     return Column(
       children: [
+        for (final plan in plans)
+          ListTile(
+            selected: plan == selected,
+            selectedColor: AppColors.accent,
+            leading: Icon(plan == selected
+                ? Icons.radio_button_checked
+                : Icons.radio_button_off),
+            title: Text(plan.id == ProSubscriptionService.yearlySubscriptionId
+                ? l10n.proYear
+                : l10n.proMonth),
+            trailing: Text(plan.price),
+            onTap: _purchasing
+                ? null
+                : () => setState(() => _selectedId = plan.id),
+          ),
+        const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
           height: 54,
           child: ElevatedButton(
-            onPressed: (_purchasing || _priceLoading) ? null : _handleSubscribe,
+            onPressed: (_purchasing || _priceLoading || selected == null)
+                ? null
+                : () => _handleSubscribe(selected.id),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.accent,
               foregroundColor: Colors.white,
@@ -356,24 +391,6 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
                   ),
           ),
         ),
-        // 价格加载失败时显示重试入口
-        if (!_priceLoading && !priceReady)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: GestureDetector(
-              onTap: () {
-                setState(() => _priceLoading = true);
-                _proService.reloadProducts();
-              },
-              child: Text(
-                l10n.proPriceRetry,
-                style: AppTypography.sectionSubtle.copyWith(
-                  color: AppColors.textMuted,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -410,16 +427,16 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
     }
   }
 
-  Future<void> _handleSubscribe() async {
+  Future<void> _handleSubscribe(String id) async {
     setState(() => _purchasing = true);
 
-    final success = await _proService.purchase();
+    final success = await _proService.purchase(productId: id);
     if (!success && mounted) {
       final l10n = AppLocalizations.of(context)!;
       final raw = _proService.errorMessage ?? '';
       final errorMsg = raw == 'product_not_available'
           ? l10n.proProductNotAvailable
-          : (raw.isNotEmpty ? raw : l10n.proSubscribeFailed);
+          : l10n.proSubscribeFailed;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(errorMsg)),
       );

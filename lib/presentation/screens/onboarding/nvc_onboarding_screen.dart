@@ -67,9 +67,6 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
   // 防止重复完成调用
   bool _completed = false;
 
-  // 各维度的数据
-  static const _demo = _DemoData();
-
   // 减少动画偏好检测
   bool _reduceMotion = false;
 
@@ -78,7 +75,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
   // 打字开始延迟
   static const _typingDelayMs = 300;
   // NVC 卡片开始时间 = 打字延迟 + 打字时长 + 停顿
-  static final _nvcStartMs =
+  static const _nvcStartMs =
       _typingDelayMs + _entryText.length * _msPerChar + 400;
   // 卡片间隔
   static const _nvcIntervalMs = 800;
@@ -88,15 +85,15 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
     super.initState();
 
     // 打字机控制器
-    final typingTotalMs = _typingDelayMs + _entryText.length * _msPerChar;
+    const typingTotalMs = _typingDelayMs + _entryText.length * _msPerChar;
     _typingController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: typingTotalMs),
+      duration: const Duration(milliseconds: typingTotalMs),
     );
     _typingAnimation =
         IntTween(begin: 0, end: _entryText.length).animate(CurvedAnimation(
       parent: _typingController,
-      curve: Interval(
+      curve: const Interval(
         _typingDelayMs / typingTotalMs,
         1.0,
         curve: Curves.linear,
@@ -322,9 +319,9 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
   }
 
   Widget _buildHeader() {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
+      children: [
         Text(
           '先看一个例子',
           style: TextStyle(
@@ -520,7 +517,6 @@ class _TypingCursorState extends State<_TypingCursor>
 // ── 示范内容 ──────────────────────────────────────────────────────────────────
 
 class _DemoData {
-  const _DemoData();
 
   static const observationText = '在今天下午的项目会议中，我正在发言时被另一位同事打断，我没有机会说完自己的想法。';
 

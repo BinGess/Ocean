@@ -367,6 +367,7 @@ class _ShareInsightScreenState extends State<ShareInsightScreen> {
       await file.writeAsBytes(imageBytes);
 
       // 获取分享位置（iOS需要）
+      if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
       final sharePosition = box != null
           ? box.localToGlobal(Offset.zero) & box.size
@@ -426,6 +427,7 @@ class _ShareInsightScreenState extends State<ShareInsightScreen> {
       await file.writeAsBytes(imageBytes);
 
       // 获取分享位置（iOS需要）
+      if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
       final sharePosition = box != null
           ? box.localToGlobal(Offset.zero) & box.size

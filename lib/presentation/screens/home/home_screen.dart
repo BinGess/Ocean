@@ -452,7 +452,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     // 如果有流式转写结果，直接使用；否则触发传统转写
     if (streamTranscription.isNotEmpty) {
       // 使用流式转写结果，直接显示处理选择模态框
-      debugPrint('HomeScreen: 使用流式转写结果: $streamTranscription');
       _showProcessingChoice(streamTranscription);
     } else {
       // 没有流式转写结果，触发传统转写
@@ -473,7 +472,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             builder: (context, state) {
               return ProcessingChoiceModal(
                 transcription: state.transcription ?? '',
-                transcriptionErrorMessage: state.transcriptionErrorMessage,
+                transcriptionErrorMessage: state.needsTranscriptionAuth
+                    ? _l10n.processingManualInputRequired
+                    : state.transcriptionErrorMessage,
                 initialDateTime: recordingEndTime,
                 onSelect: (result) => Navigator.of(context).pop(result),
                 onCancel: () => Navigator.of(context).pop(),
@@ -486,6 +487,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           _handleProcessingModeSelected(result.mode,
               editedTranscription: result.transcription,
               selectedDateTime: result.selectedDateTime);
+        } else if (mounted) {
+          _clearCompletedAudio();
         }
       });
     }
@@ -893,7 +896,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 }
               },
               child: BlocListener<RecordBloc, RecordState>(
-                listener: (context, recordState) {
+                listener: (context, recordState) async {
+                  if (recordState.needsTranscriptionAuth) {
+                    final path = _completedAudioPath;
+                    if (path == null) return;
+                    final allowed = await AIAuthDialog.ensure(
+                        context, context.read<RecordBloc>().aiAuthService,
+                        allowManualInput: true);
+                    if (allowed &&
+                        context.mounted &&
+                        path == _completedAudioPath) {
+                      context.read<RecordBloc>().add(RecordTranscribe(path));
+                    }
+                    return;
+                  }
                   // ── NVC分析完成 ───────────────────────────────────────────
                   // 注意：此处不能先检查 isCurrentRoute。
                   // NVCAnalyzingModal 用 showModalBottomSheet 展示，会把一个新路由

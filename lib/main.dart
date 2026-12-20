@@ -3,7 +3,6 @@
 
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/constants/app_constants.dart';
@@ -19,7 +18,6 @@ import 'core/services/ocean_record_ownership_service.dart';
 import 'core/services/push_notification_service.dart';
 import 'l10n/app_localizations.dart';
 import 'presentation/bloc/audio/audio_bloc.dart';
-import 'presentation/bloc/audio/audio_event.dart';
 import 'presentation/bloc/record/record_bloc.dart';
 import 'presentation/bloc/insight/insight_bloc.dart';
 import 'presentation/bloc/sarah/sarah_bloc.dart';
@@ -112,6 +110,8 @@ class _AppEntryPointState extends State<AppEntryPoint>
   bool _showSplash = true;
   bool _showAccountEntry = false;
   bool _showOnboarding = false;
+  static const _ageKey = 'age_gate_confirmed_v1';
+  bool _ageConfirmed = false;
   bool _showLockScreen = false;
   bool _showPrivacyBlur = false;
   bool _protectLocalDataInAccountEntry = false;
@@ -257,52 +257,6 @@ class _AppEntryPointState extends State<AppEntryPoint>
     });
   }
 
-  /// 请求权限并预热资源
-  void _requestPermissionsAndWarmUp() {
-    // 立即触发网络权限弹窗（最优先，确保在开屏期间弹出）
-    _triggerNetworkPermission();
-
-    // 初始化推送通知服务（注册 APNs Token 并监听点击事件由 MainNavigation 处理）
-    getIt<PushNotificationService>().init();
-
-    // 延迟 200ms 等待 BLoC 初始化完成后请求麦克风权限
-    Future.delayed(const Duration(milliseconds: 200), () {
-      if (!mounted) return;
-      final audioBloc = context.read<AudioBloc>();
-
-      // 请求麦克风权限
-      if (!audioBloc.state.hasPermission) {
-        audioBloc.add(const AudioRequestPermission());
-      }
-
-      // 预热录音资源
-      audioBloc.add(const AudioWarmUp());
-
-      // 麦克风权限请求后再触发网络权限弹窗（延迟足够时间让用户处理音频权限）
-      Future.delayed(const Duration(milliseconds: 1000), () {
-        _triggerNetworkPermission();
-      });
-    });
-  }
-
-  /// 触发网络权限
-  /// iOS 首次发起网络请求时会弹出"是否允许使用无线数据"对话框
-  void _triggerNetworkPermission() {
-    // 向 ASR 服务器域名发起请求，确保与后续 WebSocket 连接使用同一域名
-    // 这样 iOS 只会弹出一次网络权限对话框
-    final dio = Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 5),
-      receiveTimeout: const Duration(seconds: 5),
-    ));
-
-    // 使用 ASR 服务的域名（与 WebSocket 连接同域名）
-    dio.get('https://openspeech.bytedance.com').then((_) {
-      dio.close();
-    }).catchError((_) {
-      dio.close();
-    });
-  }
-
   void _onSplashComplete() async {
     // 检查是否需要展示新用户引导
     bool needsOnboarding = false;
@@ -310,6 +264,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
     bool protectLocalData = false;
     try {
       final db = getIt<HiveDatabase>();
+      _ageConfirmed = db.settingsBox.get(_ageKey) == true;
       final completed =
           db.settingsBox.get('onboarding_completed', defaultValue: false);
       final alwaysShow =
@@ -342,10 +297,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
       _protectLocalDataInAccountEntry = protectLocalData;
     });
 
-    // Splash 结束后，直接请求麦克风权限和预热（无论是否显示引导）
-    if (mounted) {
-      _requestPermissionsAndWarmUp();
-    }
+    if (mounted) getIt<PushNotificationService>().init();
   }
 
   void _onOnboardingComplete() {
@@ -387,6 +339,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
   @override
   Widget build(BuildContext context) {
     final visibleStep = AppEntryFlow.visibleStep(
+      ageConfirmed: _ageConfirmed,
       showSplash: _showSplash,
       showOnboarding: _showOnboarding,
       showAccountEntry: _showAccountEntry,
@@ -397,6 +350,32 @@ class _AppEntryPointState extends State<AppEntryPoint>
         return SplashScreen(onComplete: _onSplashComplete);
       case AppEntryStep.onboarding:
         return NVCOnboardingScreen(onComplete: _onOnboardingComplete);
+      case AppEntryStep.ageConfirmation:
+        final strings = AppLocalizations.of(context)!;
+        Future<void> confirm() async {
+          await getIt<HiveDatabase>().settingsBox.put(_ageKey, true);
+          if (mounted) setState(() => _ageConfirmed = true);
+        }
+        return Scaffold(
+            body: SafeArea(
+                child: Center(
+                    child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(32),
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.verified_user_outlined, size: 48),
+                          const SizedBox(height: 24),
+                          Text(strings.ageNotice,
+                              style: Theme.of(context).textTheme.titleMedium,
+                              textAlign: TextAlign.center),
+                          const SizedBox(height: 32),
+                          FilledButton(
+                              onPressed: confirm,
+                              child: Text(strings.ageConfirm)),
+                          TextButton(
+                              onPressed: confirm,
+                              child: Text(strings.guardianConfirm))
+                        ])))));
       case AppEntryStep.accountEntry:
         return AccountEntryScreen(
           onComplete: _completeAccountEntry,

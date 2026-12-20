@@ -141,6 +141,8 @@ void main() {
   testWidgets('已登录时设置页底部提供二次确认的退出登录入口', (tester) async {
     await tester.pumpWidget(_buildTestable(database: fakeDb));
     await tester.pumpAndSettle();
+    expect(find.textContaining('语音识别与 AI 分析服务'), findsOneWidget);
+    expect(find.textContaining('豆包大模型'), findsNothing);
     await tester.scrollUntilVisible(
       find.widgetWithText(OutlinedButton, '退出登录'),
       400,

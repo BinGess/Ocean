@@ -86,7 +86,8 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
   @override
   void dispose() {
     final audioState = _audioBloc?.state;
-    if (audioState?.isRecording == true) {
+    if (audioState?.isRecording == true ||
+        (_audioBloc?.isConnecting ?? false)) {
       _audioBloc?.add(const AudioCancelRecording());
     }
     _textController.dispose();
@@ -141,7 +142,24 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     _startRecording();
   }
 
-  void _startRecording() {
+  bool _checkingConsent = false;
+  Future<void> _startRecording() async {
+    if (_checkingConsent || _waitingOfflineTranscription) return;
+    _checkingConsent = true;
+    try {
+      final allowed = await AIAuthDialog.ensure(
+          context, context.read<RecordBloc>().aiAuthService,
+          allowManualInput: true);
+      if (!mounted) return;
+      if (!allowed) {
+        _pendingManualStartAfterPermission = false;
+        _isVoiceInputMode = false;
+        _focusNode.requestFocus();
+        return;
+      }
+    } finally {
+      _checkingConsent = false;
+    }
     final audioState = context.read<AudioBloc>().state;
     if (audioState.isRecording) return;
     if (!audioState.hasPermission) {
@@ -337,7 +355,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
 
   void _tryExecutePendingSubmit() {
     if (_pendingSubmitAction == _PendingSubmitAction.none) return;
-    if (_waitingOfflineTranscription && _inputText.isEmpty) return;
+    if (_waitingOfflineTranscription) return;
 
     final action = _pendingSubmitAction;
     _pendingSubmitAction = _PendingSubmitAction.none;
@@ -371,7 +389,11 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     _startNVCAnalyze();
   }
 
-  void _handleAudioState(AudioState audioState) {
+  Future<void> _handleAudioState(AudioState audioState) async {
+    if (audioState.status == RecordingStatus.needsAIAuth) {
+      await _startRecording();
+      return;
+    }
     _tryAutoStartRecording();
     if (_pendingManualStartAfterPermission && audioState.hasPermission) {
       _startRecording();
@@ -397,8 +419,10 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
       _latestAudioPath = audioState.audioPath;
       final streamText = audioState.realtimeTranscription?.trim() ?? '';
       if (streamText.isEmpty) {
-        _waitingOfflineTranscription = true;
+        setState(() => _waitingOfflineTranscription = true);
         context.read<RecordBloc>().add(RecordTranscribe(audioState.audioPath!));
+      } else {
+        _setTextFromASR(streamText);
       }
       _tryExecutePendingSubmit();
     }
@@ -412,17 +436,33 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     }
   }
 
-  void _handleRecordState(RecordState recordState) {
+  Future<void> _handleRecordState(RecordState recordState) async {
     if (_waitingOfflineTranscription) {
+      if (recordState.needsTranscriptionAuth) {
+        final path = _latestAudioPath;
+        final allowed = await AIAuthDialog.ensure(
+            context, context.read<RecordBloc>().aiAuthService,
+            allowManualInput: true);
+        if (!mounted || path != _latestAudioPath) return;
+        if (allowed && path != null) {
+          context.read<RecordBloc>().add(RecordTranscribe(path));
+        } else {
+          _pendingSubmitAction = _PendingSubmitAction.none;
+          _latestAudioPath = null;
+          setState(() => _waitingOfflineTranscription = false);
+          _focusNode.requestFocus();
+        }
+        return;
+      }
       final transcribed = recordState.transcription?.trim();
       if (transcribed != null &&
           transcribed.isNotEmpty &&
           transcribed != '正在转写中...') {
-        _waitingOfflineTranscription = false;
+        setState(() => _waitingOfflineTranscription = false);
         _setTextFromASR(transcribed);
         _tryExecutePendingSubmit();
       } else if (recordState.hasTranscriptionError) {
-        _waitingOfflineTranscription = false;
+        setState(() => _waitingOfflineTranscription = false);
         _pendingSubmitAction = _PendingSubmitAction.none;
         _showHint(
           recordState.transcriptionErrorMessage ??
@@ -501,7 +541,10 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
   @override
   Widget build(BuildContext context) {
     final audioState = context.watch<AudioBloc>().state;
-    final isBusy = _isSubmittingRecord || _isAnalyzingNVC;
+    final isBusy = _isSubmittingRecord ||
+        _isAnalyzingNVC ||
+        audioState.isProcessing ||
+        _waitingOfflineTranscription;
     final isRecording = audioState.isRecording;
 
     return MultiBlocListener(

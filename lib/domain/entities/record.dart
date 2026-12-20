@@ -1,5 +1,7 @@
 /// 记录实体（领域层）
 /// 对应 TypeScript 的 Record 模型
+// Freezed copies @JsonKey from the constructor parameter to the generated field.
+// ignore_for_file: invalid_annotation_target
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

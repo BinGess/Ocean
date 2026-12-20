@@ -8,6 +8,7 @@ enum RecordingStatus {
   initial, // 初始状态
   permissionChecking, // 检查权限中
   permissionDenied, // 权限被拒绝
+  needsAIAuth, // 等待语音识别授权
   ready, // 准备就绪
   recording, // 录音中
   streamingRecording, // 流式录音中（实时转写）

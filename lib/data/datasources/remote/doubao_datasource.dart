@@ -2,6 +2,7 @@
 /// 封装豆包 API 调用
 library;
 
+import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import '../../../core/constants/app_constants.dart';
@@ -15,7 +16,9 @@ class DoubaoDataSource {
   final DoubaoASRClient asrClient;
   final DoubaoLLMClient llmClient;
 
+  final AIAuthService auth;
   DoubaoDataSource({
+    required this.auth,
     required this.asrClient,
     required this.llmClient,
   });
@@ -32,6 +35,7 @@ class DoubaoDataSource {
     required String accessKey,
     required String resourceId,
   }) async {
+    if (!await auth.isAuthorized) throw StateError("ai_authorization_required");
     // 连接 WebSocket
     await asrClient.connect(
       appKey: appKey,
@@ -41,6 +45,8 @@ class DoubaoDataSource {
 
     String transcription = '';
     final completer = Completer<String>();
+    // Network failures may arrive while chunks are still being sent.
+    completer.future.ignore();
 
     final subscription = asrClient.responses.listen(
       (response) {
@@ -66,13 +72,10 @@ class DoubaoDataSource {
       },
       onDone: () {
         // 当 WebSocket 连接关闭时，返回最后接收到的转写结果
-        print('DoubaoDataSource: WebSocket onDone, transcription: $transcription');
         if (!completer.isCompleted) {
           if (transcription.isNotEmpty) {
-            print('DoubaoDataSource: Completing with transcription: $transcription');
             completer.complete(transcription);
           } else {
-            print('DoubaoDataSource: No transcription received');
             completer.completeError(Exception('未接收到转写结果'));
           }
         }
@@ -87,12 +90,16 @@ class DoubaoDataSource {
         final end = (i + chunkSize < audioData.length)
             ? i + chunkSize
             : audioData.length;
+        if (completer.isCompleted) break;
+        if (!await auth.isAuthorized) {
+          throw StateError("ai_authorization_required");
+        }
         final chunk = audioData.sublist(i, end);
         await asrClient.sendAudio(chunk);
         await Future.delayed(const Duration(milliseconds: 200));
       }
 
-      await asrClient.finishAudio();
+      if (!completer.isCompleted) await asrClient.finishAudio();
 
       return await completer.future.timeout(
         AppConstants.transcriptionTimeout,
@@ -123,7 +130,6 @@ class DoubaoDataSource {
     if (response.success && response.content != null) {
       try {
         // 解析 JSON 响应
-        final json = response.content!;
         // TODO: 实现 NVCAnalysis.fromJsonString
         // return NVCAnalysis.fromJsonString(json);
         return null; // 暂时返回 null
@@ -148,7 +154,6 @@ class DoubaoDataSource {
     if (response.success && response.content != null) {
       try {
         // 解析 JSON 响应
-        final json = response.content!;
         // TODO: 实现 WeeklyInsight.fromJsonString
         // return WeeklyInsight.fromJsonString(json);
         return null; // 暂时返回 null
@@ -158,24 +163,5 @@ class DoubaoDataSource {
     }
 
     return null;
-  }
-
-  /// 推荐需要
-  Future<List<String>> recommendNeeds({
-    required List<String> moods,
-  }) async {
-    final response = await llmClient.recommendNeeds(moods: moods);
-
-    if (response.success && response.content != null) {
-      try {
-        // 解析 JSON 响应
-        // TODO: 实现解析逻辑
-        return [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    return [];
   }
 }

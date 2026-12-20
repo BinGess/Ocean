@@ -32,7 +32,6 @@ class AppErrorMapper {
         case AppErrorCode.io:
           return '本地文件处理失败，请重试';
         case AppErrorCode.unknown:
-        default:
           return error.message.isNotEmpty ? error.message : '操作失败，请稍后重试';
       }
     }

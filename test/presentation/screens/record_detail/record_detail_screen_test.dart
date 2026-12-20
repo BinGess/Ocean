@@ -209,10 +209,6 @@ class _PendingAIRepository extends Fake implements AIRepository {
       throw UnimplementedError();
 
   @override
-  Future<List<String>> identifyNeeds(String transcription) =>
-      throw UnimplementedError();
-
-  @override
   Future<String> transcribeAudioFile(String audioPath) =>
       throw UnimplementedError();
 

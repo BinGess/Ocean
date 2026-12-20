@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import '../../domain/entities/quote.dart';
@@ -35,13 +36,13 @@ class QuotesRepository {
           final quote = Quote.fromJson(json);
           quotes.add(quote);
         } catch (e) {
-          print('Error parsing quote from JSON: $e');
+          debugPrint('Error parsing quote from JSON: $e');
         }
       }
 
       return quotes;
     } catch (e) {
-      print('Error getting quotes from repository: $e');
+      debugPrint('Error getting quotes from repository: $e');
       return [];
     }
   }
@@ -61,9 +62,9 @@ class QuotesRepository {
         await quotesBox.add(quoteJson);
       }
 
-      print('Successfully loaded ${jsonList.length} seed quotes');
+      debugPrint('Successfully loaded ${jsonList.length} seed quotes');
     } catch (e) {
-      print('Error loading seed quotes: $e');
+      debugPrint('Error loading seed quotes: $e');
       rethrow;
     }
   }
@@ -129,7 +130,7 @@ class QuotesRepository {
 
       return null;
     } catch (e) {
-      print('Error getting quote by id: $e');
+      debugPrint('Error getting quote by id: $e');
       return null;
     }
   }

@@ -127,6 +127,8 @@ class ASRResponse {
 /// 豆包 ASR 客户端
 class DoubaoASRClient {
   WebSocketChannel? _channel;
+  HttpClient? _handshake;
+  int _generation = 0;
   final StreamController<ASRResponse> _responseController =
       StreamController<ASRResponse>.broadcast();
   bool _sessionReady = false;
@@ -155,37 +157,31 @@ class DoubaoASRClient {
     required String accessKey,
     required String resourceId,
   }) async {
-    if (_channel != null) {
+    if (_channel != null || _handshake != null) {
       throw Exception('Already connected. Disconnect first.');
     }
 
+    final generation = ++_generation;
     try {
       // 确保参数没有多余空格
       appKey = appKey.trim();
       accessKey = accessKey.trim();
       resourceId = resourceId.trim();
 
+      if (appKey.isEmpty || accessKey.isEmpty) {
+        throw StateError('asr_not_configured');
+      }
       final wsUri = Uri.parse(AppConstants.doubaoAsrEndpoint);
       final connectId = const Uuid().v4();
 
-      print('🔌 ASRClient: 连接 WebSocket...');
-      print('   WS-URL: ${wsUri.toString()}');
-      print('   Scheme: ${wsUri.scheme}');
-      print('   Host: ${wsUri.host}');
-      print('   Path: ${wsUri.path}');
-      print('   App-Key: ${appKey.substring(0, 8)}...');
-      print('   Access-Key: ${accessKey.substring(0, 8)}...');
-      print('   Resource-Id: $resourceId');
-      print('   Connect-Id: $connectId');
-
       // 将 wss:// 转换为 https:// 用于 HttpClient
       // WebSocket over TLS 使用 HTTPS 进行初始握手
-      final httpUri = wsUri.replace(scheme: wsUri.scheme == 'wss' ? 'https' : 'http');
-
-      print('   HTTP-URL (for handshake): ${httpUri.toString()}');
+      final httpUri =
+          wsUri.replace(scheme: wsUri.scheme == 'wss' ? 'https' : 'http');
 
       // 使用 HttpClient 建立 WebSocket 连接，确保 headers 正确传递
-      final httpClient = HttpClient();
+      final httpClient = _handshake = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 8);
 
       // 创建 WebSocket 请求
       final request = await httpClient.getUrl(httpUri);
@@ -202,29 +198,21 @@ class DoubaoASRClient {
         ..set('X-Api-Resource-Id', resourceId)
         ..set('X-Api-Connect-Id', connectId);
 
-      print('📤 发送 WebSocket 握手请求...');
-      print('   Headers: ${request.headers.toString()}');
-
-      final response = await request.close();
-
-      print('📥 收到响应:');
-      print('   Status: ${response.statusCode}');
-      print('   Headers: ${response.headers.toString()}');
-
+      final response =
+          await request.close().timeout(const Duration(seconds: 10));
       if (response.statusCode != 101) {
-        final body = await response.transform(utf8.decoder).join();
-        throw Exception(
-          'WebSocket 握手失败: HTTP ${response.statusCode}\n'
-          'Response: $body',
-        );
+        throw HttpException('ASR HTTP ${response.statusCode}');
       }
 
       // 升级到 WebSocket
       final socket = await response.detachSocket();
+      if (generation != _generation) {
+        socket.destroy();
+        throw StateError('ASR cancelled');
+      }
+      _handshake = null;
+      httpClient.close();
       final webSocket = WebSocket.fromUpgradedSocket(socket, serverSide: false);
-
-      print('✅ ASRClient: WebSocket 握手成功!');
-      print('   X-Tt-Logid: ${response.headers.value('X-Tt-Logid')}');
 
       // 包装为 WebSocketChannel
       _channel = IOWebSocketChannel(webSocket);
@@ -233,19 +221,20 @@ class DoubaoASRClient {
       _expectingClose = false; // 新连接重置标志
 
       // 监听消息
-      _channel!.stream.listen(
+      final connection = _channel!;
+      connection.stream.listen(
         (message) {
-          print('ASRClient: Received message');
+          if (!identical(_channel, connection)) return;
           _handleMessage(message);
         },
         onError: (error) {
-          print('❌ ASRClient: WebSocket Error: $error');
+          if (!identical(_channel, connection) || _expectingClose) return;
           if (!_responseController.isClosed) {
             _responseController.addError(error);
           }
         },
         onDone: () {
-          print('🔌 ASRClient: WebSocket connection closed');
+          if (!identical(_channel, connection)) return;
           // _expectingClose=true：主动断开（finishAudio 后服务端关闭，或 disconnect()）
           //   → 静默处理，不推送错误（BLoC 已通过 _onFinalizeStreaming 管理状态）
           // _expectingClose=false：意外断开（网络中断等）
@@ -259,10 +248,8 @@ class DoubaoASRClient {
         },
       );
 
-      print('📤 ASRClient: Sending start message...');
       // 发送初始配置消息 (Full Client Request)
       await _sendStartMessage();
-      print('✅ ASRClient: Start message sent');
 
       // 根据 API 文档，发送 Full Client Request 后立即可以开始发送音频数据
       // 不需要等待服务端确认
@@ -271,8 +258,11 @@ class DoubaoASRClient {
         _handshakeCompleter!.complete();
       }
     } catch (e) {
-      print('❌ ASRClient: Connection failed: $e');
-      _cleanup();
+      if (generation == _generation) {
+        _handshake?.close(force: true);
+        _handshake = null;
+        _cleanup();
+      }
       rethrow;
     }
   }
@@ -306,9 +296,6 @@ class DoubaoASRClient {
         'result_type': 'full', // full(全量) / single(增量)
       },
     };
-
-    print('📤 ASRClient: Start payload (v3 format):');
-    print('   ${json.encode(payload)}');
 
     await _sendMessage(
       messageType: MessageType.fullClientRequest,
@@ -429,27 +416,14 @@ class DoubaoASRClient {
   /// 处理接收到的消息
   void _handleMessage(dynamic message) {
     if (message is! Uint8List) {
-      print('ASRClient: Message is not Uint8List: ${message.runtimeType}');
       return;
     }
-    
-    print('ASRClient: Received bytes length: ${message.length}');
-    // 打印前 16 个字节的 Hex，帮助调试
-    final hexPreview = message.take(16).map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
-    print('ASRClient: Hex Preview: $hexPreview');
 
     try {
       // 解析 header
       if (message.length < 4) { // Header 只有 4 字节
-        print('ASRClient: Message too short for header');
         return; 
       }
-
-      // 检查协议版本和 Header 大小
-      final firstByte = message[0];
-      final version = (firstByte >> 4) & 0x0F;
-      final headerSz = firstByte & 0x0F;
-      print('ASRClient: Version: $version, HeaderSize: $headerSz');
 
       // 关键修正：Header 大小单位是“4字节字”，所以 headerSz=1 代表 4 字节
       // 但是 Payload Size 不在 Header 内，而是紧跟在 Header 后面
@@ -463,7 +437,6 @@ class DoubaoASRClient {
       // Byte 4-7: [Size:32] (Big Endian)
 
       if (message.length < 8) {
-         print('ASRClient: Message too short for payload size');
          return;
       }
 
@@ -472,8 +445,6 @@ class DoubaoASRClient {
           (message[5] << 16) |
           (message[6] << 8) |
           message[7];
-
-      print('ASRClient: Payload size (no seq): $payloadSizeNoSeq');
 
       // 检查协议格式：某些消息有 Sequence Number (4 bytes)，某些没有
       // 判断方法：验证 message.length 是否匹配两种格式之一
@@ -487,10 +458,6 @@ class DoubaoASRClient {
 
       if (hasSequenceNumber && message.length >= 12) {
         // 格式2: 有 Sequence Number
-        final sequenceNumber = (message[4] << 24) |
-            (message[5] << 16) |
-            (message[6] << 8) |
-            message[7];
 
         payloadSize = (message[8] << 24) |
             (message[9] << 16) |
@@ -498,36 +465,29 @@ class DoubaoASRClient {
             message[11];
 
         headerLength = 12;
-        print('ASRClient: Format with Sequence Number: $sequenceNumber, Payload size: $payloadSize');
       } else {
         // 格式1: 没有 Sequence Number
         payloadSize = payloadSizeNoSeq;
         headerLength = 8;
-        print('ASRClient: Format without Sequence Number, Payload size: $payloadSize');
       }
 
       if (message.length < headerLength + payloadSize) {
-        print('ASRClient: Incomplete message. Expected ${headerLength + payloadSize}, got ${message.length}');
         return;
       }
 
       final payload = message.sublist(headerLength, headerLength + payloadSize);
       
-      // 尝试打印 Payload 内容（如果是文本）
+      // 解码响应
       try {
          // 检查 Serialization Method
-         final serialization = (message[2] >> 4) & 0x0F;
          final compression = message[2] & 0x0F;
-         print('ASRClient: Serialization: $serialization, Compression: $compression');
 
          if (compression == CompressionMethod.gzip.value) {
-            print('ASRClient: GZIP compression not supported yet');
             // TODO: Handle GZIP
             return;
          }
 
          final jsonStr = utf8.decode(payload);
-         print('ASRClient: Response JSON: $jsonStr');
          final jsonData = json.decode(jsonStr) as Map<String, dynamic>;
 
          final code = jsonData['code'];
@@ -552,20 +512,24 @@ class DoubaoASRClient {
          // 构建响应
          final response = ASRResponse.fromJson(jsonData);
          _responseController.add(response);
-      } catch (e) {
-         print('ASRClient: Failed to decode payload as JSON: $e');
+      } catch (_) {
+        // 忽略非 JSON 消息，不记录响应内容。
       }
 
     } catch (e) {
-      print('ASRClient: Error handling message: $e');
       _responseController.addError(e);
     }
   }
 
   /// 断开连接
   Future<void> disconnect() async {
+    _generation++;
+    _handshake?.close(force: true);
+    _handshake = null;
     _expectingClose = true; // 主动断开，onDone 不推送错误
-    await _channel?.sink.close();
+    final connection = _channel;
+    await connection?.sink.close();
+    if (!identical(_channel, connection)) return;
     _cleanup();
     _expectingClose = false; // 重置，下次连接的意外断开仍能被感知
   }

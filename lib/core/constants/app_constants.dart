@@ -49,7 +49,7 @@ class AppConstants {
   static const int weeklyInsightDays = 7; // 周洞察天数
 }
 
-/// 环境变量配置（从 .env 文件读取）
+/// 构建配置（仅允许指定的 dart-define）
 class EnvConfig {
   // Debug opt-in only. Release always uses Ocean and never falls back to client Coze.
   static const useClientCoze =
@@ -175,9 +175,8 @@ class EnvConfig {
   static String get cozeApiToken =>
       dotenv.get('COZE_API_TOKEN', fallback: '').trim();
 
-  static String get cozeBaseUrl => dotenv
-      .get('COZE_BASE_URL', fallback: 'https://qfcvbpvr72.coze.site')
-      .trim();
+  static String get cozeBaseUrl =>
+      dotenv.get('COZE_BASE_URL', fallback: '').trim();
 
   static String get cozeProjectId =>
       dotenv.get('COZE_PROJECT_ID', fallback: '').trim();
@@ -188,35 +187,28 @@ class EnvConfig {
   static String get cozeInsightApiToken =>
       dotenv.get('COZE_INSIGHT_API_TOKEN', fallback: '').trim();
 
-  static String get cozeInsightBaseUrl => dotenv
-      .get('COZE_INSIGHT_BASE_URL', fallback: 'https://3my47k2yw9.coze.site')
-      .trim();
+  static String get cozeInsightBaseUrl =>
+      dotenv.get('COZE_INSIGHT_BASE_URL', fallback: '').trim();
 
-  static String get cozeInsightProjectId => dotenv
-      .get('COZE_INSIGHT_PROJECT_ID', fallback: '7600361830606815268')
-      .trim();
+  static String get cozeInsightProjectId =>
+      dotenv.get('COZE_INSIGHT_PROJECT_ID', fallback: '').trim();
 
   // Coze 日总结智能体配置
   static String get cozeDailySummaryApiToken =>
       dotenv.get('COZE_DAILY_SUMMARY_API_TOKEN', fallback: '').trim();
 
-  static String get cozeDailySummaryBaseUrl => dotenv
-      .get('COZE_DAILY_SUMMARY_BASE_URL',
-          fallback: 'https://6n23cqs4qb.coze.site')
-      .trim();
+  static String get cozeDailySummaryBaseUrl =>
+      dotenv.get('COZE_DAILY_SUMMARY_BASE_URL', fallback: '').trim();
 
-  static String get cozeDailySummaryProjectId => dotenv
-      .get('COZE_DAILY_SUMMARY_PROJECT_ID', fallback: '7610722093646233641')
-      .trim();
+  static String get cozeDailySummaryProjectId =>
+      dotenv.get('COZE_DAILY_SUMMARY_PROJECT_ID', fallback: '').trim();
 
-  // Coze 深入分析智能体配置（自我关怀与滋养，token 只放 .env，不在源码留 fallback）
+  // Coze 深入分析智能体配置（自我关怀与滋养，仅限显式开启的调试构建）
   static String get cozeDeepAnalysisApiToken =>
       dotenv.get('COZE_DEEP_ANALYSIS_API_TOKEN', fallback: '').trim();
 
-  static String get cozeDeepAnalysisBaseUrl => dotenv
-      .get('COZE_DEEP_ANALYSIS_BASE_URL',
-          fallback: 'https://fq5dmj28t8.coze.site')
-      .trim();
+  static String get cozeDeepAnalysisBaseUrl =>
+      dotenv.get('COZE_DEEP_ANALYSIS_BASE_URL', fallback: '').trim();
 
   static String get cozeDeepAnalysisProjectId =>
       dotenv.get('COZE_DEEP_ANALYSIS_PROJECT_ID', fallback: '').trim();
@@ -225,29 +217,38 @@ class EnvConfig {
   static bool get isConfigured {
     return doubaoAsrAppKey.isNotEmpty &&
         doubaoAsrAccessKey.isNotEmpty &&
-        doubaoLlmApiKey.isNotEmpty &&
-        doubaoModelId.isNotEmpty;
+        (useClientCoze ? isCozeConfigured : oceanApiBaseUrl.isNotEmpty);
   }
 
-  /// 验证 Coze AI 配置是否完整（只需要 API Token 和 Project ID）
+  /// 验证调试用 Coze AI 配置是否完整
   static bool get isCozeConfigured {
-    return cozeApiToken.isNotEmpty && cozeProjectId.isNotEmpty;
+    return useClientCoze &&
+        cozeBaseUrl.isNotEmpty &&
+        cozeApiToken.isNotEmpty &&
+        cozeProjectId.isNotEmpty;
   }
 
   /// 验证洞察智能体配置是否完整
   static bool get isInsightConfigured {
-    return cozeInsightApiToken.isNotEmpty && cozeInsightProjectId.isNotEmpty;
+    return useClientCoze &&
+        cozeInsightBaseUrl.isNotEmpty &&
+        cozeInsightApiToken.isNotEmpty &&
+        cozeInsightProjectId.isNotEmpty;
   }
 
   /// 验证日总结智能体配置是否完整
   static bool get isDailySummaryConfigured {
-    return cozeDailySummaryApiToken.isNotEmpty &&
+    return useClientCoze &&
+        cozeDailySummaryBaseUrl.isNotEmpty &&
+        cozeDailySummaryApiToken.isNotEmpty &&
         cozeDailySummaryProjectId.isNotEmpty;
   }
 
   /// 验证深入分析智能体（自我关怀与滋养）配置是否完整
   static bool get isDeepAnalysisConfigured {
-    return cozeDeepAnalysisApiToken.isNotEmpty &&
+    return useClientCoze &&
+        cozeDeepAnalysisBaseUrl.isNotEmpty &&
+        cozeDeepAnalysisApiToken.isNotEmpty &&
         cozeDeepAnalysisProjectId.isNotEmpty;
   }
 

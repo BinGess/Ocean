@@ -108,6 +108,8 @@ class RecordState extends Equatable {
   /// 便捷的状态检查
   bool get isLoading => status == RecordStatus.loading;
   bool get isCreating => status == RecordStatus.creating;
+  bool get needsTranscriptionAuth =>
+      status == RecordStatus.needsAIAuth && transcription == null;
   bool get isTranscribing => status == RecordStatus.transcribing;
   bool get isAnalyzing => status == RecordStatus.analyzing;
   bool get isAnalyzed => status == RecordStatus.analyzed;

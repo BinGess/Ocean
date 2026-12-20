@@ -26,11 +26,6 @@ abstract class AIRepository {
   /// 返回值：识别到的情绪列表
   Future<List<String>> identifyMoods(String transcription);
 
-  /// 需要识别
-  /// [transcription] 转录文本
-  /// 返回值：识别到的需要列表
-  Future<List<String>> identifyNeeds(String transcription);
-
   /// 生成日记标题
   /// [transcription] 转录文本
   /// 返回值：建议的标题

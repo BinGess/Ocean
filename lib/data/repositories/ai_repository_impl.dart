@@ -53,8 +53,9 @@ class AIRepositoryImpl implements AIRepository {
         accessKey: EnvConfig.doubaoAsrAccessKey,
         resourceId: EnvConfig.doubaoAsrResourceId,
       );
+    } on StateError {
+      rethrow;
     } catch (e) {
-      // 抛出异常而不是返回错误字符串,让调用方正确处理错误
       throw Exception('语音转写失败: $e');
     }
   }
@@ -86,8 +87,9 @@ class AIRepositoryImpl implements AIRepository {
         accessKey: EnvConfig.doubaoAsrAccessKey,
         resourceId: EnvConfig.doubaoAsrResourceId,
       );
+    } on StateError {
+      rethrow;
     } catch (e) {
-      // 抛出异常而不是返回错误字符串,让调用方正确处理错误
       throw Exception('语音转写失败: $e');
     }
   }
@@ -141,19 +143,6 @@ class AIRepositoryImpl implements AIRepository {
       // TODO: 实现情绪识别
       // 可以调用 LLM 进行情绪识别
       return [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  @override
-  Future<List<String>> identifyNeeds(String transcription) async {
-    try {
-      if (!EnvConfig.useClientCoze) return [];
-      await _checkConsent();
-      final result =
-          await doubaoDataSource.recommendNeeds(moods: [transcription]);
-      return result;
     } catch (e) {
       return [];
     }

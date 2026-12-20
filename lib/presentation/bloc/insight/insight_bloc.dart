@@ -203,7 +203,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     } catch (e) {
       emit(state.copyWith(
         status: InsightStatus.error,
-        errorMessage: '加载洞察失败: $e',
+        errorMessage: '加载洞察失败，请稍后重试',
       ));
     }
   }
@@ -222,7 +222,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     } catch (e) {
       emit(state.copyWith(
         status: InsightStatus.error,
-        errorMessage: '更新反馈失败: $e',
+        errorMessage: '更新反馈失败，请稍后重试',
       ));
     }
   }
@@ -241,7 +241,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     } catch (e) {
       emit(state.copyWith(
         status: InsightStatus.error,
-        errorMessage: '更新状态失败: $e',
+        errorMessage: '更新状态失败，请稍后重试',
       ));
     }
   }
@@ -260,7 +260,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     } catch (e) {
       emit(state.copyWith(
         status: InsightStatus.error,
-        errorMessage: '更新反馈失败: $e',
+        errorMessage: '更新反馈失败，请稍后重试',
       ));
     }
   }

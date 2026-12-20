@@ -1,6 +1,7 @@
 // 音频 BLoC
 // 处理音频录制相关的业务逻辑
 
+import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -24,6 +25,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
 
   // 防止重复触发的标志
   bool _isConnecting = false;
+  bool get isConnecting => _isConnecting;
   // 连接期间取消标记
   bool _cancelRequested = false;
   // 最近一次是否被取消（防止误发完成事件）
@@ -31,10 +33,19 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
   // 会话标识（取消后避免误发完成事件）
   Object? _sessionToken;
 
+  final AIAuthService? auth;
+  StreamSubscription<bool>? _consentChanges;
   AudioBloc({
+    this.auth,
     required this.audioRepository,
     this.asrClient,
   }) : super(AudioState.initial()) {
+    _consentChanges = auth?.authStateStream.listen((allowed) {
+      if (!allowed && (_isConnecting || state.isStreamingRecording)) {
+        requestCancel();
+        add(const AudioCancelRecording());
+      }
+    });
     // 注册事件处理器
     on<AudioCheckPermission>(_onCheckPermission);
     on<AudioRequestPermission>(_onRequestPermission);
@@ -79,7 +90,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     } catch (e) {
       emit(state.copyWith(
         status: RecordingStatus.error,
-        errorMessage: '权限检查失败: $e',
+        errorMessage: '权限检查失败，请重试',
       ));
     }
   }
@@ -93,14 +104,13 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       final granted = await audioRepository.requestPermission();
       emit(state.copyWith(
         hasPermission: granted,
-        status: granted
-            ? RecordingStatus.ready
-            : RecordingStatus.permissionDenied,
+        status:
+            granted ? RecordingStatus.ready : RecordingStatus.permissionDenied,
       ));
     } catch (e) {
       emit(state.copyWith(
         status: RecordingStatus.error,
-        errorMessage: '权限请求失败: $e',
+        errorMessage: '权限请求失败，请重试',
       ));
     }
   }
@@ -129,6 +139,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       if (success) {
         emit(state.copyWith(
           status: RecordingStatus.recording,
+          clearTranscription: true,
           duration: 0.0,
           audioPath: null,
           errorMessage: null,
@@ -149,7 +160,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       debugPrint('AudioBloc: startRecording error: $e');
       emit(state.copyWith(
         status: RecordingStatus.error,
-        errorMessage: '录音失败: $e',
+        errorMessage: '录音失败，请重试',
       ));
     }
   }
@@ -203,7 +214,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       debugPrint('AudioBloc: stopRecording error: $e');
       emit(state.copyWith(
         status: RecordingStatus.error,
-        errorMessage: '停止录音失败: $e',
+        errorMessage: '停止录音失败，请重试',
       ));
     }
   }
@@ -221,7 +232,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     } catch (e) {
       emit(state.copyWith(
         status: RecordingStatus.error,
-        errorMessage: '暂停录音失败: $e',
+        errorMessage: '暂停录音失败，请重试',
       ));
     }
   }
@@ -238,7 +249,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     } catch (e) {
       emit(state.copyWith(
         status: RecordingStatus.error,
-        errorMessage: '恢复录音失败: $e',
+        errorMessage: '恢复录音失败，请重试',
       ));
     }
   }
@@ -263,6 +274,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       await audioRepository.cancelRecording();
       emit(state.copyWith(
         status: RecordingStatus.ready,
+        isWebSocketConnected: false,
         duration: 0.0,
         audioPath: null,
         clearTranscription: true,
@@ -271,7 +283,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     } catch (e) {
       emit(state.copyWith(
         status: RecordingStatus.error,
-        errorMessage: '取消录音失败: $e',
+        errorMessage: '取消录音失败，请重试',
       ));
     }
   }
@@ -335,8 +347,9 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     debugPrint('AudioBloc: _onStartStreamingRecording called');
 
     // 防止重复触发：如果已经在录音、正在连接中，直接返回
-    if (_isConnecting || state.isRecording || state.status == RecordingStatus.streamingRecording) {
-      debugPrint('AudioBloc: Already recording or connecting, ignoring duplicate start request');
+    if (_isConnecting || state.isRecording || state.isProcessing) {
+      debugPrint(
+          'AudioBloc: Already recording or connecting, ignoring duplicate start request');
       return;
     }
 
@@ -358,7 +371,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
 
     // 设置连接中标志，防止重复触发
     _isConnecting = true;
-    _sessionToken = Object();
+    final session = _sessionToken = Object();
 
     // 如果已有取消请求（连接前就松开），直接退出
     if (_cancelRequested) {
@@ -371,6 +384,22 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     _wasCanceled = false;
 
     try {
+      await asrClient!.disconnect();
+      if (!identical(session, _sessionToken)) return;
+      final authorized = await auth?.isAuthorized == true;
+      if (!identical(session, _sessionToken)) return;
+      if (!authorized || _cancelRequested) {
+        _sessionToken = null;
+        _isConnecting = false;
+        _cancelRequested = false;
+        emit(state.copyWith(
+          status:
+              authorized ? RecordingStatus.ready : RecordingStatus.needsAIAuth,
+          isWebSocketConnected: false,
+          clearTranscription: true,
+        ));
+        return;
+      }
       // 1. 连接WebSocket
       debugPrint('AudioBloc: Connecting to ASR WebSocket...');
       await asrClient!.connect(
@@ -381,6 +410,10 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
 
       debugPrint('AudioBloc: ASR WebSocket connected');
 
+      if (!identical(session, _sessionToken)) {
+        if (_sessionToken == null) await asrClient!.disconnect();
+        return;
+      }
       // 如果连接期间用户已取消录音，直接退出
       if (_cancelRequested) {
         _isConnecting = false;
@@ -412,15 +445,16 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       final capturedToken = _sessionToken;
       _asrResponseSubscription = asrClient!.responses.listen(
         (response) {
-          debugPrint('AudioBloc: Received ASR response: ${response.text}, isFinal: ${response.isFinal}');
           if (response.success && response.text != null) {
             add(AudioUpdateStreamTranscription(
               response.text!,
               isFinal: response.isFinal,
+              sessionToken: capturedToken,
             ));
           } else if (!response.success) {
             debugPrint('AudioBloc: ASR error: ${response.error}');
-            add(AudioStreamError(response.error ?? 'ASR识别失败', sessionToken: capturedToken));
+            add(AudioStreamError(response.error ?? 'ASR识别失败',
+                sessionToken: capturedToken));
           }
         },
         onError: (error) {
@@ -431,6 +465,10 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
 
       // 3. 开始流式录音（必须先启动录音，_startAmplitudePoll() 才会创建 broadcast stream）
       final success = await audioRepository.startStreamingRecording();
+      if (!identical(session, _sessionToken)) {
+        if (_sessionToken == null) await audioRepository.cancelRecording();
+        return;
+      }
       if (!success) {
         throw Exception('启动流式录音失败');
       }
@@ -461,6 +499,11 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
 
       _audioStreamSubscription = audioStream.listen(
         (chunk) async {
+          if (!identical(capturedToken, _sessionToken) ||
+              !state.isStreamingRecording ||
+              !state.isWebSocketConnected) {
+            return;
+          }
           try {
             await asrClient!.sendAudio(Uint8List.fromList(chunk));
           } catch (e) {
@@ -481,6 +524,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
 
       debugPrint('AudioBloc: Streaming recording fully initialized');
     } catch (e) {
+      if (!identical(session, _sessionToken)) return;
       // 重置连接标志
       _isConnecting = false;
 
@@ -498,7 +542,8 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       }
 
       // 流式录音失败，降级到普通录音
-      debugPrint('AudioBloc: Streaming failed, fallback to normal recording: $e');
+      debugPrint(
+          'AudioBloc: Streaming failed, fallback to normal recording: $e');
 
       // 清理资源
       await _cleanupStreamingResources();
@@ -519,7 +564,10 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     AudioUpdateStreamTranscription event,
     Emitter<AudioState> emit,
   ) {
-    debugPrint('AudioBloc: Updating transcription: ${event.text}, isFinal: ${event.isFinal}');
+    if (event.sessionToken != null &&
+        !identical(event.sessionToken, _sessionToken)) {
+      return;
+    }
     emit(state.copyWith(
       realtimeTranscription: event.text,
       isTranscriptionFinal: event.isFinal,
@@ -547,6 +595,10 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
 
     // 保持录音状态，但断开WebSocket
     await _asrResponseSubscription?.cancel();
+    if (event.sessionToken != null &&
+        !identical(event.sessionToken, _sessionToken)) {
+      return;
+    }
     _asrResponseSubscription = null;
 
     try {
@@ -555,9 +607,13 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       debugPrint('AudioBloc: Error disconnecting ASR: $e');
     }
 
+    if (event.sessionToken != null &&
+        !identical(event.sessionToken, _sessionToken)) {
+      return;
+    }
     emit(state.copyWith(
       isWebSocketConnected: false,
-      realtimeTranscription: state.realtimeTranscription ?? '转写服务暂时不可用',
+      realtimeTranscription: state.realtimeTranscription ?? '',
     ));
   }
 
@@ -638,7 +694,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       await _cleanupStreamingResources();
       emit(state.copyWith(
         status: RecordingStatus.error,
-        errorMessage: '结束录音失败: $e',
+        errorMessage: '结束录音失败，请重试',
         isWebSocketConnected: false,
       ));
     }
@@ -678,6 +734,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
 
   @override
   Future<void> close() {
+    _consentChanges?.cancel();
     _stopDurationTimer();
     _cancelAmplitudeSubscription();
     _cleanupStreamingResources();

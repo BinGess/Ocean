@@ -59,15 +59,14 @@ class CozeAIService {
   /// 返回 NVCAnalysis 对象
   Future<NVCAnalysis> analyzeNVC(String transcription,
       {int maxRetries = 2}) async {
-    // 检查配置（只需要 Token 和 Project ID）
     await _checkConsent();
     if (!EnvConfig.useClientCoze) {
-      return NVCAnalysis.fromJson(
-          await _proxy('nvc', {'transcription': transcription}));
+      final data = await _proxy('nvc', {'transcription': transcription});
+      return _parseFlexibleNVCJson(_unwrapAgentResponse(data), transcription);
     }
-    if (EnvConfig.cozeApiToken.isEmpty || EnvConfig.cozeProjectId.isEmpty) {
+    if (!EnvConfig.isCozeConfigured) {
       throw CozeAPIException(
-        'Coze AI 配置未完成，请在 .env 文件中配置 COZE_API_TOKEN 和 COZE_PROJECT_ID',
+        'Coze AI 配置未完成，请检查调试构建参数',
         code: 'CONFIG_ERROR',
       );
     }
@@ -746,9 +745,14 @@ class CozeAIService {
       insight: insight,
       recommendedMethod:
           (recommendedMethod?.isEmpty ?? true) ? null : recommendedMethod,
-      analyzedAt: DateTime.now(),
+      analyzedAt: _analysisTime(json),
     );
   }
+
+  DateTime _analysisTime(Map<String, dynamic> data) =>
+      DateTime.tryParse(
+          (data['analyzedAt'] ?? data['analyzed_at']).toString()) ??
+      DateTime.now();
 
   /// 生成日总结
   ///
@@ -775,7 +779,12 @@ class CozeAIService {
       if (data['date'] != day || data['score'] is! num) {
         throw const FormatException('Invalid daily summary');
       }
-      return DailySummary.fromJson(data);
+      return DailySummary.fromJson({
+        ...data,
+        'record_count': data['record_count'] ?? records.length,
+        'generated_at':
+            data['generated_at'] ?? DateTime.now().toIso8601String(),
+      });
     }
     if (!EnvConfig.isDailySummaryConfigured) {
       throw CozeAPIException(
@@ -1104,12 +1113,9 @@ class CozeAIService {
 
     await _checkConsent();
     if (!EnvConfig.useClientCoze) {
-      final result = DeepAnalysisResult.fromJson(await _proxy('deep-analysis',
-          {'methodType': methodType, 'transcription': transcription}));
-      if (result.type != methodType) {
-        throw const FormatException('Unexpected method');
-      }
-      return result;
+      final data = await _proxy('deep-analysis',
+          {'methodType': methodType, 'transcription': transcription});
+      return _parseDeepAnalysis(methodType, _unwrapAgentResponse(data));
     }
     final config = EnvConfig.deepAnalysisConfigFor(methodType);
     if (config == null ||
@@ -1211,8 +1217,42 @@ class CozeAIService {
     String methodType,
     String responseText,
   ) {
+    return _parseDeepAnalysis(methodType, _decodeAgentJsonObject(responseText));
+  }
+
+  DeepAnalysisResult _parseDeepAnalysis(
+      String methodType, Map<String, dynamic> data) {
     final meta = _deepMethodMeta[methodType]!;
-    final data = _decodeAgentJsonObject(responseText);
+    if (data['type'] != null && data['type'] != methodType) {
+      throw const FormatException('Unexpected method');
+    }
+
+    // Ocean may already have flattened the agent result into the app schema.
+    if (data['analysis'] == null && data['response'] == null) {
+      if (!data.keys.any(const {
+        'stuckPoint',
+        'groundedUnderstanding',
+        'oneSmallStep',
+        'steadySentence',
+        'resonance',
+        'observedValue'
+      }.contains)) {
+        throw const FormatException('Missing deep analysis');
+      }
+      return DeepAnalysisResult.fromJson({
+        'title': meta.title,
+        'methodLabel': meta.label,
+        'theorySource': meta.theory,
+        'overview': meta.overview,
+        'stuckPoint': '',
+        'groundedUnderstanding': '',
+        'oneSmallStep': '',
+        'steadySentence': '',
+        ...data,
+        'type': methodType,
+        'analyzedAt': _analysisTime(data).toIso8601String(),
+      });
+    }
 
     Map<String, dynamic> asMap(dynamic value) =>
         value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -1269,7 +1309,7 @@ class CozeAIService {
       groundedUnderstanding: nullIfEmpty(responseMap['insight']) ?? '',
       oneSmallStep: nullIfEmpty(microAction['text']) ?? '',
       steadySentence: nullIfEmpty(responseMap['self_statement']) ?? '',
-      analyzedAt: DateTime.now(),
+      analyzedAt: _analysisTime(data),
       face: face,
       enoughSignal: data['enough_signal'] as bool? ?? true,
       resonance: nullIfEmpty(responseMap['resonance']),
@@ -1291,7 +1331,10 @@ class CozeAIService {
       throw const FormatException('智能体响应不是 JSON 对象');
     }
 
-    final outer = Map<String, dynamic>.from(decoded);
+    return _unwrapAgentResponse(Map<String, dynamic>.from(decoded));
+  }
+
+  Map<String, dynamic> _unwrapAgentResponse(Map<String, dynamic> outer) {
     final assistantContent = _extractAssistantContent(outer);
     if (assistantContent == null) return outer;
     if (assistantContent is Map) {

@@ -8,7 +8,7 @@ class AppLogger {
   static final Logger _logger = Logger(
     printer: PrettyPrinter(
       methodCount: 0,
-      printTime: true,
+      dateTimeFormat: DateTimeFormat.onlyTimeAndSinceStart,
     ),
   );
 

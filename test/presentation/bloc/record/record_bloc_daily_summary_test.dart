@@ -236,9 +236,6 @@ class _FakeAIRepository extends Fake implements AIRepository {
       throw UnimplementedError();
 
   @override
-  Future<List<String>> identifyNeeds(String emotions) async => const [];
-
-  @override
   Future<NVCAnalysis> analyzeWithNVC(String transcription) =>
       throw UnimplementedError();
 

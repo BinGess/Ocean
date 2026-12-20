@@ -67,7 +67,7 @@
   "aiServiceAuth": "AI服务授权",
   "@aiServiceAuth": {"description": "AI service authorization setting"},
 
-  "aiServiceAuthSubtitle": "允许使用火山引擎豆包大模型分析日记",
+  "aiServiceAuthSubtitle": "开启语音识别与 AI 分析服务后，语音将发送至豆包进行识别，日记文本将通过 Ocean 发送至 AI 分析服务。可随时关闭。",
   "@aiServiceAuthSubtitle": {"description": "AI service auth subtitle"},
 
   "dataManagement": "数据管理",
@@ -421,5 +421,30 @@
   "@moodConfused": {"description": "Confused mood label"},
 
   "selectLanguage": "选择语言",
-  "@selectLanguage": {"description": "Select language dialog title"}
+  "@selectLanguage": {"description": "Select language dialog title"},
+
+  "ageNotice": "本应用主要面向成年人。未满 14 周岁请在监护人同意下使用。",
+  "ageConfirm": "我已满 14 周岁",
+  "guardianConfirm": "监护人已同意",
+  "aiNotice": "内容由 AI 生成，仅供自我觉察参考，不构成专业建议。",
+  "aiUnavailable": "分析服务暂时不可用，请稍后重试",
+  "aiAgree": "同意并继续",
+  "aiDecline": "暂不开启",
+  "aiManualInput": "改用手动输入",
+  "aiPolicy": "查看完整隐私政策 →",
+  "aiLater": "您可以随时在「设置」中重新开启",
+  "aiExplain": "AI 会根据日记内容生成情绪分析、日总结和深入分析。关闭后仍可用文字记录，已生成的结果会保留。",
+  "aiRequired": "请先开启 AI 服务授权",
+  "proYear": "年卡",
+  "proMonth": "月卡",
+  "proPerYear": "年",
+  "proFeatureExportDesc": "支持 Markdown、CSV 和 JSON，方便备份和迁移。",
+  "proPurchaseSubtitle": "用 5 种 AI 深入分析方法，找到适合自己的下一步。",
+  "proFeatureDeepAnalysis": "5 种深入分析",
+  "proFeatureDeepAnalysisDesc": "从不同角度理解这条记录，找到下一步可以尝试的小行动。",
+  "proFeatureExport": "导出所有记录",
+  "proProductNotAvailable": "价格获取失败，请检查网络后重试",
+  "proPriceRetry": "重新获取价格",
+  "proSubscribeNow": "立即订阅",
+  "proPerMonth": "月"
 }

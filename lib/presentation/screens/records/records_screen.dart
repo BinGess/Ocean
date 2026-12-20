@@ -2,6 +2,7 @@
 /// 显示所有快速记录，按日期分组，时间轴样式
 library;
 
+import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../../../core/network/ocean_api_client.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/services/ocean_account_service.dart';
 import '../../../core/services/daily_summary_service.dart';
+import '../../../core/services/ai_auth_service.dart';
 import '../../../core/services/ocean_record_ownership_service.dart';
 import '../../../data/datasources/local/hive_database.dart';
 import '../../../l10n/app_localizations.dart';
@@ -59,6 +61,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
   bool _isRefreshingDailySummary = false;
   StreamSubscription<DailySummaryUpdate>? _dailySummarySubscription;
   StreamSubscription<void>? _accountDataSubscription;
+  StreamSubscription<bool>? _authSubscription;
   String? _lastDailySummarySyncSignature;
 
   @override
@@ -89,14 +92,39 @@ class _RecordsScreenState extends State<RecordsScreen> {
         _reloadAccountScopedData();
       });
     }
+    if (getIt.isRegistered<AIAuthService>()) {
+      _authSubscription =
+          getIt<AIAuthService>().authStateStream.listen((enabled) {
+        if (!mounted || !enabled) return;
+        // 授权不会改变记录签名。只补今天，保留手动覆盖和已有的防抖任务。
+        final today = DateUtils.dateOnly(DateTime.now());
+        final records = _groupRecordsByDate(
+            context.read<RecordBloc>().state.records)[today];
+        if (records != null &&
+            !_isGeneratingSummary(today) &&
+            _dailySummaryService.needsRegeneration(today, records.length)) {
+          _generateDailySummary(today, records);
+        }
+      });
+    }
     _loadRecords();
     _loadDailyMoods();
+    // BlocConsumer only listens to transitions. A returning tab may already
+    // have records and a cached summary before the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = context.read<RecordBloc>().state;
+      if (!state.isLoading && !_isListLoadError(state)) {
+        _syncDailySummariesIfNeeded(state.records);
+      }
+    });
   }
 
   @override
   void dispose() {
     _dailySummarySubscription?.cancel();
     _accountDataSubscription?.cancel();
+    _authSubscription?.cancel();
     super.dispose();
   }
 
@@ -283,6 +311,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
         }
         _generatingSummaries.remove(summaryKey);
       });
+      if (summary == null &&
+          await _dailySummaryService.auth.isAuthorized &&
+          mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.of(context)!.aiUnavailable)));
+      }
     } catch (_) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
@@ -842,6 +876,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                             color: AppColors.textMuted,
                           ),
                         ),
+                      if (dailySummary != null) const AiNotice(),
                     ],
                   ),
                 ),

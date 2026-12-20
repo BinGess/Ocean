@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_typography.dart';
 
@@ -59,8 +60,10 @@ class NVCErrorDialog extends StatelessWidget {
             const SizedBox(height: 24),
 
             // 标题
-            const Text(
-              '智能体开小差了',
+            Text(
+              (AppLocalizations.of(context) ??
+                      AppLocalizations(const Locale("zh")))
+                  .aiUnavailable,
               style: AppTypography.modalTitle,
             ),
 

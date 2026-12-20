@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindflow/domain/entities/day_aggregation.dart';
-import 'package:mindflow/domain/entities/daily_summary.dart';
 import 'package:mindflow/domain/entities/deep_analysis_result.dart';
 import 'package:mindflow/domain/entities/insight_report.dart';
 import 'package:mindflow/domain/entities/insight_report_cache.dart';

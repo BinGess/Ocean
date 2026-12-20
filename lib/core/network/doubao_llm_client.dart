@@ -146,65 +146,6 @@ class DoubaoLLMClient {
     }
   }
 
-  /// 推荐需要
-  ///
-  /// [moods] 情绪列表
-  Future<LLMResponse> recommendNeeds({
-    required List<String> moods,
-  }) async {
-    final prompt = '''
-请根据以下情绪，推荐可能未被满足的需要（基于 NVC 框架）：
-
-情绪：${moods.join('、')}
-
-请返回 JSON 格式：
-{
-  "needs": ["需要1", "需要2", "需要3"],
-  "reasoning": "推荐理由"
-}
-''';
-
-    try {
-      final response = await _dio.post(
-        '/chat/completions',
-        data: {
-          'model': 'doubao-pro-32k',
-          'messages': [
-            {
-              'role': 'system',
-              'content': '你是一个 NVC（非暴力沟通）专家，擅长从情绪推断底层需要。',
-            },
-            {
-              'role': 'user',
-              'content': prompt,
-            },
-          ],
-          'temperature': 0.7,
-          'max_tokens': 1000,
-          'response_format': {'type': 'json_object'},
-        },
-      );
-
-      final content = response.data['choices']?[0]?['message']?['content'];
-
-      return LLMResponse(
-        success: true,
-        content: content,
-        rawData: response.data,
-      );
-    } on DioException catch (e) {
-      return LLMResponse(
-        success: false,
-        error: e.message ?? 'Network error',
-      );
-    } catch (e) {
-      return LLMResponse(
-        success: false,
-        error: e.toString(),
-      );
-    }
-  }
-
   /// 构建 NVC 分析提示词
   String _buildNVCPrompt(String transcription, String? context) {
     return '''

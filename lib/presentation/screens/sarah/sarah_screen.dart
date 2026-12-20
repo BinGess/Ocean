@@ -1,3 +1,4 @@
+import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -507,37 +508,40 @@ class _LetterBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
-      shaderCallback: (bounds) {
-        if (expanded) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ShaderMask(
+        shaderCallback: (bounds) {
+          if (expanded) {
+            return const LinearGradient(
+              colors: [Colors.black, Colors.black],
+            ).createShader(bounds);
+          }
           return const LinearGradient(
-            colors: [Colors.black, Colors.black],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.black, Colors.black, Colors.transparent],
+            stops: [0, 0.7, 1],
           ).createShader(bounds);
-        }
-        return const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.black, Colors.black, Colors.transparent],
-          stops: [0, 0.7, 1],
-        ).createShader(bounds);
-      },
-      blendMode: BlendMode.dstIn,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 10),
-        child: Text(
-          letter.content,
-          maxLines: expanded ? null : maxLines,
-          overflow: expanded ? TextOverflow.visible : TextOverflow.fade,
-          style: AppTypography.bodyPrimary.copyWith(
-            color: _SarahColors.ink,
-            height: 1.6,
-            fontSize: 15.0,
-            fontWeight: FontWeight.w400,
-            fontFamily: AppTypography.serifFamily,
+        },
+        blendMode: BlendMode.dstIn,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: Text(
+            letter.content,
+            maxLines: expanded ? null : maxLines,
+            overflow: expanded ? TextOverflow.visible : TextOverflow.fade,
+            style: AppTypography.bodyPrimary.copyWith(
+              color: _SarahColors.ink,
+              height: 1.6,
+              fontSize: 15.0,
+              fontWeight: FontWeight.w400,
+              fontFamily: AppTypography.serifFamily,
+            ),
           ),
         ),
       ),
-    );
+      const AiNotice(),
+    ]);
   }
 }
 

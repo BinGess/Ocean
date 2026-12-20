@@ -65,7 +65,9 @@ class AudioUpdateStreamTranscription extends AudioEvent {
   final String text;
   final bool isFinal;
 
-  const AudioUpdateStreamTranscription(this.text, {this.isFinal = false});
+  final Object? sessionToken;
+  const AudioUpdateStreamTranscription(this.text,
+      {this.isFinal = false, this.sessionToken});
 
   @override
   List<Object?> get props => [text, isFinal];

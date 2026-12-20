@@ -1,5 +1,7 @@
+import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'package:mindflow/presentation/widgets/ai_auth_dialog.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -467,7 +469,8 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
       loader = widget.analysisLoader!;
     } else {
       if (getIt.isRegistered<CozeAIService>() &&
-          (!EnvConfig.useClientCoze || EnvConfig.isDeepAnalysisConfiguredFor(widget.analysis.type))) {
+          (!EnvConfig.useClientCoze ||
+              EnvConfig.isDeepAnalysisConfiguredFor(widget.analysis.type))) {
         loader =
             (methodType, input) => getIt<CozeAIService>().generateDeepAnalysis(
                   methodType: methodType,
@@ -496,7 +499,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
         if (!await AIAuthDialog.ensure(context, getIt<AIAuthService>())) {
           if (mounted) {
             setState(() {
-              _agentError = '请先授权 AI 分析';
+              _agentError = 'consent';
               _loadingAgent = false;
             });
           }
@@ -516,7 +519,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
       if (!mounted) return;
       setState(() {
         _loadingAgent = false;
-        _agentError = '这次没有生成成功，请再试一次';
+        _agentError = 'unavailable';
       });
     }
   }
@@ -527,7 +530,8 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
 
     final DeepAnalysisLoader? loader = widget.analysisLoader ??
         (getIt.isRegistered<CozeAIService>() &&
-                (!EnvConfig.useClientCoze || EnvConfig.isDeepAnalysisConfiguredFor(widget.analysis.type))
+                (!EnvConfig.useClientCoze ||
+                    EnvConfig.isDeepAnalysisConfiguredFor(widget.analysis.type))
             ? (methodType, input) =>
                 getIt<CozeAIService>().generateDeepAnalysis(
                   methodType: methodType,
@@ -711,7 +715,10 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
   Widget _buildAnalysisBody() {
     if (_loadingAgent) return _buildLoadingState();
     if (_agentError != null) return _buildErrorState();
-    return _isStructured ? _buildStructuredBody() : _buildClassicBody();
+    return Column(children: [
+      _isStructured ? _buildStructuredBody() : _buildClassicBody(),
+      const AiNotice()
+    ]);
   }
 
   Widget _buildLoadingState() {
@@ -779,7 +786,13 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            _agentError!,
+            _agentError == "consent"
+                ? (AppLocalizations.of(context) ??
+                        AppLocalizations(const Locale("zh")))
+                    .aiRequired
+                : (AppLocalizations.of(context) ??
+                        AppLocalizations(const Locale("zh")))
+                    .aiUnavailable,
             key: const ValueKey('deep-analysis-error-state'),
             textAlign: TextAlign.center,
             style: AppTypography.sectionSubtle.copyWith(
