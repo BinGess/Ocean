@@ -59,6 +59,7 @@ void main() {
       ),
     );
 
+    expect(find.text('继续和 Sarah 聊聊'), findsNothing);
     await tester.tap(find.text('让AI来分析你的情况'));
     await tester.pump();
 
