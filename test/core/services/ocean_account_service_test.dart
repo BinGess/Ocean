@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:mindflow/core/network/ocean_api_client.dart';
@@ -246,10 +248,11 @@ void main() {
     expect(cacheService.hideCount, 1);
   });
 
-  test('restoreSignedInSession restores snapshot only when token exists',
+  test('signed-in entry completes while the snapshot is still downloading',
       () async {
     final api = _FakeAccountApi()..loggedInEmail = 'user@example.com';
-    final syncService = _FakeSyncService();
+    final download = Completer<void>();
+    final syncService = _FakeSyncService()..download = download;
     final cacheService = _FakeAccountCacheService();
     final notifier = OceanAccountDataRefreshService();
     var notifications = 0;
@@ -262,6 +265,8 @@ void main() {
     );
 
     final restored = await service.restoreSignedInSession();
+    expect(notifications, 0);
+    download.complete();
     await Future<void>.delayed(Duration.zero);
 
     expect(restored, isTrue);
@@ -271,6 +276,23 @@ void main() {
     await subscription.cancel();
   });
 
+  test('logout cancels a startup download without refreshing old data',
+      () async {
+    final api = _FakeAccountApi()..loggedInEmail = 'old@example.com';
+    final sync = _FakeSyncService()..download = Completer<void>();
+    final refresh = OceanAccountDataRefreshService();
+    final service = OceanAccountService(
+        api: api,
+        syncService: sync,
+        cacheService: _FakeAccountCacheService(),
+        refreshService: refresh);
+    expect(await service.restoreSignedInSession(), isTrue);
+    await service.logout();
+    expect(refresh.revision, 1); // 只有退出通知
+    expect(await service.restoreSignedInSession(), isFalse);
+    expect(sync.restoreSnapshotCount, 1);
+  });
+
   test(
       'restoreSignedInSession disables existing iCloud backup for signed-in users',
       () async {
@@ -278,11 +300,13 @@ void main() {
     final syncService = _FakeSyncService();
     final iCloudSyncService = _FakeICloudSyncService(enabled: true);
     syncService.observedICloud = iCloudSyncService;
+    final refresh = OceanAccountDataRefreshService();
+    final syncFinished = refresh.changes.first;
     final service = OceanAccountService(
       api: api,
       syncService: syncService,
       cacheService: _FakeAccountCacheService(),
-      refreshService: OceanAccountDataRefreshService(),
+      refreshService: refresh,
       iCloudSyncService: iCloudSyncService,
     );
 
@@ -290,6 +314,7 @@ void main() {
 
     expect(restored, isTrue);
     expect(iCloudSyncService.setEnabledCalls, [false]);
+    await syncFinished;
     expect(syncService.restoreObservedICloudDisabled, isTrue);
   });
 
@@ -450,6 +475,7 @@ class _FakeSyncService implements OceanAccountSyncService {
   bool restoreObservedICloudDisabled = false;
   Object? pushError;
   Object? restoreError;
+  Completer<void>? download;
 
   @override
   Future<OceanSyncResult> pushAllLocalData() async {
@@ -464,8 +490,15 @@ class _FakeSyncService implements OceanAccountSyncService {
   }
 
   @override
-  Future<OceanSyncResult> restoreSnapshot() async {
+  Future<OceanSyncResult> restoreSnapshot({CancelToken? cancelToken}) async {
     restoreSnapshotCount += 1;
+    if (download != null) {
+      await Future.any<void>([
+        download!.future,
+        if (cancelToken != null)
+          cancelToken.whenCancel.then<void>((e) => throw e)
+      ]);
+    }
     final iCloud = observedICloud;
     if (iCloud != null) {
       restoreObservedICloudDisabled = !await iCloud.isEnabled;

@@ -84,25 +84,230 @@ class DailySummary {
     );
   }
 
-  /// 根据分数获取推荐的心情图片路径
-  /// 映射规则：
-  /// 0-1: sad.png (低落)
-  /// 2-3: tired.png (疲惫)
-  /// 4-5: calm.png (平静)
-  /// 6-7: loved.png (幸福/愉快)
-  /// 8-10: happy.png (开心)
+  /// 根据情绪关键词与分数获取推荐的心情图片路径
+  ///
+  /// 1. 优先按 AI 总结的 [moodWord] 语义精准匹配 8 种心情图标，
+  ///    避免出现「疲惫 · 焦虑」「低落 · 烦躁」等图标与状态打架的情况；
+  /// 2. 未命中关键词时，按 0-10 分数梯度合理兜底：
+  ///    0-2: sad.png (低落)
+  ///    3-4: tired.png (疲惫)
+  ///    5-6: calm.png (平静)
+  ///    7-8: happy.png (开心)
+  ///    9-10: loved.png (幸福)
   String get recommendedMoodImagePath {
-    if (score <= 1) {
+    final semanticMatch = _matchMoodPathByWord(moodWord);
+    if (semanticMatch != null) {
+      return semanticMatch;
+    }
+
+    if (score <= 2) {
       return 'assets/images/moods/sad.png';
-    } else if (score <= 3) {
+    } else if (score <= 4) {
       return 'assets/images/moods/tired.png';
-    } else if (score <= 5) {
+    } else if (score <= 6) {
       return 'assets/images/moods/calm.png';
-    } else if (score <= 7) {
-      return 'assets/images/moods/loved.png';
+    } else if (score <= 8) {
+      return 'assets/images/moods/happy.png';
     } else {
+      return 'assets/images/moods/loved.png';
+    }
+  }
+
+  static String? _matchMoodPathByWord(String rawWord) {
+    final word = rawWord.trim().toLowerCase();
+    if (word.isEmpty) return null;
+
+    bool matchesAny(List<String> keywords) =>
+        keywords.any((k) => word.contains(k));
+
+    if (matchesAny(const [
+      '焦虑',
+      '紧张',
+      '担忧',
+      '担心',
+      '不安',
+      '慌张',
+      '惶恐',
+      '焦躁',
+      '压力',
+      '紧绷',
+      '害怕',
+      '恐惧',
+      '忐忑',
+      '心慌',
+      'anxious',
+      'nervous',
+      'worried',
+      'stressed',
+      'tense',
+      'uneasy',
+    ])) {
+      return 'assets/images/moods/anxious.png';
+    }
+
+    if (matchesAny(const [
+      '烦躁',
+      '生气',
+      '愤怒',
+      '恼火',
+      '郁闷',
+      '憋屈',
+      '不耐烦',
+      '火大',
+      '厌烦',
+      '烦闷',
+      '暴躁',
+      '懊恼',
+      '不满',
+      '委屈',
+      'annoyed',
+      'angry',
+      'frustrated',
+      'irritated',
+      'upset',
+    ])) {
+      return 'assets/images/moods/annoyed.png';
+    }
+
+    if (matchesAny(const [
+      '困惑',
+      '迷茫',
+      '纠结',
+      '犹豫',
+      '茫然',
+      '不知所措',
+      '矛盾',
+      '疑惑',
+      '徘徊',
+      '挣扎',
+      'confused',
+      'uncertain',
+      'lost',
+      'torn',
+      'puzzled',
+    ])) {
+      return 'assets/images/moods/confused.png';
+    }
+
+    if (matchesAny(const [
+      '疲惫',
+      '倦怠',
+      '困倦',
+      '乏力',
+      '耗竭',
+      '透支',
+      '无力',
+      '精疲力竭',
+      '心力交瘁',
+      '好累',
+      '很累',
+      '累',
+      'tired',
+      'exhausted',
+      'drained',
+      'weary',
+      'sleepy',
+    ])) {
+      return 'assets/images/moods/tired.png';
+    }
+
+    if (matchesAny(const [
+      '低落',
+      '难过',
+      '伤心',
+      '沮丧',
+      '失落',
+      '悲伤',
+      '孤单',
+      '孤独',
+      '绝望',
+      '痛苦',
+      '心酸',
+      '崩溃',
+      '压抑',
+      '沉重',
+      '无助',
+      'sad',
+      'down',
+      'depressed',
+      'lonely',
+      'heartbroken',
+      'gloomy',
+    ])) {
+      return 'assets/images/moods/sad.png';
+    }
+
+    if (matchesAny(const [
+      '幸福',
+      '甜蜜',
+      '被爱',
+      '温暖',
+      '感恩',
+      '满足',
+      '充实',
+      '感动',
+      '欣慰',
+      '温馨',
+      '庆幸',
+      '安心',
+      'loved',
+      'grateful',
+      'blessed',
+      'warm',
+      'fulfilled',
+    ])) {
+      return 'assets/images/moods/loved.png';
+    }
+
+    if (matchesAny(const [
+      '开心',
+      '愉快',
+      '喜悦',
+      '高兴',
+      '快乐',
+      '兴奋',
+      '雀跃',
+      '舒畅',
+      '畅快',
+      '惊喜',
+      '轻松',
+      '如释重负',
+      '明朗',
+      '乐观',
+      'happy',
+      'joy',
+      'excited',
+      'cheerful',
+      'delighted',
+      'relieved',
+    ])) {
       return 'assets/images/moods/happy.png';
     }
+
+    if (matchesAny(const [
+      '平静',
+      '平和',
+      '淡定',
+      '安宁',
+      '宁静',
+      '沉静',
+      '放松',
+      '从容',
+      '坦然',
+      '踏实',
+      '专注',
+      '释怀',
+      '释然',
+      'calm',
+      'peaceful',
+      'serene',
+      'relaxed',
+      'steady',
+    ])) {
+      return 'assets/images/moods/calm.png';
+    }
+
+    return null;
   }
 
   @override

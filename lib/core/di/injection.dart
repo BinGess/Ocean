@@ -2,6 +2,8 @@
 /// 使用 get_it 进行依赖管理
 library;
 
+import 'dart:async';
+import 'package:mindflow/core/services/microphone_permission_service.dart';
 import 'package:mindflow/core/services/mood_calendar_service.dart';
 import 'package:mindflow/core/services/review_prompt_service.dart';
 import 'package:get_it/get_it.dart';
@@ -91,8 +93,11 @@ Future<void> configureDependencies() async {
     () => OceanApiClient(
       tokenStore: getIt<OceanTokenStore>(),
       // Refresh Token 失效时：通知全局 session-expiry 事件流，
-      // AppEntryPoint 会监听并弹出提示引导用户重新登录。
+      // 主导航展示当前会话的重新登录提示。
       onSessionExpired: () {
+        if (getIt.isRegistered<OceanAccountService>()) {
+          unawaited(getIt<OceanAccountService>().cancelStartupRestore());
+        }
         if (getIt.isRegistered<OceanAccountDataRefreshService>()) {
           getIt<OceanAccountDataRefreshService>().notifySessionExpired();
         }
@@ -108,24 +113,14 @@ Future<void> configureDependencies() async {
 
   // ===== Services =====
 
-  // 应用锁服务
+  // 三个本地存储彼此独立；在服务就绪后才创建依赖它们的入口。
   final appLockService = AppLockService();
-  await appLockService.init();
-  getIt.registerSingleton<AppLockService>(appLockService);
-
-  // AI授权服务
   final aiAuthService = AIAuthService();
-  await aiAuthService.init();
-  getIt.registerSingleton<AIAuthService>(aiAuthService);
-
-  // 语言服务（需要在 HiveDatabase 之后初始化，这里先注册工厂）
-  // 实际初始化在 HiveDatabase 之后
-
-  // ===== Data Sources =====
-
-  // Hive 数据库
   final hiveDatabase = HiveDatabase();
-  await hiveDatabase.init();
+  await Future.wait(
+      [appLockService.init(), aiAuthService.init(), hiveDatabase.init()]);
+  getIt.registerSingleton<AppLockService>(appLockService);
+  getIt.registerSingleton<AIAuthService>(aiAuthService);
   getIt.registerSingleton<HiveDatabase>(hiveDatabase);
   getIt.registerSingleton(ReviewPromptService(hiveDatabase.settingsBox));
 
@@ -181,6 +176,14 @@ Future<void> configureDependencies() async {
   // 音频仓储
   getIt.registerLazySingleton<AudioRepository>(
     () => AudioRepositoryImpl(),
+  );
+
+  // 麦克风授权状态（持久化，避免每次录音重复弹系统权限框）
+  getIt.registerLazySingleton<MicrophonePermissionService>(
+    () => MicrophonePermissionService(
+      database: getIt<HiveDatabase>(),
+      repository: getIt<AudioRepository>(),
+    ),
   );
 
   // 记录仓储
@@ -378,6 +381,7 @@ Future<void> configureDependencies() async {
       auth: getIt<AIAuthService>(),
       audioRepository: getIt<AudioRepository>(),
       asrClient: getIt<DoubaoASRClient>(),
+      permissions: getIt<MicrophonePermissionService>(),
     ),
   );
 

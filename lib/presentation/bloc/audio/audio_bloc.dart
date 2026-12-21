@@ -9,6 +9,7 @@ import '../../../domain/repositories/audio_repository.dart';
 import '../../../core/network/doubao_asr_client.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/services/microphone_permission_service.dart';
 import 'audio_event.dart';
 import 'audio_state.dart';
 
@@ -34,12 +35,15 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
   Object? _sessionToken;
 
   final AIAuthService? auth;
+  final MicrophonePermissionService? permissions;
   StreamSubscription<bool>? _consentChanges;
   AudioBloc({
     this.auth,
     required this.audioRepository,
     this.asrClient,
-  }) : super(AudioState.initial()) {
+    this.permissions,
+  }) : super(AudioState.initial()
+            .copyWith(hasPermission: permissions?.isGranted ?? false)) {
     _consentChanges = auth?.authStateStream.listen((allowed) {
       if (!allowed && (_isConnecting || state.isStreamingRecording)) {
         requestCancel();
@@ -72,7 +76,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     _sessionToken = null;
   }
 
-  /// 检查权限
+  /// 检查权限（已确认授权时不会触发系统弹窗）
   Future<void> _onCheckPermission(
     AudioCheckPermission event,
     Emitter<AudioState> emit,
@@ -80,7 +84,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     emit(state.copyWith(status: RecordingStatus.permissionChecking));
 
     try {
-      final hasPermission = await audioRepository.checkPermission();
+      final hasPermission = await _ensurePermission();
       emit(state.copyWith(
         hasPermission: hasPermission,
         status: hasPermission
@@ -95,13 +99,15 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     }
   }
 
-  /// 请求权限
+  /// 请求权限（已确认授权时直接复用缓存，不再弹系统权限框）
   Future<void> _onRequestPermission(
     AudioRequestPermission event,
     Emitter<AudioState> emit,
   ) async {
     try {
-      final granted = await audioRepository.requestPermission();
+      final granted = permissions != null
+          ? await _ensurePermission()
+          : await audioRepository.requestPermission();
       emit(state.copyWith(
         hasPermission: granted,
         status:
@@ -115,6 +121,13 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     }
   }
 
+  /// 统一权限入口：优先用已持久化的授权结果，只有首次才询问系统。
+  Future<bool> _ensurePermission() async {
+    final service = permissions;
+    if (service == null) return audioRepository.checkPermission();
+    return service.ensureGranted();
+  }
+
   /// 开始录音
   Future<void> _onStartRecording(
     AudioStartRecording event,
@@ -124,12 +137,17 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     _sessionToken = Object();
     _wasCanceled = false;
     if (!state.hasPermission) {
-      debugPrint('AudioBloc: No permission');
-      emit(state.copyWith(
-        status: RecordingStatus.permissionDenied,
-        errorMessage: '没有录音权限',
-      ));
-      return;
+      // 首次或权限被撤销时才询问系统；已确认过的授权不会再次弹窗。
+      final granted = await _ensurePermission();
+      if (!granted) {
+        debugPrint('AudioBloc: No permission');
+        emit(state.copyWith(
+          status: RecordingStatus.permissionDenied,
+          errorMessage: '没有录音权限',
+        ));
+        return;
+      }
+      emit(state.copyWith(hasPermission: true));
     }
 
     try {
@@ -137,6 +155,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       debugPrint('AudioBloc: startRecording success: $success');
 
       if (success) {
+        await permissions?.markGranted();
         emit(state.copyWith(
           status: RecordingStatus.recording,
           clearTranscription: true,
@@ -151,14 +170,19 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
         // 订阅实时音量
         _subscribeAmplitude();
       } else {
+        // 启动失败可能是权限被系统撤销，下次录音重新确认授权。
+        await permissions?.forget();
         emit(state.copyWith(
+          hasPermission: false,
           status: RecordingStatus.error,
           errorMessage: '录音启动失败',
         ));
       }
     } catch (e) {
       debugPrint('AudioBloc: startRecording error: $e');
+      await permissions?.forget();
       emit(state.copyWith(
+        hasPermission: false,
         status: RecordingStatus.error,
         errorMessage: '录音失败，请重试',
       ));
@@ -354,12 +378,16 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
     }
 
     if (!state.hasPermission) {
-      debugPrint('AudioBloc: No permission for streaming');
-      emit(state.copyWith(
-        status: RecordingStatus.permissionDenied,
-        errorMessage: '没有录音权限',
-      ));
-      return;
+      final granted = await _ensurePermission();
+      if (!granted) {
+        debugPrint('AudioBloc: No permission for streaming');
+        emit(state.copyWith(
+          status: RecordingStatus.permissionDenied,
+          errorMessage: '没有录音权限',
+        ));
+        return;
+      }
+      emit(state.copyWith(hasPermission: true));
     }
 
     // 如果没有ASR客户端，降级到普通录音
@@ -472,6 +500,7 @@ class AudioBloc extends Bloc<AudioEvent, AudioState> {
       if (!success) {
         throw Exception('启动流式录音失败');
       }
+      await permissions?.markGranted();
 
       debugPrint('AudioBloc: Streaming recording started');
 

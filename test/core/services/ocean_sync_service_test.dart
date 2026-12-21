@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindflow/core/services/ocean_sync_service.dart';
@@ -256,6 +258,55 @@ void main() {
     expect(dataStore.profile?['nickname'], 'Ocean');
     expect(dataStore.records.single.id, 'server-record');
     expect(dataStore.dailySummaries.single['date'], '2026-05-07');
+  });
+
+  test('cancelled startup snapshot never writes its payload or cursor',
+      () async {
+    final api = _FakeOceanSyncApi()
+      ..snapshot = {
+        'cursor': 'old',
+        'profile': {'nickname': 'old'}
+      };
+    final state = _MemorySyncStateStore();
+    final data = _MemorySyncDataStore(const OceanLocalSyncData());
+    final service =
+        OceanSyncService(api: api, stateStore: state, dataStore: data);
+    final token = CancelToken();
+    final restore = service.restoreSnapshot(cancelToken: token);
+    token.cancel();
+    await expectLater(restore, throwsA(isA<DioException>()));
+    expect(data.profile, isNull);
+    expect(state.cursor, isNot('old'));
+  });
+
+  test('a late startup snapshot cannot resurrect a just-deleted diary entry',
+      () async {
+    final api = _FakeOceanSyncApi()
+      ..snapshot = {
+        'cursor': '12',
+        'records': [
+          {
+            'id': 'deleted-note',
+            'type': 'quick_note',
+            'transcription': 'stale',
+            'createdAt': '2026-05-07T13:40:00Z',
+            'updatedAt': '2026-05-07T13:41:00Z'
+          }
+        ],
+        'profile': {'nickname': 'other-device'},
+      };
+    final changes = StreamController<String>.broadcast(sync: true);
+    final data = _MemorySyncDataStore(const OceanLocalSyncData())
+      ..localEntityChanges = [changes.stream];
+    final service = OceanSyncService(
+        api: api, stateStore: _MemorySyncStateStore(), dataStore: data);
+    final restore = service.restoreSnapshot(cancelToken: CancelToken());
+    changes.add('record:deleted-note');
+    final result = await restore;
+    expect(data.records, isEmpty);
+    expect(result.profileChanged, 1);
+    expect(changes.hasListener, isFalse);
+    await changes.close();
   });
 
   test('HiveOceanSyncDataStore restores snake case insight reports', () async {
@@ -537,7 +588,8 @@ class _FakeOceanSyncApi implements OceanSyncApi {
   }
 
   @override
-  Future<Map<String, dynamic>> getSnapshot() async => snapshot;
+  Future<Map<String, dynamic>> getSnapshot({CancelToken? cancelToken}) async =>
+      snapshot;
 
   @override
   Future<Map<String, dynamic>> pull({required String cursor}) async {
@@ -546,6 +598,8 @@ class _FakeOceanSyncApi implements OceanSyncApi {
 }
 
 class _MemorySyncDataStore implements OceanSyncDataStore {
+  @override
+  Iterable<Stream<String>> localEntityChanges = const [];
   _MemorySyncDataStore(this.data)
       : profile = data.profile == null ? null : Map.of(data.profile!),
         records = [...data.records],

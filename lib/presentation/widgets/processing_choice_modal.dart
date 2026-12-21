@@ -171,10 +171,10 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF1EE),
+                            color: AppColors.dangerSoft,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: const Color(0xFFF1C1B7),
+                              color: AppColors.dangerBorder,
                             ),
                           ),
                           child: Row(
@@ -182,14 +182,14 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
                               const Icon(
                                 Icons.error_outline_rounded,
                                 size: 18,
-                                color: Color(0xFFD86C54),
+                                color: AppColors.danger,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   widget.transcriptionErrorMessage!,
                                   style: AppTypography.modalCaption.copyWith(
-                                    color: const Color(0xFFB05A48),
+                                    color: AppColors.dangerDeep,
                                     height: 1.4,
                                   ),
                                 ),
@@ -205,7 +205,7 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F5F5),
+                          color: AppColors.bgCardSecondary,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         constraints:
@@ -222,7 +222,7 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
                                         strokeWidth: 2,
                                         valueColor:
                                             AlwaysStoppedAnimation<Color>(
-                                          Color(0xFFB8ADA0),
+                                          AppColors.primary,
                                         ),
                                       ),
                                     ),
@@ -230,7 +230,7 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
                                     Text(
                                       l10n.processingTranscribing,
                                       style: AppTypography.modalBody.copyWith(
-                                        color: const Color(0xFF9F8C7A),
+                                        color: AppColors.textTertiary,
                                       ),
                                     ),
                                   ],

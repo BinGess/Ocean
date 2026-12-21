@@ -109,11 +109,11 @@ class _NumpadButtonState extends State<_NumpadButton> {
           shape: BoxShape.circle,
           boxShadow: _isPressed
               ? []
-              : [
+              : const [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
+                    color: AppColors.shadowWarm,
                     blurRadius: 8,
-                    offset: const Offset(0, 2),
+                    offset: Offset(0, 2),
                   ),
                 ],
         ),

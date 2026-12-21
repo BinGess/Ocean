@@ -36,6 +36,7 @@ import 'presentation/screens/splash/splash_screen.dart';
 import 'presentation/screens/onboarding/nvc_onboarding_screen.dart';
 import 'presentation/screens/app_lock/lock_screen.dart';
 import 'presentation/screens/account/account_entry_screen.dart';
+import 'presentation/widgets/session_expiry_notice.dart';
 import 'presentation/widgets/app_lock/privacy_blur_overlay.dart';
 import 'data/datasources/local/hive_database.dart';
 
@@ -47,7 +48,8 @@ void main() async {
   // 初始化依赖注入
   await configureDependencies();
   // iCloud 同步已从用户侧下线；这里主动关闭旧版本可能残留的本地开关。
-  await getIt<ICloudSyncService>().setEnabled(false);
+  final iCloud = getIt<ICloudSyncService>();
+  if (await iCloud.isEnabled) await iCloud.setEnabled(false);
 
   runApp(const MindFlowApp());
 }
@@ -132,7 +134,6 @@ class _AppEntryPointState extends State<AppEntryPoint>
 
   final _appLockService = getIt<AppLockService>();
   final _accountService = getIt<OceanAccountService>();
-  StreamSubscription<void>? _sessionExpiredSubscription;
 
   static const _loginGuideSkippedKey = 'ocean_login_guide_skipped';
   static const _loginDataProtectionPromptVersionKey =
@@ -143,46 +144,13 @@ class _AppEntryPointState extends State<AppEntryPoint>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // 监听 Token 过期事件：自动弹出提示，引导用户重新登录
-    if (getIt.isRegistered<OceanAccountDataRefreshService>()) {
-      _sessionExpiredSubscription = getIt<OceanAccountDataRefreshService>()
-          .sessionExpired
-          .listen((_) => _onSessionExpired());
-    }
-    // 注：不再在 initState 中请求权限，而是在 splash 结束后按顺序请求
-    // 延迟检查锁屏，确保 widget 树已完成构建
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _checkLockOnStart();
-      }
-    });
+    unawaited(_resolveEntry());
   }
 
   @override
   void dispose() {
-    _sessionExpiredSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-
-  /// Refresh Token 已失效，tokenStore 已被清空（isSignedIn = false）。
-  /// 弹出持久提示条，让用户主动选择重新登录或忽略。
-  void _onSessionExpired() {
-    if (!mounted || _showSplash) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('登录已过期，请重新登录以同步数据'),
-        duration: const Duration(seconds: 10),
-        action: SnackBarAction(
-          label: '重新登录',
-          textColor: AppColors.accentWarm,
-          onPressed: () {
-            if (!mounted) return;
-            setState(() => _showAccountEntry = true);
-          },
-        ),
-      ),
-    );
   }
 
   @override
@@ -205,8 +173,12 @@ class _AppEntryPointState extends State<AppEntryPoint>
     }
   }
 
-  Future<void> _checkLockOnStart() async {
-    if (_isCheckingLock) return;
+  Future<void>? _lockCheck;
+
+  Future<void> _checkLockOnStart() =>
+      _lockCheck ??= _readLockState().whenComplete(() => _lockCheck = null);
+
+  Future<void> _readLockState() async {
     _isCheckingLock = true;
 
     try {
@@ -250,7 +222,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
       _showPrivacyBlur = false;
     });
     // 回到前台时补推之前写服务端失败、滞留本地的记录（后台执行，不阻塞 UI）。
-    if (getIt.isRegistered<OceanAccountService>()) {
+    if (!_showSplash && getIt.isRegistered<OceanAccountService>()) {
       unawaited(getIt<OceanAccountService>().flushPendingLocalData());
     }
   }
@@ -261,7 +233,8 @@ class _AppEntryPointState extends State<AppEntryPoint>
     });
   }
 
-  void _onSplashComplete() async {
+  Future<void> _resolveEntry() async {
+    final lockReady = _checkLockOnStart();
     // 检查是否需要展示新用户引导
     bool needsOnboarding = false;
     bool needsAccountEntry = false;
@@ -280,10 +253,12 @@ class _AppEntryPointState extends State<AppEntryPoint>
       final skippedLoginGuide =
           db.settingsBox.get(_loginGuideSkippedKey, defaultValue: false) ==
               true;
-      protectLocalData = _hasLocalAccountDataToProtect(db);
       final dataProtectionPromptShown =
           (db.settingsBox.get(_loginDataProtectionPromptVersionKey) as int?) ==
               _loginDataProtectionPromptVersion;
+      protectLocalData = !restoredSignedInSession &&
+          (!skippedLoginGuide || !dataProtectionPromptShown) &&
+          _hasLocalAccountDataToProtect(db);
       needsAccountEntry = AppEntryFlow.shouldShowAccountEntry(
         restoredSignedInSession: restoredSignedInSession,
         skippedLoginGuide: skippedLoginGuide,
@@ -294,6 +269,8 @@ class _AppEntryPointState extends State<AppEntryPoint>
       debugPrint('AppEntryPoint: 检查入口状态失败: $e');
     }
 
+    await lockReady;
+    if (!mounted) return;
     setState(() {
       _showSplash = false;
       _showAccountEntry = needsAccountEntry;
@@ -301,7 +278,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
       _protectLocalDataInAccountEntry = protectLocalData;
     });
 
-    if (mounted) getIt<PushNotificationService>().init();
+    unawaited(getIt<PushNotificationService>().init());
   }
 
   void _onOnboardingComplete() {
@@ -311,6 +288,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
   }
 
   Future<void> _skipAccountEntry() async {
+    getIt<OceanAccountDataRefreshService>().dismissExpiryNotice();
     try {
       final db = getIt<HiveDatabase>();
       await db.settingsBox.put(_loginGuideSkippedKey, true);
@@ -358,7 +336,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
     }
     switch (visibleStep) {
       case AppEntryStep.splash:
-        return SplashScreen(onComplete: _onSplashComplete);
+        return const SplashScreen();
       case AppEntryStep.onboarding:
         return NVCOnboardingScreen(onComplete: _onOnboardingComplete);
       case AppEntryStep.ageConfirmation:
@@ -418,6 +396,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
               onGenerateRoute: (_) => MaterialPageRoute(
                   builder: (_) => MainNavigation(
                       key: ValueKey(_mainGeneration),
+                      onSignIn: () => setState(() => _showAccountEntry = true),
                       canOpen: () => _canOpen))),
         ),
 
@@ -509,7 +488,8 @@ class _AppEntryPointState extends State<AppEntryPoint>
 /// 主导航结构
 class MainNavigation extends StatefulWidget {
   final bool Function()? canOpen;
-  const MainNavigation({super.key, this.canOpen});
+  final VoidCallback? onSignIn;
+  const MainNavigation({super.key, this.canOpen, this.onSignIn});
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -603,14 +583,23 @@ class _MainNavigationState extends State<MainNavigation> {
     return Scaffold(
       // Only paint the selected tab. An outgoing opacity animation would
       // freeze at its last visible frame when its tickers are disabled.
-      body: IndexedStack(
-        index: _currentIndex,
-        sizing: StackFit.expand,
-        children: [
-          for (int i = 0; i < _screens.length; i++)
-            TickerMode(enabled: i == _currentIndex, child: _screens[i]),
-        ],
-      ),
+      body: Stack(fit: StackFit.expand, children: [
+        IndexedStack(
+          index: _currentIndex,
+          sizing: StackFit.expand,
+          children: [
+            for (int i = 0; i < _screens.length; i++)
+              TickerMode(enabled: i == _currentIndex, child: _screens[i]),
+          ],
+        ),
+        if (widget.onSignIn != null)
+          Align(
+              alignment: Alignment.bottomCenter,
+              child: SessionExpiryPrompt(
+                account: getIt<OceanAccountDataRefreshService>(),
+                onSignIn: widget.onSignIn!,
+              )),
+      ]),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: AppColors.bgCard,

@@ -656,7 +656,13 @@ class _RecordsScreenState extends State<RecordsScreen> {
         padding: const EdgeInsets.only(bottom: AppSpacing.md),
         child: Material(
             color: AppColors.bgCardSecondary,
-            borderRadius: BorderRadius.circular(16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(
+                color: AppColors.borderLight,
+                width: 0.6,
+              ),
+            ),
             clipBehavior: Clip.antiAlias,
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -668,13 +674,13 @@ class _RecordsScreenState extends State<RecordsScreen> {
                           _handleMoodTap(date);
                         },
                         child: Container(
-                            constraints: const BoxConstraints(minHeight: 48),
+                            constraints: const BoxConstraints(minHeight: 52),
                             padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
                                 AppSpacing.sm, AppSpacing.xs, AppSpacing.sm),
                             child: Row(children: [
                               MoodIconByPath(
-                                  imagePath: displayMoodImagePath, size: 24),
-                              const SizedBox(width: AppSpacing.sm),
+                                  imagePath: displayMoodImagePath, size: 28),
+                              const SizedBox(width: AppSpacing.sm + 2),
                               Expanded(
                                   child: Wrap(
                                       crossAxisAlignment:

@@ -210,7 +210,7 @@ class _LockScreenState extends State<LockScreen> {
           children: [
             Icon(
               Icons.warning_amber_rounded,
-              color: Color(0xFFE57373),
+              color: AppColors.danger,
               size: 28,
             ),
             SizedBox(width: 12),
@@ -336,7 +336,7 @@ class _LockScreenState extends State<LockScreen> {
                         _errorMessage,
                         style: const TextStyle(
                           fontSize: 14,
-                          color: Color(0xFFE57373),
+                          color: AppColors.danger,
                         ),
                       ),
                     )

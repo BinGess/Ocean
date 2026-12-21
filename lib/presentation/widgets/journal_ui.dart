@@ -134,7 +134,11 @@ class JournalAction extends StatelessWidget {
         minimumSize: const Size(48, 48),
         textStyle: AppTypography.actionLabel,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(
+          side: secondary && !destructive
+              ? const BorderSide(color: AppColors.borderLight, width: 0.9)
+              : BorderSide.none,
+        ),
       ),
       child: Row(
           mainAxisSize: MainAxisSize.min,

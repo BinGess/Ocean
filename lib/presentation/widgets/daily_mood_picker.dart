@@ -19,56 +19,56 @@ class DailyMood {
   });
 }
 
-/// 预定义的心情选项
+/// 预定义的心情选项（按情绪愉悦度与唤醒度自然排列，配色与暖纸手账风图标统一）
 const List<DailyMood> dailyMoods = [
   DailyMood(
       imagePath: 'assets/images/moods/happy.png',
       label: '开心',
-      color: Color(0xFFFFD93D),
+      color: Color(0xFFF5CE66),
       fallbackEmoji: '😊'),
-  DailyMood(
-      imagePath: 'assets/images/moods/calm.png',
-      label: '平静',
-      color: Color(0xFF6BCB77),
-      fallbackEmoji: '😌'),
   DailyMood(
       imagePath: 'assets/images/moods/loved.png',
       label: '幸福',
-      color: Color(0xFFFF6B6B),
+      color: Color(0xFFF4B6B2),
       fallbackEmoji: '🥰'),
   DailyMood(
-      imagePath: 'assets/images/moods/sad.png',
-      label: '低落',
-      color: Color(0xFF748DA6),
-      fallbackEmoji: '😔'),
-  DailyMood(
-      imagePath: 'assets/images/moods/annoyed.png',
-      label: '烦躁',
-      color: Color(0xFFFF8B4D),
-      fallbackEmoji: '😤'),
-  DailyMood(
-      imagePath: 'assets/images/moods/anxious.png',
-      label: '焦虑',
-      color: Color(0xFF9B7EDE),
-      fallbackEmoji: '😰'),
-  DailyMood(
-      imagePath: 'assets/images/moods/tired.png',
-      label: '疲惫',
-      color: Color(0xFFB4B4B4),
-      fallbackEmoji: '😴'),
+      imagePath: 'assets/images/moods/calm.png',
+      label: '平静',
+      color: Color(0xFF9CC6AD),
+      fallbackEmoji: '😌'),
   DailyMood(
       imagePath: 'assets/images/moods/confused.png',
       label: '困惑',
-      color: Color(0xFF4ECDC4),
+      color: Color(0xFF8EC0C2),
       fallbackEmoji: '🤔'),
+  DailyMood(
+      imagePath: 'assets/images/moods/tired.png',
+      label: '疲惫',
+      color: Color(0xFFC2B8AB),
+      fallbackEmoji: '😴'),
+  DailyMood(
+      imagePath: 'assets/images/moods/anxious.png',
+      label: '焦虑',
+      color: Color(0xFFB8AAD6),
+      fallbackEmoji: '😰'),
+  DailyMood(
+      imagePath: 'assets/images/moods/annoyed.png',
+      label: '烦躁',
+      color: Color(0xFFE8926C),
+      fallbackEmoji: '😤'),
+  DailyMood(
+      imagePath: 'assets/images/moods/sad.png',
+      label: '低落',
+      color: Color(0xFF92AEC6),
+      fallbackEmoji: '😔'),
 ];
 
-/// 默认心情（开心）
+/// 默认心情（未选择且无 AI 总结时使用中性的平静，避免在低落记录上误显开心）
 const DailyMood defaultMood = DailyMood(
-  imagePath: 'assets/images/moods/happy.png',
-  label: '开心',
-  color: Color(0xFFFFD93D),
-  fallbackEmoji: '😊',
+  imagePath: 'assets/images/moods/calm.png',
+  label: '平静',
+  color: Color(0xFF9CC6AD),
+  fallbackEmoji: '😌',
 );
 
 /// 每日心情选择器弹窗
@@ -254,7 +254,7 @@ class _MoodOptionTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                MoodIcon(mood: mood, size: 32),
+                MoodIcon(mood: mood, size: 36),
                 const SizedBox(height: 8),
                 Text(
                   moodLabel,
@@ -262,7 +262,7 @@ class _MoodOptionTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.tagLabel.copyWith(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected
                         ? AppColors.primaryDark

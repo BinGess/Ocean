@@ -234,9 +234,10 @@ class _NeedChip extends StatelessWidget {
       child: Text(
         need,
         style: const TextStyle(
-          fontSize: 11,
-          color: AppColors.sage,
+          fontSize: 12,
+          color: Color(0xFF4A5746),
           fontWeight: FontWeight.w500,
+          letterSpacing: 0,
         ),
       ),
     );

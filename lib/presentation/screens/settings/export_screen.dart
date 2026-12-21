@@ -928,13 +928,13 @@ class _ExportScreenState extends State<ExportScreen>
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                      color: AppColors.success.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.check_rounded,
                       size: 36,
-                      color: Color(0xFF4CAF50),
+                      color: AppColors.success,
                     ),
                   ),
                 ),
@@ -1232,15 +1232,9 @@ class _ExportScreenState extends State<ExportScreen>
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.04),
-          blurRadius: 12,
-          offset: const Offset(0, 4),
-        ),
-      ],
+      color: AppColors.bgCard,
+      borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLg),
+      border: Border.all(color: AppColors.borderLight, width: 0.6),
     );
   }
 

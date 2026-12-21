@@ -36,7 +36,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   String? _completedAudioPath;
   // 用户编辑后的转写文本 - 用于NVC分析确认页面回显
   String? _editedTranscription;
@@ -44,6 +45,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Quote> _quotes = [];
   bool _quotesLoaded = false;
   int _currentQuoteIndex = 0;
+  int _requestedQuoteIndex = 0;
+  late final AnimationController _quoteOpacity;
   Timer? _quoteAutoSwitchTimer;
   // 防止错误弹窗重复显示
   bool _isShowingErrorDialog = false;
@@ -73,6 +76,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _quoteOpacity = AnimationController(
+      vsync: this,
+      value: 1,
+      duration: const Duration(milliseconds: 150),
+      reverseDuration: const Duration(milliseconds: 90),
+    )..addStatusListener(_onQuoteFade);
     // 注：不在此处加载记录列表，避免与 RecordsScreen 冲突
     // RecordsScreen 会加载完整的记录列表
     // 如果在此处使用 limit:5 加载，会覆盖 RecordsScreen 的完整列表
@@ -112,6 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted &&
           !MediaQuery.disableAnimationsOf(context) &&
           !MediaQuery.accessibleNavigationOf(context) &&
+          (ModalRoute.isCurrentOf(context) ?? true) &&
           TickerMode.valuesOf(context).enabled) {
         _switchToNextQuote();
       }
@@ -119,9 +129,32 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _switchToNextQuote() {
-    if (mounted && _quotes.length > 1) {
-      setState(
-          () => _currentQuoteIndex = (_currentQuoteIndex + 1) % _quotes.length);
+    if (!mounted || _quotes.length < 2) return;
+    _requestedQuoteIndex = (_requestedQuoteIndex + 1) % _quotes.length;
+    if (AppMotion.reduced(context)) {
+      setState(() => _currentQuoteIndex = _requestedQuoteIndex);
+      _quoteOpacity.value = 1;
+    } else if (_requestedQuoteIndex == _currentQuoteIndex) {
+      _quoteOpacity.forward();
+    } else if (_quoteOpacity.status != AnimationStatus.reverse) {
+      _quoteOpacity.reverse();
+    }
+  }
+
+  void _onQuoteFade(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed) return;
+    // Swap the only text node at zero opacity. Repeated taps update the
+    // destination without mounting any outgoing paragraphs.
+    setState(() => _currentQuoteIndex = _requestedQuoteIndex);
+    _quoteOpacity.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context) && _quoteOpacity.isAnimating) {
+      _currentQuoteIndex = _requestedQuoteIndex;
+      _quoteOpacity.value = 1;
     }
   }
 
@@ -457,6 +490,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _quoteAutoSwitchTimer?.cancel();
+    _quoteOpacity.dispose();
     // 页面销毁时确保解除防息屏，避免残留
     WakelockPlus.disable();
     super.dispose();
@@ -500,7 +534,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       content: Row(
                         children: [
                           const Icon(Icons.error_outline,
-                              color: Color(0xFFEF5350), size: 20),
+                              color: AppColors.danger, size: 20),
                           const SizedBox(width: 8),
                           Flexible(child: Text(audioState.errorMessage!)),
                         ],
@@ -774,7 +808,7 @@ class _HomeScreenState extends State<HomeScreen> {
               color: mist ? const Color(0xe6fffaf1) : Colors.transparent,
               borderRadius: BorderRadius.circular(20)),
           child: Padding(
-              padding: EdgeInsets.symmetric(vertical: mist ? 10 : 0),
+              padding: EdgeInsets.symmetric(vertical: tight ? 10 : 8),
               child: _buildQuoteSection(compact))),
     ]);
     return Center(
@@ -794,8 +828,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildWeekStrip(DateTime now) {
     final today = DateUtils.dateOnly(now);
-    final weekStart =
-        DateTime(now.year, now.month, now.day - now.weekday + 1);
+    final weekStart = DateTime(now.year, now.month, now.day - now.weekday + 1);
     final weekEnd = weekStart.add(const Duration(days: 6));
 
     return BlocBuilder<RecordBloc, RecordState>(
@@ -869,9 +902,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: AppTypography.bodyPrimary.copyWith(
                                 fontSize: 16,
                                 height: 1.2,
-                                fontWeight: isToday
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                                fontWeight:
+                                    isToday ? FontWeight.w700 : FontWeight.w500,
                                 color: isToday
                                     ? Colors.white
                                     : AppColors.warmInk.withValues(
@@ -915,11 +947,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final canSwitch = _quotes.length > 1;
     return Semantics(
         button: canSwitch,
-        child: JournalPressScale(
-            haptic: canSwitch,
-            pressedScale: 0.985,
+        child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: canSwitch
                 ? () {
+                    AppHaptics.selection();
                     _switchToNextQuote();
                     _startQuoteAutoSwitch();
                   }
@@ -930,13 +962,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Icon(Icons.format_quote_rounded,
                       size: 32, color: Color(0xffba8753)),
                   SizedBox(height: compact ? 4 : 10),
-                  AnimatedSwitcher(
-                      duration: AppMotion.of(
-                          context, const Duration(milliseconds: 260)),
-                      switchInCurve: AppMotion.curve,
-                      switchOutCurve: AppMotion.curve,
+                  FadeTransition(
+                      opacity: _quoteOpacity,
                       child: Text(text,
-                          key: ValueKey(text),
                           textAlign: TextAlign.center,
                           style: AppTypography.quoteBody.copyWith(
                               fontSize: compact ? 20 : 22,
@@ -967,8 +995,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Text(_l10n.homeRecordPrompt,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodySecondary.copyWith(
-                                    height: 1.35)))
+                                style: AppTypography.bodySecondary
+                                    .copyWith(height: 1.35)))
                       ])))),
           Padding(
               padding: const EdgeInsets.all(8),

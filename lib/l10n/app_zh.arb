@@ -40,6 +40,8 @@
   "uidCopied": "UID 已复制",
   "privacyOpenFailed": "无法打开隐私协议链接",
   "loginIntro": "登录后可以将记录同步到云端，安全可靠",
+  "sessionExpiredMessage": "登录已过期，请重新登录以同步数据",
+  "signInAgain": "重新登录",
   "loginSkip": "先跳过，使用本地模式",
   "consentPrefix": "我已阅读并同意",
   "consentAnd": "和",

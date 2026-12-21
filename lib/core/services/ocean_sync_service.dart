@@ -1,5 +1,6 @@
 import 'package:mindflow/core/audio/voice_wav.dart';
 import 'dart:convert';
+import 'package:dio/dio.dart';
 
 import '../../data/datasources/local/hive_database.dart';
 import '../../data/models/record_model.dart';
@@ -66,7 +67,7 @@ class OceanSyncUploadException implements Exception {
 
 abstract class OceanAccountSyncService {
   Future<OceanSyncResult> pushAllLocalData();
-  Future<OceanSyncResult> restoreSnapshot();
+  Future<OceanSyncResult> restoreSnapshot({CancelToken? cancelToken});
 }
 
 class OceanLocalSyncData {
@@ -90,6 +91,8 @@ class OceanLocalSyncData {
 }
 
 abstract class OceanSyncDataStore {
+  /// 本机发生写入的实体；延迟到达的启动快照须保留这些改动（包括删除）。
+  Iterable<Stream<String>> get localEntityChanges;
   Future<OceanLocalSyncData> readAll();
   Future<void> clearAccountData();
   Future<void> upsertProfile(Map<String, dynamic> profile);
@@ -127,6 +130,34 @@ class HiveOceanSyncDataStore implements OceanSyncDataStore {
   final HiveDatabase _database;
   final OceanRecordOwnershipService? _ownershipService;
   final OceanAccountApi? _accountApi;
+
+  @override
+  Iterable<Stream<String>> get localEntityChanges => [
+        _database.recordsBox.watch().map((e) => 'record:${e.key}'),
+        _database.weeklyInsightsBox
+            .watch()
+            .map((e) => 'weekly_insight:${e.key}'),
+        _database.insightReportsBox
+            .watch()
+            .map((e) => 'insight_report:${e.key}'),
+        _database.settingsBox.watch().expand((e) {
+          final key = e.key.toString();
+          if (key == _profileAvatarKey ||
+              key == _profileSignatureKey ||
+              key == _profileNicknameKey) {
+            return const ['profile:me'];
+          }
+          if (key.startsWith(_dailyMoodPrefix)) {
+            return ['daily_mood:${key.substring(_dailyMoodPrefix.length)}'];
+          }
+          if (key.startsWith(_dailySummaryPrefix)) {
+            return [
+              'daily_summary:${key.substring(_dailySummaryPrefix.length)}'
+            ];
+          }
+          return const <String>[];
+        }),
+      ];
 
   @override
   Future<OceanLocalSyncData> readAll() async {
@@ -693,9 +724,33 @@ class OceanSyncService implements OceanAccountSyncService {
   }
 
   @override
-  Future<OceanSyncResult> restoreSnapshot() async {
-    final response = await _api.getSnapshot();
-    final counts = await _applySnapshot(response);
+  Future<OceanSyncResult> restoreSnapshot({CancelToken? cancelToken}) async {
+    final edited = <String>{};
+    final subscriptions = [
+      if (cancelToken != null)
+        for (final changes in _dataStore.localEntityChanges)
+          changes.listen(edited.add),
+    ];
+    try {
+      return await _restoreSnapshot(cancelToken, edited);
+    } finally {
+      for (final sub in subscriptions) {
+        await sub.cancel();
+      }
+    }
+  }
+
+  Future<OceanSyncResult> _restoreSnapshot(
+      CancelToken? cancelToken, Set<String> edited) async {
+    final response = await _api.getSnapshot(cancelToken: cancelToken);
+    void checkSession() {
+      final cancelled = cancelToken?.cancelError;
+      if (cancelled != null) throw cancelled;
+    }
+
+    checkSession();
+    final counts = await _applySnapshot(response, checkSession, edited);
+    checkSession();
     final cursor = _readCursorFromResponse(response);
     await _stateStore.saveCursor(cursor);
     return OceanSyncResult(
@@ -739,21 +794,37 @@ class OceanSyncService implements OceanAccountSyncService {
     );
   }
 
-  Future<_EntityChangeCounts> _applySnapshot(
-      Map<String, dynamic> response) async {
+  Future<_EntityChangeCounts> _applySnapshot(Map<String, dynamic> response,
+      void Function() checkSession, Set<String> edited) async {
     final counts = _EntityChangeCounts();
     final profile = response['profile'];
-    if (profile is Map) {
+    if (profile is Map && !edited.contains('profile:me')) {
       counts.add(
           await _applyEntity('profile', Map<String, dynamic>.from(profile)));
     }
-    await _applyEntityList(counts, 'record', response['records']);
-    await _applyEntityList(counts, 'daily_summary', response['dailySummaries']);
-    await _applyEntityList(counts, 'daily_mood', response['dailyMoods']);
-    await _applyEntityList(
-        counts, 'insight_report', response['insightReports']);
-    await _applyEntityList(
-        counts, 'weekly_insight', response['weeklyInsights']);
+    for (final (type, key) in const [
+      ('record', 'records'),
+      ('daily_summary', 'dailySummaries'),
+      ('daily_mood', 'dailyMoods'),
+      ('insight_report', 'insightReports'),
+      ('weekly_insight', 'weeklyInsights')
+    ]) {
+      final items = response[key];
+      if (items is! List) continue;
+      for (final item in items.whereType<Map>()) {
+        checkSession();
+        final payload = Map<String, dynamic>.from(item);
+        final id = switch (type) {
+          'daily_summary' || 'daily_mood' => payload['date'],
+          'insight_report' => _readString(payload,
+              const ['periodKey', 'period_key', 'weekRange', 'week_range']),
+          _ => payload['id'],
+        };
+        if (!edited.contains('$type:$id')) {
+          counts.add(await _applyEntity(type, payload));
+        }
+      }
+    }
     return counts;
   }
 
@@ -854,19 +925,6 @@ class OceanSyncService implements OceanAccountSyncService {
       ignored: ignored,
       cursor: cursor,
     );
-  }
-
-  Future<void> _applyEntityList(
-    _EntityChangeCounts counts,
-    String entityType,
-    Object? values,
-  ) async {
-    if (values is! List) return;
-    for (final item in values) {
-      if (item is! Map) continue;
-      counts
-          .add(await _applyEntity(entityType, Map<String, dynamic>.from(item)));
-    }
   }
 
   Future<String?> _applyEntity(

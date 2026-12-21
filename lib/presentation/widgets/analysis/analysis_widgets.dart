@@ -241,11 +241,9 @@ class AnalysisMethodRow extends StatelessWidget {
                                 color: AppColors.accent.withValues(alpha: 0.5),
                               ),
                             ),
-                            child: const Text(
+                            child: Text(
                               '为此刻推荐',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Color(0xFF8D6A3B),
+                              style: AppTypography.menuBadge.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -347,10 +345,7 @@ class DeepAnalysisSummaryCard extends StatelessWidget {
                 '${analysis.methodLabel} · ${analysis.theorySource}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.sectionSubtle.copyWith(
-                  fontSize: 11,
-                  color: AppColors.textMuted,
-                ),
+                style: AppTypography.recordsMeta,
               ),
               const SizedBox(height: 8),
               Text(
@@ -563,7 +558,7 @@ class _ActionTipRow extends StatelessWidget {
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w700,
               height: 1,
-              fontSize: 11,
+              fontSize: 12,
             ),
           ),
         ),

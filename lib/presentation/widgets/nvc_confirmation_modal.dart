@@ -243,8 +243,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
     final result = await _showEditDialog(
       title: '编辑事实观察',
       initialValue: _observation,
-      iconColor: const Color(0xFF4CAF50),
-      iconBgColor: const Color(0xFFE8F5E9),
+      iconColor: const Color(0xFF42736A),
+      iconBgColor: const Color(0xFFE6F1ED),
       icon: Icons.remove_red_eye_outlined,
     );
     if (result != null) {
@@ -256,8 +256,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
     final result = await _showEditDialog(
       title: '编辑行动建议',
       initialValue: _insight,
-      iconColor: const Color(0xFFFFB300),
-      iconBgColor: const Color(0xFFFFF8E1),
+      iconColor: const Color(0xFF906326),
+      iconBgColor: const Color(0xFFF9F0DB),
       icon: Icons.lightbulb_outline,
     );
     if (result != null) {
@@ -270,8 +270,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
       title: '编辑我的感受',
       initialTags: _feelings.map((f) => f.feeling).toList(),
       suggestions: ['焦虑', '开心', '平静', '愤怒', '悲伤', '好奇', '思考', '感激', '疲惫', '兴奋'],
-      iconColor: const Color(0xFFFF9500),
-      iconBgColor: const Color(0xFFFFF4E6),
+      iconColor: const Color(0xFFA35C2A),
+      iconBgColor: const Color(0xFFFAEDDB),
       icon: Icons.favorite,
     );
     if (result != null) {
@@ -291,8 +291,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
     final result = await _showEditDialog(
       title: '编辑我的需要',
       initialValue: currentNeeds,
-      iconColor: const Color(0xFF34C759),
-      iconBgColor: const Color(0xFFE8F5E9),
+      iconColor: const Color(0xFF42736A),
+      iconBgColor: const Color(0xFFE6F1ED),
       icon: Icons.spa_outlined,
     );
     if (result != null && result.isNotEmpty) {
@@ -322,7 +322,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFFF5F5F5),
+            color: AppColors.bgPrimary,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
@@ -344,11 +344,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
+                      style: AppTypography.detailTitle,
                     ),
                   ),
                 ],
@@ -358,17 +354,14 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.bgCard,
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderLight, width: 0.6),
                 ),
                 child: TextField(
                   controller: controller,
                   maxLines: 4,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    color: Color(0xFF4A4A4A),
-                    height: 1.5,
-                  ),
+                  style: AppTypography.bodyPrimary.copyWith(height: 1.5),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
                     hintText: '请输入内容...',
@@ -582,7 +575,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                         icon: const Icon(
                           Icons.delete_outline,
                           size: 22,
-                          color: Color(0xFFFF3B30),
+                          color: AppColors.danger,
                         ),
                         tooltip: AppLocalizations.resolve(context).actionDelete,
                       ),
@@ -595,7 +588,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
               child: ColoredBox(
                 color: AppColors.bgPrimary,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(20),
                   physics: const BouncingScrollPhysics(),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

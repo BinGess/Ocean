@@ -86,6 +86,36 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('automatic and repeated manual changes never stack quote text',
+      (tester) async {
+    const quotes = ['第一句。', '第二句。', '第三句。', '第四句。'];
+    getIt.registerSingleton<QuotePreloader>(_FakeQuotePreloader(
+        quotes.map((text) => _quote(content: text, contentEn: text)).toList()));
+    await tester.pumpWidget(_buildHomeTestable(locale: const Locale('zh')));
+    await tester.pump();
+    await tester.pump();
+    final quoteNodes =
+        find.byWidgetPredicate((w) => w is Text && quotes.contains(w.data));
+    Future<void> sample(int steps) async {
+      for (int i = 0; i < steps; i++) {
+        await tester.pump(const Duration(milliseconds: 15));
+        expect(quoteNodes, findsOneWidget);
+      }
+    }
+
+    expect(find.text(quotes.first), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    await sample(18);
+    expect(find.text(quotes[1]), findsOneWidget);
+    for (int i = 0; i < 2; i++) {
+      await tester.tap(find.byIcon(Icons.format_quote_rounded));
+      await sample(2);
+    }
+    await sample(20);
+    expect(find.text(quotes.last), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('quote card follows the selected English locale', (tester) async {
     await tester.pumpWidget(
       _buildQuoteCardTestable(

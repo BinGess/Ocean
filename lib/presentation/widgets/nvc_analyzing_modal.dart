@@ -398,7 +398,7 @@ class _NVCAnalyzingModalState extends State<NVCAnalyzingModal>
           Text(
             preview,
             style: AppTypography.detailBody.copyWith(
-              fontSize: 14.5,
+              fontSize: 14,
               color: AppColors.textSecondary,
               height: 1.55,
             ),

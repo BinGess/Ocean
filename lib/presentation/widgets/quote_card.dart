@@ -94,20 +94,18 @@ class _QuoteCardState extends State<QuoteCard>
               '— ',
               style: TextStyle(
                 fontSize: 12,
-                fontFamily: 'Helvetica',
                 fontWeight: FontWeight.w500,
-                color: Color(0xFFA89F97),
-                letterSpacing: 2.0,
+                color: AppColors.textTertiary,
+                letterSpacing: 0.4,
               ),
             ),
             Text(
               widget.quote.author,
               style: const TextStyle(
                 fontSize: 12,
-                fontFamily: 'Helvetica', // 无衬线字体
                 fontWeight: FontWeight.w500,
-                color: Color(0xFFA89F97),
-                letterSpacing: 2.0,
+                color: AppColors.textTertiary,
+                letterSpacing: 0.4,
               ),
             ),
 
@@ -131,16 +129,16 @@ class _QuoteCardState extends State<QuoteCard>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: const BoxDecoration(
-        color: Color(0xFFF5F3F0),
+        color: AppColors.bgCardSecondary,
         borderRadius: BorderRadius.all(Radius.circular(12)),
       ),
       child: Text(
         _categoryLabel(widget.quote.category, languageCode),
         style: const TextStyle(
-          fontSize: 11,
-          color: AppColors.accent,
+          fontSize: 12,
+          color: AppColors.textSecondary,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
+          letterSpacing: 0,
         ),
       ),
     );

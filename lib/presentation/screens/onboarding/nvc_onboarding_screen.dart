@@ -413,7 +413,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
             fontSize: 13,
             color: AppColors.textTertiary,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.8,
+            letterSpacing: 0.2,
           ),
         ),
       ],
@@ -423,15 +423,11 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
   Widget _buildCTA(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.bgPrimary,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        border: Border(
+          top: BorderSide(color: AppColors.borderLight, width: 0.6),
+        ),
       ),
       child: Container(
         width: double.infinity,
@@ -549,15 +545,9 @@ class _NVCDemoCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: AppColors.bgCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderLight, width: 0.6),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -71,8 +71,9 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     super.initState();
     _recordingFxController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 1600),
     );
+    _textController.addListener(_onTextChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // 语音模式自动开录时不抢弹软键盘，给波形和实时转写留出完整画布
@@ -96,10 +97,16 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
         (_audioBloc?.isConnecting ?? false)) {
       _audioBloc?.add(const AudioCancelRecording());
     }
+    _textController.removeListener(_onTextChanged);
     _textController.dispose();
     _focusNode.dispose();
     _recordingFxController.dispose();
     super.dispose();
+  }
+
+  void _onTextChanged() {
+    if (!mounted) return;
+    setState(() {});
   }
 
   String get _inputText => _textController.text.trim();
@@ -172,12 +179,10 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     _waitingOfflineTranscription = false;
     _isVoiceInputMode = true;
     _voicePrefixText = _textController.text.trim();
-    // 重置波形物理状态，每次录音从干净直线开始
-    _waveH.fillRange(0, _kWaveNodes, 0.0);
-    _waveV.fillRange(0, _kWaveNodes, 0.0);
+    // 重置声波包络状态，每次录音从轻柔呼吸态平滑展开
     _displayAmplitude = 0.0;
-    _exciteFrame = 0;
-    _particles.clear();
+    _barLevels.fillRange(0, _kBarCount, 0.08);
+    _wavePhase = 0.0;
     AppHaptics.light();
     _focusNode.unfocus();
     context.read<AudioBloc>().add(const AudioStartStreamingRecording());
@@ -428,7 +433,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
         audioState.errorMessage != _lastAudioError) {
       _lastAudioError = audioState.errorMessage;
       _showHint(audioState.errorMessage!,
-          icon: Icons.error_outline, iconColor: const Color(0xFFEF5350));
+          icon: Icons.error_outline, iconColor: AppColors.danger);
     }
   }
 
@@ -464,7 +469,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
           recordState.transcriptionErrorMessage ??
               _l10n.emotionTranscriptionManualFallback,
           icon: Icons.error_outline,
-          iconColor: const Color(0xFFEF5350),
+          iconColor: AppColors.danger,
         );
       }
     }
@@ -519,7 +524,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
       if (_isSubmittingRecord) {
         setState(() => _isSubmittingRecord = false);
         _showHint(recordState.errorMessage ?? _l10n.saveFailedRetry,
-            icon: Icons.error_outline, iconColor: const Color(0xFFEF5350));
+            icon: Icons.error_outline, iconColor: AppColors.danger);
       }
       return;
     }
@@ -536,6 +541,13 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     }
   }
 
+  String _formatRecordingDuration(double seconds) {
+    final totalSeconds = seconds.isFinite && seconds > 0 ? seconds.floor() : 0;
+    final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
   @override
   Widget build(BuildContext context) {
     final audioState = context.watch<AudioBloc>().state;
@@ -544,276 +556,557 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
         audioState.isProcessing ||
         _waitingOfflineTranscription;
     final isRecording = audioState.isRecording;
+    final hasContent = _inputText.isNotEmpty;
+    final charCount = _inputText.characters.length;
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 40;
 
     return MultiBlocListener(
-        listeners: [
-          BlocListener<AudioBloc, AudioState>(
-            listener: (_, state) => _handleAudioState(state),
+      listeners: [
+        BlocListener<AudioBloc, AudioState>(
+          listener: (_, state) => _handleAudioState(state),
+        ),
+        BlocListener<RecordBloc, RecordState>(
+          listener: (_, state) => _handleRecordState(state),
+        ),
+      ],
+      child: Scaffold(
+        backgroundColor: AppColors.bgPrimary,
+        appBar: journalBar(_l10n.emotionInputTitle, actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              onPressed: _pickRecordDateTime,
+              tooltip: _l10n.recordPickSaveDateTooltip,
+              style: IconButton.styleFrom(
+                backgroundColor: _manuallyPickedDateTime != null
+                    ? AppColors.navPill
+                    : Colors.transparent,
+                foregroundColor: _manuallyPickedDateTime != null
+                    ? AppColors.primaryDark
+                    : AppColors.primary,
+                minimumSize: const Size.square(42),
+              ),
+              icon: const Icon(Icons.calendar_month_rounded, size: 22),
+            ),
           ),
-          BlocListener<RecordBloc, RecordState>(
-            listener: (_, state) => _handleRecordState(state),
+        ]),
+        resizeToAvoidBottomInset: true,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: AppColors.warmPageBackgroundGradient,
+              stops: [0.0, 0.58, 1.0],
+            ),
           ),
-        ],
-        child: Scaffold(
-            backgroundColor: AppColors.bgPrimary,
-            appBar: journalBar(_l10n.emotionInputTitle, actions: [
-              IconButton(
-                  onPressed: _pickRecordDateTime,
-                  tooltip: _l10n.recordPickSaveDateTooltip,
-                  icon: const Icon(Icons.calendar_month_rounded))
-            ]),
-            resizeToAvoidBottomInset: true,
-            body: SafeArea(
-                child: Column(children: [
-              if (_manuallyPickedDateTime != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Material(
-                      color: AppColors.bgCardSecondary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        side: const BorderSide(
-                          color: AppColors.borderLight,
-                          width: 0.7,
+          child: SafeArea(
+            child: Column(
+              children: [
+                if (_manuallyPickedDateTime != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Material(
+                        color: AppColors.bgCard,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          side: const BorderSide(
+                            color: AppColors.borderLight,
+                            width: 0.8,
+                          ),
                         ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _pickRecordDateTime,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.schedule_rounded,
-                                size: 15,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _pickRecordDateTime,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.schedule_rounded,
+                                  size: 15,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
                                   child: Text(
-                                      formatRecordDateTime(
-                                        _manuallyPickedDateTime!,
-                                        languageCode:
-                                            Localizations.localeOf(context)
-                                                .languageCode,
-                                      ),
-                                      style:
-                                          AppTypography.sectionSubtle.copyWith(
-                                        color: AppColors.primaryDark,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis)),
-                              const SizedBox(width: 4),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(999),
-                                onTap: () {
-                                  AppHaptics.selection();
-                                  setState(
-                                      () => _manuallyPickedDateTime = null);
-                                },
-                                child: const Padding(
-                                  padding: EdgeInsets.all(2),
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 15,
-                                    color: AppColors.textMuted,
+                                    formatRecordDateTime(
+                                      _manuallyPickedDateTime!,
+                                      languageCode:
+                                          Localizations.localeOf(context)
+                                              .languageCode,
+                                    ),
+                                    style: AppTypography.sectionSubtle.copyWith(
+                                      color: AppColors.primaryDark,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 6),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: () {
+                                    AppHaptics.selection();
+                                    setState(
+                                        () => _manuallyPickedDateTime = null);
+                                  },
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(2),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 15,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
+                // ── 温润手账纸页主体 ────────────────────────────────────────
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      _manuallyPickedDateTime == null ? 6 : 0,
+                      16,
+                      10,
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFDF9),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: isRecording
+                              ? AppColors.primary.withValues(alpha: 0.32)
+                              : AppColors.borderLight,
+                          width: isRecording ? 1.1 : 0.9,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.shadowWarm.withValues(alpha: 0.08),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                          BoxShadow(
+                            color: AppColors.shadowWarm.withValues(alpha: 0.03),
+                            blurRadius: 3,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(21),
+                        child: Stack(
+                          children: [
+                            // 信纸横线 + 淡装订线 + 纸面纤维微粒
+                            const Positioned.fill(
+                              child: IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _JournalPaperPainter(
+                                    lineHeight: 29.0,
+                                    topPadding: 20.0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // 书写区
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(22, 14, 20, 34),
+                              child: TextField(
+                                controller: _textController,
+                                focusNode: _focusNode,
+                                autofocus: !widget.autoStartRecording,
+                                keyboardType: TextInputType.multiline,
+                                textInputAction: TextInputAction.newline,
+                                maxLines: null,
+                                expands: true,
+                                textAlignVertical: TextAlignVertical.top,
+                                cursorColor: AppColors.primary,
+                                cursorWidth: 1.8,
+                                cursorRadius: const Radius.circular(2),
+                                style: AppTypography.transcriptionBody.copyWith(
+                                  fontSize: 18,
+                                  color: AppColors.warmInk,
+                                  height: 29.0 / 18.0,
+                                ),
+                                decoration: InputDecoration(
+                                  filled: false,
+                                  fillColor: Colors.transparent,
+                                  hintText: _l10n.emotionInputHint,
+                                  hintStyle: const TextStyle(
+                                    fontSize: 16,
+                                    color: AppColors.textTertiary,
+                                    height: 29.0 / 16.0,
+                                    fontFamily: AppTypography.sansFamily,
+                                    fontFamilyFallback: [
+                                      'PingFang SC',
+                                      'Roboto'
+                                    ],
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding:
+                                      const EdgeInsets.symmetric(vertical: 6),
+                                ),
+                              ),
+                            ),
+                            // 纸页右下角微状态：字数 + 收起键盘按钮
+                            Positioned(
+                              right: 14,
+                              bottom: 10,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (charCount > 0)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.bgPrimary
+                                            .withValues(alpha: 0.85),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        '$charCount',
+                                        style: AppTypography.recordsMeta
+                                            .copyWith(
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  if (isKeyboardOpen) ...[
+                                    const SizedBox(width: 6),
+                                    Material(
+                                      color: AppColors.bgPrimary
+                                          .withValues(alpha: 0.9),
+                                      shape: const CircleBorder(),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        onTap: () {
+                                          AppHaptics.selection();
+                                          _focusNode.unfocus();
+                                        },
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(6),
+                                          child: Icon(
+                                            Icons
+                                                .keyboard_hide_rounded,
+                                            size: 16,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _GridPaperPainter(),
-                          ),
+                if (_isSubmittingRecord ||
+                    audioState.isProcessing ||
+                    _waitingOfflineTranscription)
+                  const LinearProgressIndicator(
+                    minHeight: 2,
+                    color: AppColors.primary,
+                    backgroundColor: AppColors.bgCardSecondary,
+                  ),
+                // ── 底部温润操作台 ──────────────────────────────────────────
+                _buildComposerDock(
+                  audioState: audioState,
+                  isRecording: isRecording,
+                  isBusy: isBusy,
+                  hasContent: hasContent,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildComposerDock({
+    required AudioState audioState,
+    required bool isRecording,
+    required bool isBusy,
+    required bool hasContent,
+  }) {
+    final actions = AnimatedOpacity(
+      duration: AppMotion.of(context, const Duration(milliseconds: 180)),
+      opacity: (hasContent || isRecording) ? 1.0 : 0.72,
+      child: RecordActions(
+        onSave: isBusy ? null : () => _onTapComplete(audioState),
+        onAnalyze: isBusy ? null : () => _onTapAnalyze(audioState),
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: BoxDecoration(
+        color: AppColors.bgCard.withValues(alpha: 0.92),
+        border: const Border(
+          top: BorderSide(color: AppColors.borderLight, width: 0.7),
+        ),
+      ),
+      child: AnimatedSize(
+        duration: AppMotion.of(context, const Duration(milliseconds: 240)),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.bottomCenter,
+        child: isRecording
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildRecordingCapsule(
+                    audioState: audioState,
+                    isBusy: isBusy,
+                  ),
+                  const SizedBox(height: 10),
+                  actions,
+                ],
+              )
+            : Row(
+                children: [
+                  _buildIdleMicButton(
+                    audioState: audioState,
+                    isBusy: isBusy,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: actions),
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// 非录音态语音按钮：浅湖蓝柔和胶囊底，与右侧实心主按钮拉开主次层次
+  Widget _buildIdleMicButton({
+    required AudioState audioState,
+    required bool isBusy,
+  }) {
+    return Tooltip(
+      message: _l10n.homeStartVoiceRecord,
+      child: Material(
+        color: AppColors.navPill,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(
+            color: AppColors.primary.withValues(alpha: 0.24),
+            width: 1.0,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: isBusy ? null : () => _toggleRecording(audioState),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(
+              Icons.mic_none_rounded,
+              size: 23,
+              color: isBusy
+                  ? AppColors.textTertiary
+                  : AppColors.primaryDark,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 录音态沉浸式声波舱：呼吸红点 + 计时 + 有机律动音柱 + 呼吸光晕停止按钮
+  Widget _buildRecordingCapsule({
+    required AudioState audioState,
+    required bool isBusy,
+  }) {
+    final reducedMotion = AppMotion.reduced(context);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: AppColors.bgPrimary,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.22),
+          width: 0.9,
+        ),
+      ),
+      child: Row(
+        children: [
+          // 呼吸状态红点 + 实时录音时长
+          AnimatedBuilder(
+            animation: _recordingFxController,
+            builder: (context, _) {
+              final pulse = reducedMotion
+                  ? 1.0
+                  : 0.45 +
+                      0.55 *
+                          (0.5 +
+                              0.5 *
+                                  math.sin(_recordingFxController.value *
+                                      2 *
+                                      math.pi));
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.recording.withValues(alpha: pulse),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.recording
+                              .withValues(alpha: pulse * 0.35),
+                          blurRadius: 6,
                         ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    _formatRecordingDuration(audioState.duration),
+                    style: AppTypography.bodySecondary.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.warmInk,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(width: 10),
+          // 居中律动声波音柱
+          Expanded(
+            child: _buildVoiceWaveform(
+              isRecording: true,
+              targetAmplitude: audioState.amplitude,
+            ),
+          ),
+          const SizedBox(width: 10),
+          // 带柔和呼吸光晕的停止录音按钮
+          _buildStopRecordingButton(
+            audioState: audioState,
+            isBusy: isBusy,
+            reducedMotion: reducedMotion,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStopRecordingButton({
+    required AudioState audioState,
+    required bool isBusy,
+    required bool reducedMotion,
+  }) {
+    return Tooltip(
+      message: _l10n.stopVoice,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (!reducedMotion)
+              AnimatedBuilder(
+                animation: _recordingFxController,
+                builder: (context, _) {
+                  final t = _recordingFxController.value;
+                  final scale = 0.88 + t * 0.42;
+                  final opacity = (1.0 - t) * 0.28;
+                  return Transform.scale(
+                    scale: scale,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.recording.withValues(alpha: opacity),
                       ),
-                      TextField(
-                        controller: _textController,
-                        focusNode: _focusNode,
-                        autofocus: !widget.autoStartRecording,
-                        keyboardType: TextInputType.multiline,
-                        textInputAction: TextInputAction.newline,
-                        maxLines: null,
-                        expands: true,
-                        textAlignVertical: TextAlignVertical.top,
-                        style: AppTypography.transcriptionBody.copyWith(
-                          fontSize: 18,
-                          color: AppColors.warmInk,
-                          height: 1.6,
-                        ),
-                        decoration: InputDecoration(
-                          filled: false,
-                          fillColor: Colors.transparent,
-                          hintText: _l10n.emotionInputHint,
-                          hintStyle: const TextStyle(
-                            fontSize: 16,
-                            color: AppColors.textMuted,
-                            height: 1.32,
-                            fontFamily: AppTypography.sansFamily,
-                            fontFamilyFallback: ['PingFang SC', 'Roboto'],
-                          ),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 8),
-                        ),
-                      ),
-                    ],
+                    ),
+                  );
+                },
+              ),
+            Material(
+              color: AppColors.recording,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: isBusy ? null : () => _toggleRecording(audioState),
+                child: const SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(
+                    Icons.stop_rounded,
+                    size: 20,
+                    color: Colors.white,
                   ),
                 ),
               ),
-              if (_isSubmittingRecord ||
-                  audioState.isProcessing ||
-                  _waitingOfflineTranscription)
-                const LinearProgressIndicator(
-                    minHeight: 2, color: AppColors.primary),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: Builder(builder: (context) {
-                  final mic = IconButton.filled(
-                    tooltip: isRecording
-                        ? _l10n.stopVoice
-                        : _l10n.homeStartVoiceRecord,
-                    onPressed:
-                        isBusy ? null : () => _toggleRecording(audioState),
-                    style: IconButton.styleFrom(
-                        backgroundColor: isRecording
-                            ? AppColors.recording
-                            : AppColors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.square(48)),
-                    icon: Icon(isRecording
-                        ? Icons.stop_rounded
-                        : Icons.mic_none_rounded),
-                  );
-                  final actions = RecordActions(
-                      onSave: isBusy ? null : () => _onTapComplete(audioState),
-                      onAnalyze:
-                          isBusy ? null : () => _onTapAnalyze(audioState));
-                  if (isRecording) {
-                    return Column(mainAxisSize: MainAxisSize.min, children: [
-                      Row(children: [
-                        mic,
-                        Expanded(
-                            child: _buildVoiceWaveform(
-                                isRecording: true,
-                                targetAmplitude: audioState.amplitude))
-                      ]),
-                      const SizedBox(height: 8),
-                      actions,
-                    ]);
-                  }
-                  return Row(children: [
-                    mic,
-                    const SizedBox(width: 12),
-                    Expanded(child: actions)
-                  ]);
-                }),
-              ),
-            ]))));
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
-  // 帧级平滑振幅（避免 80ms 采样间隔引起的跳变）
+  // ── 有机律动音柱声波状态（快起缓落包络 + 中心对称高斯分布）───────────────
+  static const int _kBarCount = 25;
   double _displayAmplitude = 0.0;
-  // 弹簧物理节点：每个节点独立受激振动，产生有机随机波形
-  static const int _kWaveNodes = 18; // 宽度扩大后增至 18 节点保持曲线密度
-  final List<double> _waveH = List.filled(_kWaveNodes, 0.0); // 归一化高度 -1~1
-  final List<double> _waveV = List.filled(_kWaveNodes, 0.0); // 速度
-  final _rng = math.Random();
-  int _exciteFrame = 0; // 节拍计时器：控制激发节奏，避免同帧多点乱抖
+  double _wavePhase = 0.0;
+  final List<double> _barLevels = List<double>.filled(_kBarCount, 0.08);
 
-  // 粒子系统：波纹上下随音量飘动的小亮点
-  final List<_WaveParticle> _particles = [];
+  void _stepAudioBars(double targetAmp) {
+    // 音量快起缓落（Attack 0.30 / Release 0.11），开口立刻跟手、收尾优雅柔和
+    final clamped = targetAmp.clamp(0.0, 1.0);
+    final rate = clamped > _displayAmplitude ? 0.30 : 0.11;
+    _displayAmplitude += (clamped - _displayAmplitude) * rate;
+    _wavePhase += 0.11 + _displayAmplitude * 0.12;
 
-  /// 每帧更新粒子：老化 + 按音量概率生成新粒子。
-  void _updateParticles(double amp) {
-    // 老化现有粒子，移除生命耗尽的
-    for (final p in _particles) {
-      p.life -= 1.0;
-    }
-    _particles.removeWhere((p) => p.life <= 0);
+    const center = (_kBarCount - 1) / 2.0;
+    for (int i = 0; i < _kBarCount; i++) {
+      final normDist = (i - center) / center; // -1.0 ~ 1.0
+      // 中心饱满、两侧柔缓衰减的高斯窗口
+      final envelope = math.exp(-normDist * normDist * 2.1);
 
-    // 音量低于阈值时不生成新粒子（完全静音 = 无粒子）
-    if (amp <= 0.05) return;
+      // 多相行波叠加：即使在停顿间隙也有轻盈呼吸感，绝不死成一条直线
+      final breathe = 0.12 +
+          0.07 * math.sin(_wavePhase * 0.65 + i * 0.42) +
+          0.04 * math.cos(_wavePhase * 0.42 - i * 0.28);
 
-    // 生成概率随音量 1.5 次方增长：小声时极少，大声时明显
-    final spawnProb = math.pow(amp, 1.5) * 0.22;
-    if (_rng.nextDouble() < spawnProb) {
-      final above = _rng.nextBool();
-      _particles.add(_WaveParticle(
-        x: 0.08 + _rng.nextDouble() * 0.84, // 避开 ShaderMask 淡出边缘
-        yOff: (above ? 1.0 : -1.0) *
-            (0.20 + _rng.nextDouble() * 0.45), // 偏离波面 20~65%
-        maxLife: 28.0 + _rng.nextDouble() * 24.0, // 0.47~0.87 秒
-        radius: 0.7 + _rng.nextDouble() * 1.1, // 0.7~1.8 px
-      ));
-      // 上限 14 个，避免画面过满
-      if (_particles.length > 14) {
-        _particles.removeRange(0, _particles.length - 14);
-      }
-    }
-  }
+      final voiceEnergy = _displayAmplitude *
+          (0.62 +
+              0.38 *
+                  (0.5 +
+                      0.5 * math.sin(_wavePhase * 1.45 + i * 0.68) *
+                          math.cos(_wavePhase * 0.72 - i * 0.35)));
 
-  /// 每帧推进弹簧物理。
-  ///
-  /// 设计目标：有声音时波形平缓起伏，无声音时完全平线。
-  ///
-  /// 关键参数说明：
-  ///   stiffness 0.014 → 弹簧更软，振荡周期 ~1s，宏观感觉慢
-  ///   drag      0.97  → 高阻尼，振动半衰期 ~0.38s，波形持续时间长
-  ///   coupling  0.018 → 适中耦合，行波传播但不激发高频"闪烁"模式
-  ///   interval  12~32 帧 → 正常说话约 2~3 次/s（之前最快 15 次/s）
-  ///   Gaussian  5节点平滑凸包激发 → 只激发长波低频模式，天然过滤抖动感
-  void _stepWave(double amp) {
-    const stiffness = 0.008; // 超软弹簧 → 基频 ~0.85 Hz，振荡更慢
-    const drag = 0.980; // 高阻尼 → 半衰期 ~0.57 s，起伏更悠长
-    const coupling = 0.012; // 更低耦合 → 高频模式上限降至 ~2.0 Hz
-
-    // ── 物理步进：耦合 + 弹簧恢复 + 阻尼 ────────────────────────────────
-    for (int i = 0; i < _kWaveNodes; i++) {
-      final left = i > 0 ? _waveH[i - 1] : _waveH[i];
-      final right = i < _kWaveNodes - 1 ? _waveH[i + 1] : _waveH[i];
-      _waveV[i] += coupling * (left + right - 2.0 * _waveH[i]);
-      _waveV[i] -= _waveH[i] * stiffness;
-      _waveV[i] *= drag;
-      _waveH[i] = (_waveH[i] + _waveV[i]).clamp(-1.0, 1.0);
-    }
-
-    // ── 节拍激发：在旧 clamp(12,32) 基础上直接翻倍 → clamp(24,64) ───────
-    // amp=0.5 时约 44 帧间隔（~1.4 次/s），最快 24 帧（~2.5 次/s）
-    if (amp > 0.02) {
-      _exciteFrame++;
-      final interval = (90 - amp * 50).round().clamp(40, 90);
-      if (_exciteFrame >= interval) {
-        _exciteFrame = 0;
-        final center = 2 + _rng.nextInt(_kWaveNodes - 4);
-        final impulse = (_rng.nextDouble() * 2 - 1) * amp * 0.25;
-        // 高斯 5 点扩散，只激发长波低频模式
-        _waveV[center - 2] += impulse * 0.15;
-        _waveV[center - 1] += impulse * 0.55;
-        _waveV[center] += impulse * 1.00;
-        _waveV[center + 1] += impulse * 0.55;
-        _waveV[center + 2] += impulse * 0.15;
-      }
-    } else {
-      _exciteFrame = 0;
+      final desired =
+          ((breathe + voiceEnergy * 0.92) * envelope).clamp(0.08, 1.0);
+      _barLevels[i] += (desired - _barLevels[i]) * 0.28;
     }
   }
 
@@ -822,56 +1115,39 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     required double targetAmplitude,
   }) {
     if (AppMotion.reduced(context)) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Container(
-          height: 3,
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(999),
+      return SizedBox(
+        height: 30,
+        child: CustomPaint(
+          painter: _VoiceBarsPainter(
+            levels: List<double>.generate(_kBarCount, (i) {
+              final d = (i - (_kBarCount - 1) / 2.0) / ((_kBarCount - 1) / 2.0);
+              return (0.20 + 0.55 * math.exp(-d * d * 2.2)).clamp(0.12, 0.85);
+            }),
+            primaryColor: AppColors.primary,
+            accentColor: AppColors.accent,
           ),
         ),
       );
     }
+
     return RepaintBoundary(
       child: AnimatedOpacity(
-        duration: AppMotion.of(context, const Duration(milliseconds: 260)),
+        duration: AppMotion.of(context, const Duration(milliseconds: 220)),
         opacity: isRecording ? 1.0 : 0.0,
-        child: ShaderMask(
-          shaderCallback: (bounds) => const LinearGradient(
-            colors: [
-              Colors.transparent,
-              Colors.black,
-              Colors.black,
-              Colors.transparent,
-            ],
-            stops: [0.0, 0.14, 0.86, 1.0],
-          ).createShader(bounds),
-          blendMode: BlendMode.dstIn,
-          child: SizedBox(
-            width: 160,
-            height: 32,
-            child: AnimatedBuilder(
-              animation: _recordingFxController,
-              builder: (context, _) {
-                // 以 3% 的速率追踪目标振幅，更柔和地响应音量变化
-                _displayAmplitude +=
-                    (targetAmplitude - _displayAmplitude) * 0.03;
-                // 弹簧物理步进
-                _stepWave(_displayAmplitude);
-                // 粒子系统：随音量更新
-                _updateParticles(_displayAmplitude);
-                return CustomPaint(
-                  painter: _VoiceWavePainter(
-                    heights: List<double>.of(_waveH),
-                    amplitude: _displayAmplitude,
-                    color: AppColors.primary,
-                    // 传粒子副本，避免 paint 期间列表被修改
-                    particles: List<_WaveParticle>.of(_particles),
-                  ),
-                );
-              },
-            ),
+        child: SizedBox(
+          height: 32,
+          child: AnimatedBuilder(
+            animation: _recordingFxController,
+            builder: (context, _) {
+              _stepAudioBars(targetAmplitude);
+              return CustomPaint(
+                painter: _VoiceBarsPainter(
+                  levels: List<double>.of(_barLevels),
+                  primaryColor: AppColors.primary,
+                  accentColor: AppColors.accent,
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -879,186 +1155,129 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
   }
 }
 
-/// 弹簧物理声波可视化。
-///
-/// 14 个独立弹簧节点，声音随机激发各节点振动，
-/// 节点间用 Catmull-Rom 样条平滑连接。
-/// 静音时所有节点自然归零 → 完美水平直线；
-/// 有声音时各位置独立起伏，形态有机而不规律。
-class _VoiceWavePainter extends CustomPainter {
-  /// 各节点归一化高度（-1.0 ~ 1.0），由弹簧物理驱动
-  final List<double> heights;
+/// 温润有机律动声波音柱绘制器：
+/// 25 根圆角胶囊音柱，从湖蓝向暖陶柔和渐变，随语音实时呼吸起伏。
+class _VoiceBarsPainter extends CustomPainter {
+  final List<double> levels;
+  final Color primaryColor;
+  final Color accentColor;
 
-  /// 平滑后的音量（0.0 静音 ~ 1.0 最大），用于 shouldRepaint
-  final double amplitude;
-
-  final Color color;
-
-  /// 当前帧的粒子快照
-  final List<_WaveParticle> particles;
-
-  _VoiceWavePainter({
-    required this.heights,
-    required this.amplitude,
-    required this.color,
-    required this.particles,
+  const _VoiceBarsPainter({
+    required this.levels,
+    required this.primaryColor,
+    required this.accentColor,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (heights.isEmpty) return;
+    final count = levels.length;
+    if (count == 0 || size.width <= 0 || size.height <= 0) return;
 
-    final maxH = size.height * 0.44;
-    final mid = size.height / 2;
-    final n = heights.length;
+    final midY = size.height / 2;
+    final slotWidth = size.width / count;
+    final barWidth = (slotWidth * 0.46).clamp(2.2, 3.6);
+    const minBarHeight = 4.0;
+    final maxBarHeight = size.height * 0.86;
+    final center = (count - 1) / 2.0;
 
-    // 将归一化节点映射到画布坐标
-    final pts = List<Offset>.generate(n, (i) {
-      final x = size.width * i / (n - 1);
-      final y = mid - heights[i] * maxH;
-      return Offset(x, y);
-    });
+    final paint = Paint()..style = PaintingStyle.fill;
 
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+    for (int i = 0; i < count; i++) {
+      final level = levels[i].clamp(0.0, 1.0);
+      final h = minBarHeight + (maxBarHeight - minBarHeight) * level;
+      final cx = slotWidth * (i + 0.5);
+      final distRatio = ((i - center).abs() / center).clamp(0.0, 1.0);
 
-    // ── 主波：实色 ─────────────────────────────────────────────────────────
-    paint
-      ..strokeWidth = 1.6
-      ..color = color.withValues(alpha: 0.84);
-    canvas.drawPath(_catmullRom(pts, yShift: 0.0), paint);
+      // 中心以深湖蓝为主，外缘轻柔过渡到暖湖灰/暖陶微韵
+      final baseColor = Color.lerp(primaryColor, accentColor, distRatio * 0.35)!;
+      final alpha = (0.36 + 0.58 * level) * (1.0 - distRatio * 0.25);
+      paint.color = baseColor.withValues(alpha: alpha.clamp(0.18, 0.94));
 
-    // ── 高光波：轻薄偏上，模拟光泽感 ────────────────────────────────────────
-    paint
-      ..strokeWidth = 1.0
-      ..color = color.withValues(alpha: 0.24);
-    canvas.drawPath(_catmullRom(pts, yShift: -1.4), paint);
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(cx, midY),
+          width: barWidth,
+          height: h,
+        ),
+        Radius.circular(barWidth / 2),
+      );
+      canvas.drawRRect(rect, paint);
+    }
+  }
 
-    // ── 粒子：波纹上下的呼吸小亮点 ──────────────────────────────────────────
-    if (particles.isNotEmpty) {
-      final dotPaint = Paint()..style = PaintingStyle.fill;
-      for (final p in particles) {
-        // 生命进度 0→1（出生到死亡），用 sin 映射出 "渐亮→渐暗" 的呼吸弧
-        final progress = 1.0 - p.life / p.maxLife;
-        final alpha = math.sin(progress * math.pi);
-        if (alpha <= 0.01) continue;
+  @override
+  bool shouldRepaint(_VoiceBarsPainter oldDelegate) => true;
+}
 
-        // 在粒子 x 处插值波面 y 坐标
-        final fIdx = p.x * (n - 1);
-        final iLeft = fIdx.floor().clamp(0, n - 2);
-        final t = fIdx - iLeft;
-        final waveH = heights[iLeft] * (1 - t) + heights[iLeft + 1] * t;
-        final waveY = mid - waveH * maxH;
+/// 高定暖纸信笺绘制器：
+/// - 横线间距与正文字体行高（29px）精准对齐，文字稳稳落在线上
+/// - 极克制的左侧淡暖褐装订边距线
+/// - 细腻的纸张微纤维噪点，赋予温润纸页触感
+class _JournalPaperPainter extends CustomPainter {
+  final double lineHeight;
+  final double topPadding;
 
-        final cx = p.x * size.width;
-        final cy = waveY - p.yOff * maxH; // yOff>0 浮于波面上方，<0 沉于下方
+  const _JournalPaperPainter({
+    required this.lineHeight,
+    required this.topPadding,
+  });
 
-        // 外圈柔光晕（低透明度，营造发光感）
-        dotPaint.color = color.withValues(alpha: alpha * 0.30);
-        canvas.drawCircle(Offset(cx, cy), p.radius * 2.4, dotPaint);
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 1. 顶部极细纸页装帧压痕线
+    final headerRule = Paint()
+      ..color = AppColors.border.withValues(alpha: 0.35)
+      ..strokeWidth = 0.7;
+    canvas.drawLine(
+      const Offset(18, 12),
+      Offset(size.width - 18, 12),
+      headerRule,
+    );
 
-        // 内核亮点（暖白色，最亮时接近不透明）
-        dotPaint.color =
-            const Color(0xFFFFF4E8).withValues(alpha: alpha * 0.88);
-        canvas.drawCircle(Offset(cx, cy), p.radius, dotPaint);
+    // 2. 与 TextField 行高严丝合缝的横格信纸线
+    final linePaint = Paint()
+      ..color = const Color(0xFFC9BFB0).withValues(alpha: 0.32)
+      ..strokeWidth = 0.75;
+
+    final firstLineY = topPadding + lineHeight - 1.5;
+    for (double y = firstLineY; y < size.height - 16; y += lineHeight) {
+      canvas.drawLine(
+        Offset(18, y),
+        Offset(size.width - 18, y),
+        linePaint,
+      );
+    }
+
+    // 3. 左侧极轻淡暖陶装订参考线（克制不抢眼）
+    final marginPaint = Paint()
+      ..color = AppColors.accent.withValues(alpha: 0.14)
+      ..strokeWidth = 0.8;
+    canvas.drawLine(
+      const Offset(16, 18),
+      Offset(16, size.height - 18),
+      marginPaint,
+    );
+
+    // 4. 确定性纸纤维微粒，让纯白底产生手工棉纸肌理
+    final grainPaint = Paint()
+      ..color = const Color(0xFF9C8B74).withValues(alpha: 0.045)
+      ..style = PaintingStyle.fill;
+    const cell = 36.0;
+    int seed = 17;
+    for (double y = 14; y < size.height - 14; y += cell) {
+      for (double x = 14; x < size.width - 14; x += cell) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        final ox = ((seed % 100) / 100.0) * (cell - 4);
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        final oy = ((seed % 100) / 100.0) * (cell - 4);
+        final r = (seed % 3 == 0) ? 0.9 : 0.6;
+        canvas.drawCircle(Offset(x + ox, y + oy), r, grainPaint);
       }
     }
   }
 
-  /// 将离散控制点转换为 Catmull-Rom 样条 Path。
-  /// [yShift] 将整条曲线整体垂直偏移（用于高光层）。
-  Path _catmullRom(List<Offset> pts, {required double yShift}) {
-    final path = Path();
-    if (pts.length < 2) return path;
-
-    final first = Offset(pts[0].dx, pts[0].dy + yShift);
-    path.moveTo(first.dx, first.dy);
-
-    for (int i = 0; i < pts.length - 1; i++) {
-      // 端点处用自身镜像扩展，确保首尾曲线平滑
-      final p0 = pts[i > 0 ? i - 1 : i];
-      final p1 = pts[i];
-      final p2 = pts[i + 1];
-      final p3 = pts[i < pts.length - 2 ? i + 2 : i + 1];
-
-      // Catmull-Rom → Bezier 控制点转换
-      final cp1 = Offset(
-        p1.dx + (p2.dx - p0.dx) / 6,
-        p1.dy + (p2.dy - p0.dy) / 6 + yShift,
-      );
-      final cp2 = Offset(
-        p2.dx - (p3.dx - p1.dx) / 6,
-        p2.dy - (p3.dy - p1.dy) / 6 + yShift,
-      );
-      final end = Offset(p2.dx, p2.dy + yShift);
-
-      path.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, end.dx, end.dy);
-    }
-
-    return path;
-  }
-
   @override
-  bool shouldRepaint(_VoiceWavePainter old) {
-    // 有粒子存在时始终重绘（粒子每帧都在变化）
-    if (particles.isNotEmpty || old.particles.isNotEmpty) return true;
-    if ((old.amplitude - amplitude).abs() > 0.0005) return true;
-    for (int i = 0; i < heights.length; i++) {
-      if ((old.heights[i] - heights[i]).abs() > 0.0005) return true;
-    }
-    return false;
-  }
-}
-
-/// 波纹粒子数据：一个飘动在波面附近的小亮点。
-class _WaveParticle {
-  /// 归一化 x 坐标（0~1，对应 SizedBox 宽度）
-  final double x;
-
-  /// 相对波面的归一化偏移量（正值 = 波面上方，负值 = 下方）
-  final double yOff;
-
-  /// 总生命帧数（出生时 life = maxLife，归零时消亡）
-  final double maxLife;
-
-  /// 剩余生命帧数（可变）
-  double life;
-
-  /// 圆点半径（像素）
-  final double radius;
-
-  _WaveParticle({
-    required this.x,
-    required this.yOff,
-    required this.maxLife,
-    required this.radius,
-  }) : life = maxLife;
-}
-
-class _GridPaperPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    const step = 24.0;
-
-    final horizontal = Paint()
-      ..color = const Color(0xFFBFB7AA).withValues(alpha: 0.12)
-      ..strokeWidth = 0.8;
-
-    final vertical = Paint()
-      ..color = const Color(0xFFBFB7AA).withValues(alpha: 0.07)
-      ..strokeWidth = 0.7;
-
-    for (double y = step; y < size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), horizontal);
-    }
-
-    for (double x = step; x < size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), vertical);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _JournalPaperPainter oldDelegate) =>
+      oldDelegate.lineHeight != lineHeight ||
+      oldDelegate.topPadding != topPadding;
 }

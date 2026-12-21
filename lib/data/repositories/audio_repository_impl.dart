@@ -39,11 +39,8 @@ class AudioRepositoryImpl implements AudioRepository {
   @override
   Future<bool> startRecording() async {
     try {
-      // 检查权限
-      if (!await _recorder.hasPermission()) {
-        return false;
-      }
-
+      // 权限由 MicrophonePermissionService 统一确认；
+      // 这里不再调用 hasPermission()，避免每次录音都触发系统权限弹窗。
       // 生成录音文件路径
       final directory = await getApplicationDocumentsDirectory();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
@@ -73,12 +70,7 @@ class AudioRepositoryImpl implements AudioRepository {
   @override
   Future<bool> startStreamingRecording() async {
     try {
-      // 检查权限
-      if (!await _recorder.hasPermission()) {
-        debugPrint('AudioRepository: 没有录音权限');
-        return false;
-      }
-
+      // 权限已在录音前确认，这里不再调用 hasPermission()，避免重复弹窗。
       // 标记为流式模式
       _streamAudioPath = null;
       _isStreamMode = true;
@@ -340,8 +332,7 @@ class AudioRepositoryImpl implements AudioRepository {
   @override
   Future<void> warmUp() async {
     try {
-      // 预热权限与目录访问，降低首次录音时的 IO 抖动
-      await _recorder.hasPermission();
+      // 只预热目录访问。权限检查会触发系统弹窗，交给首次录音前的确认流程。
       await getApplicationDocumentsDirectory();
     } catch (_) {
       // 忽略预热失败

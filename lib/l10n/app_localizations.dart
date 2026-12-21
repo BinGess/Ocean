@@ -63,6 +63,8 @@ class AppLocalizations {
       'uidCopied': "UID 已复制",
       'privacyOpenFailed': "无法打开隐私协议链接",
       'loginIntro': "登录后可以将记录同步到云端，安全可靠",
+      'sessionExpiredMessage': '登录已过期，请重新登录以同步数据',
+      'signInAgain': '重新登录',
       'loginSkip': "先跳过，使用本地模式",
       'consentPrefix': "我已阅读并同意",
       'consentAnd': "和",
@@ -478,6 +480,9 @@ class AppLocalizations {
       'uidCopied': "UID copied",
       'privacyOpenFailed': "Could not open the privacy policy",
       'loginIntro': "Sign in to securely sync your entries to the cloud.",
+      'sessionExpiredMessage':
+          'Your session expired. Sign in again to sync your entries.',
+      'signInAgain': 'Sign in again',
       'loginSkip': "Skip and use this device only",
       'consentPrefix': "I have read and agree to the",
       'consentAnd': "and",
@@ -902,6 +907,8 @@ class AppLocalizations {
   String get uidCopied => _translate('uidCopied');
   String get privacyOpenFailed => _translate('privacyOpenFailed');
   String get loginIntro => _translate('loginIntro');
+  String get sessionExpiredMessage => _translate('sessionExpiredMessage');
+  String get signInAgain => _translate('signInAgain');
   String get loginSkip => _translate('loginSkip');
   String get consentPrefix => _translate('consentPrefix');
   String get consentAnd => _translate('consentAnd');

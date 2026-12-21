@@ -111,7 +111,7 @@ class OceanSecureTokenStore implements OceanTokenStore {
 }
 
 abstract class OceanSyncApi {
-  Future<Map<String, dynamic>> getSnapshot();
+  Future<Map<String, dynamic>> getSnapshot({CancelToken? cancelToken});
   Future<Map<String, dynamic>> pushData({
     Map<String, dynamic>? profile,
     List<Map<String, dynamic>> records = const [],
@@ -233,6 +233,24 @@ class OceanApiClient
   /// 进行中的刷新（单飞）。并发的 401 共享同一次刷新结果，
   /// 避免多个请求各自拿同一个一次性 refreshToken 去刷、互相把对方刷废。
   Future<OceanAuthTokens>? _refreshInFlight;
+  int _sessionGeneration = 0;
+  Future<void> _tokenWrites = Future.value();
+
+  // Keychain 的多项写入不能与迟到的刷新/清除操作交错。
+  Future<void> _writeSession(Future<void> Function() write) {
+    final next = _tokenWrites.then((_) => write());
+    _tokenWrites = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _endSession(int generation, {bool expired = false}) =>
+      _writeSession(() async {
+        if (_sessionGeneration != generation) return;
+        await tokenStore.clear();
+        _sessionGeneration++;
+        _refreshInFlight = null;
+        if (expired) onSessionExpired?.call();
+      });
 
   @override
   Future<bool> get isSignedIn async => (await tokenStore.readTokens()) != null;
@@ -345,6 +363,7 @@ class OceanApiClient
   }
 
   Future<OceanAuthTokens> _doRefresh() async {
+    final generation = _sessionGeneration;
     final current = await tokenStore.readTokens();
     final refreshToken = current?.refreshToken;
     if (refreshToken == null || refreshToken.isEmpty) {
@@ -355,14 +374,20 @@ class OceanApiClient
         '/auth/refresh',
         data: {'refreshToken': refreshToken},
       );
-      return await _saveAuthResponse(response.data, current?.email);
+      return await _saveAuthResponse(response.data, current?.email,
+          refreshGeneration: generation);
     } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status == 401 || status == 403) {
+        await _endSession(generation, expired: true);
+      }
       throw OceanApiException.fromDio(error);
     }
   }
 
   @override
   Future<void> logout() async {
+    final generation = _sessionGeneration;
     final current = await tokenStore.readTokens();
     final refreshToken = current?.refreshToken;
     if (refreshToken != null && refreshToken.isNotEmpty) {
@@ -377,21 +402,23 @@ class OceanApiClient
         // Local logout must still clear tokens when the remote session is gone.
       }
     }
-    await tokenStore.clear();
+    await _endSession(generation);
   }
 
   @override
   Future<void> deleteAccount() async {
+    final generation = _sessionGeneration;
     await _authorizedRequest<dynamic>(
       () => _dio.delete<dynamic>('/auth/account'),
     );
-    await tokenStore.clear();
+    await _endSession(generation);
   }
 
   @override
-  Future<Map<String, dynamic>> getSnapshot() async {
+  Future<Map<String, dynamic>> getSnapshot({CancelToken? cancelToken}) async {
     final response = await _authorizedRequest<Map<String, dynamic>>(
-      () => _dio.get<Map<String, dynamic>>('/sync/snapshot'),
+      () => _dio.get<Map<String, dynamic>>('/sync/snapshot',
+          cancelToken: cancelToken),
     );
     return Map<String, dynamic>.from(response.data ?? const {});
   }
@@ -747,6 +774,7 @@ class OceanApiClient
     Future<Response<T>> Function() request, {
     bool hasRetried = false,
   }) async {
+    final generation = _sessionGeneration;
     final usedToken = await _applyAccessToken();
     try {
       return await request();
@@ -755,18 +783,15 @@ class OceanApiClient
         // 若期间已有别的请求刷新过 token，直接用新 token 重试，跳过刷新，
         // 避免拿已被轮换作废的旧 refreshToken 去刷而误判 session 过期。
         final latest = (await tokenStore.readTokens())?.accessToken;
-        if (latest != null && latest.isNotEmpty && latest != usedToken) {
+        if (generation != _sessionGeneration || latest == null) {
+          throw const OceanAuthException('Session changed');
+        }
+        if (latest.isNotEmpty && latest != usedToken) {
           return _authorizedRequest(request, hasRetried: true);
         }
-        try {
-          await refresh();
-        } catch (_) {
-          // Refresh Token 也已失效：
-          // 1. 清除本地凭证，让 isSignedIn 立即返回 false
-          // 2. 异步通知上层 UI session 已过期（microtask 确保不在同步调用栈内触发 setState）
-          await tokenStore.clear();
-          Future.microtask(() => onSessionExpired?.call());
-          rethrow;
+        await refresh();
+        if (generation != _sessionGeneration) {
+          throw const OceanAuthException('Session changed');
         }
         return _authorizedRequest(request, hasRetried: true);
       }
@@ -787,8 +812,9 @@ class OceanApiClient
 
   Future<OceanAuthTokens> _saveAuthResponse(
     Map<String, dynamic>? data,
-    String? email,
-  ) async {
+    String? email, {
+    int? refreshGeneration,
+  }) async {
     final accessToken = data?['accessToken'] as String?;
     final refreshToken = data?['refreshToken'] as String?;
     if (accessToken == null || refreshToken == null) {
@@ -806,7 +832,17 @@ class OceanApiClient
       email: responseEmail ?? email,
       phone: responsePhone,
     );
-    await tokenStore.saveTokens(tokens);
+    await _writeSession(() async {
+      if (refreshGeneration != null &&
+          refreshGeneration != _sessionGeneration) {
+        throw const OceanAuthException('Session changed');
+      }
+      await tokenStore.saveTokens(tokens);
+      if (refreshGeneration == null) {
+        _sessionGeneration++;
+        _refreshInFlight = null;
+      }
+    });
     return tokens;
   }
 

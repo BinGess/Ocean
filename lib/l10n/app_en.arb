@@ -40,6 +40,8 @@
   "uidCopied": "UID copied",
   "privacyOpenFailed": "Could not open the privacy policy",
   "loginIntro": "Sign in to securely sync your entries to the cloud.",
+  "sessionExpiredMessage": "Your session expired. Sign in again to sync your entries.",
+  "signInAgain": "Sign in again",
   "loginSkip": "Skip and use this device only",
   "consentPrefix": "I have read and agree to the",
   "consentAnd": "and",

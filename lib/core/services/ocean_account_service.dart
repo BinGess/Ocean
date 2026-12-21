@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../network/ocean_api_client.dart';
@@ -9,16 +10,24 @@ import 'ocean_record_ownership_service.dart';
 import 'ocean_sync_service.dart';
 import 'pending_sync_tracker.dart';
 
+enum SessionExpiryNotice { none, pending, dismissed }
+
 class OceanAccountDataRefreshService {
   final StreamController<void> _controller = StreamController<void>.broadcast();
 
   /// 通用数据变化（登录、退出、账号切换等）
   Stream<void> get changes => _controller.stream;
 
-  /// Token 过期导致的 session 失效事件（独立于 changes，便于 UI 定向响应）
-  final StreamController<void> _sessionExpiredController =
-      StreamController<void>.broadcast();
-  Stream<void> get sessionExpired => _sessionExpiredController.stream;
+  final _expiry = ValueNotifier(SessionExpiryNotice.none);
+  ValueListenable<SessionExpiryNotice> get expiryNotice => _expiry;
+
+  void dismissExpiryNotice() {
+    if (_expiry.value == SessionExpiryNotice.pending) {
+      _expiry.value = SessionExpiryNotice.dismissed;
+    }
+  }
+
+  void notifyAuthenticated() => _expiry.value = SessionExpiryNotice.none;
 
   // In-flight local cache writes can check whether their data is still current.
   int _revision = 0;
@@ -33,15 +42,14 @@ class OceanAccountDataRefreshService {
 
   /// Token 刷新失败，session 已强制失效。同时触发 changes，让各页面也感知到。
   void notifySessionExpired() {
-    if (!_sessionExpiredController.isClosed) {
-      _sessionExpiredController.add(null);
-    }
+    if (_expiry.value != SessionExpiryNotice.none) return;
+    _expiry.value = SessionExpiryNotice.pending;
     notifyChanged();
   }
 
   void dispose() {
     _controller.close();
-    _sessionExpiredController.close();
+    _expiry.dispose();
   }
 }
 
@@ -84,6 +92,14 @@ class OceanAccountService {
   final Future<void> Function() _clearLocalData;
 
   bool _isFlushingPending = false;
+  CancelToken? _startupToken;
+  Future<void>? _startupTask;
+
+  /// 先停止旧会话的下载，等正在落盘的那一条写完，再更改账户归属。
+  Future<void> cancelStartupRestore() async {
+    _startupToken?.cancel();
+    await _startupTask;
+  }
 
   Future<bool> get isSignedIn => _api.isSignedIn;
 
@@ -99,6 +115,7 @@ class OceanAccountService {
     required String email,
     required String password,
   }) async {
+    await cancelStartupRestore();
     final tokens = await _api.login(email: email, password: password);
     await _trySyncAfterAuth('login');
     return tokens;
@@ -112,6 +129,7 @@ class OceanAccountService {
     required String phone,
     required String code,
   }) async {
+    await cancelStartupRestore();
     final tokens = await _api.loginWithSms(phone: phone, code: code);
     await _trySyncAfterAuth('sms login');
     return tokens;
@@ -122,6 +140,7 @@ class OceanAccountService {
     required String password,
     String? nickname,
   }) async {
+    await cancelStartupRestore();
     final tokens = await _api.register(
       email: email,
       password: password,
@@ -135,16 +154,27 @@ class OceanAccountService {
     if (!await _api.isSignedIn) return false;
     await _syncActiveAccount();
     await _disableICloudBackupForAccountSync('restore signed-in session');
+    final token = _startupToken = CancelToken();
+    _startupTask = _restoreStartupData(token).whenComplete(() {
+      if (identical(_startupToken, token)) {
+        _startupToken = null;
+        _startupTask = null;
+      }
+    });
+    return true;
+  }
+
+  Future<void> _restoreStartupData(CancelToken token) async {
     try {
-      await _syncService.restoreSnapshot();
+      await _syncService.restoreSnapshot(cancelToken: token);
+      if (!token.isCancelled) _refreshService.notifyChanged();
     } catch (error) {
+      if (token.isCancelled) return;
       debugPrint(
           'OceanAccountService: restore signed-in session failed: $error');
     }
-    _refreshService.notifyChanged();
-    // 补推之前因写服务端失败而滞留在本地的记录（后台执行，不阻塞启动）。
+    if (token.isCancelled) return;
     unawaited(flushPendingLocalData());
-    return true;
   }
 
   /// 补推「待同步」的本地记录。
@@ -155,13 +185,10 @@ class OceanAccountService {
   Future<void> flushPendingLocalData() async {
     final tracker = _pendingSync;
     if (tracker == null || _isFlushingPending) return;
-    if (!await _api.isSignedIn) return;
-
-    final backfill = tracker.shouldRunBackfill;
-    if (!backfill && !tracker.hasPending) return;
-
     _isFlushingPending = true;
     try {
+      if (!await _api.isSignedIn) return;
+      if (!tracker.shouldRunBackfill && !tracker.hasPending) return;
       await _syncService.pushAllLocalData();
       await tracker.clear();
       await tracker.markBackfillDone();
@@ -175,7 +202,9 @@ class OceanAccountService {
   }
 
   Future<void> logout() async {
+    await cancelStartupRestore();
     await _api.logout();
+    _refreshService.dismissExpiryNotice();
     await _ownershipService?.detachActiveAccountDataToLocal();
     await _ownershipService?.clearActiveAccount();
     await _cacheService.hideAccountCache();
@@ -186,7 +215,9 @@ class OceanAccountService {
   /// and clears auth tokens. Throws on server error (so the caller can
   /// show an error message before proceeding).
   Future<void> deleteAccount() async {
+    await cancelStartupRestore();
     await _api.deleteAccount();
+    _refreshService.dismissExpiryNotice();
     await _clearLocalData();
     await _ownershipService?.clearActiveAccount();
     await _cacheService.hideAccountCache();
@@ -201,6 +232,8 @@ class OceanAccountService {
   }
 
   Future<void> _trySyncAfterAuth(String action) async {
+    // 凭证已保存；即使同步尚未完成，旧的过期提示也不再适用。
+    _refreshService.notifyAuthenticated();
     await _syncActiveAccount();
     await _disableICloudBackupForAccountSync(action);
     await _completeLocalMigration(action);

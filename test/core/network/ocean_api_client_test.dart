@@ -319,6 +319,67 @@ void main() {
     expect(tokenStore.accessToken, 'new-access');
     expect(tokenStore.refreshToken, 'new-refresh');
   });
+  for (final status in [200, 401, 503]) {
+    test('late refresh ($status) cannot replace or expire a new login',
+        () async {
+      final store =
+          _MemoryTokenStore(accessToken: 'old', refreshToken: 'old-refresh');
+      final started = Completer<void>();
+      final release = Completer<void>();
+      var expirations = 0;
+      final adapter = _FakeAdapter((opts) async {
+        if (opts.path == '/auth/refresh') {
+          started.complete();
+          await release.future;
+          return _jsonResponse(
+              requestOptions: opts,
+              statusCode: status,
+              body: {'accessToken': 'late', 'refreshToken': 'late-refresh'});
+        }
+        if (opts.path == '/auth/sms/login') {
+          return _jsonResponse(
+              requestOptions: opts,
+              body: {'accessToken': 'new', 'refreshToken': 'new-refresh'});
+        }
+        return _jsonResponse(requestOptions: opts, statusCode: 401, body: {});
+      });
+      final api = OceanApiClient(
+          tokenStore: store,
+          onSessionExpired: () => expirations++,
+          dio: Dio(BaseOptions(baseUrl: 'https://api.example.test'))
+            ..httpClientAdapter = adapter);
+      final stale = expectLater(api.getSnapshot(),
+          throwsA(anyOf(isA<OceanAuthException>(), isA<OceanApiException>())));
+      await started.future;
+      await api.loginWithSms(phone: '13800138000', code: '123456');
+      release.complete();
+      await stale;
+      expect(store.accessToken, 'new');
+      expect(expirations, 0);
+    });
+  }
+  for (final status in [401, 503]) {
+    test(
+        'refresh $status distinguishes rejected credentials from a temporary failure',
+        () async {
+      final store =
+          _MemoryTokenStore(accessToken: 'old', refreshToken: 'refresh');
+      var expirations = 0;
+      final adapter = _FakeAdapter((opts) => _jsonResponse(
+          requestOptions: opts,
+          statusCode: opts.path == '/auth/refresh' ? status : 401,
+          body: {}));
+      final api = OceanApiClient(
+          tokenStore: store,
+          onSessionExpired: () => expirations++,
+          dio: Dio(BaseOptions(baseUrl: 'https://api.example.test'))
+            ..httpClientAdapter = adapter);
+      await expectLater(api.getSnapshot(), throwsA(isA<OceanApiException>()));
+      expect(await api.isSignedIn, status != 401);
+      expect(expirations, status == 401 ? 1 : 0);
+    });
+  }
+
   group('AI identity', () {
     late _MemoryTokenStore store;
     late OceanApiClient api;

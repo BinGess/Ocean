@@ -120,6 +120,7 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
         phone: _normalizedPhone(),
         code: code,
       );
+      if (!mounted) return;
       widget.onComplete();
     });
   }
@@ -209,13 +210,17 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.72),
+                    color: AppColors.bgCard,
                     borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: AppColors.borderLight,
+                      width: 0.7,
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 24,
-                        offset: const Offset(0, 10),
+                        color: AppColors.textSecondary.withValues(alpha: 0.06),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),
@@ -453,9 +458,6 @@ class _LegalDocumentScreen extends StatelessWidget {
       backgroundColor: AppColors.bgPrimary,
       appBar: AppBar(
         title: Text(title),
-        backgroundColor: AppColors.bgPrimary,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
       ),
       body: ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -486,8 +488,9 @@ class _LegalSectionView extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.bgCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderLight, width: 0.6),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
