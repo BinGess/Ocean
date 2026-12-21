@@ -1,14 +1,18 @@
 // MindFlow 应用入口
 // 情绪觉察日记 App
 
+import 'package:mindflow/core/services/daily_summary_service.dart';
+import 'package:mindflow/presentation/screens/home/emotion_input_screen.dart';
+import 'package:mindflow/core/services/review_prompt_service.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/constants/app_constants.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'core/theme/app_colors.dart';
+import 'core/theme/app_motion.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/app_typography.dart';
 import 'core/di/injection.dart';
 import 'core/services/app_lock_service.dart';
 import 'core/services/app_entry_flow.dart';
@@ -78,8 +82,7 @@ class MindFlowApp extends StatelessWidget {
             title: 'MindFlow',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: ThemeMode.system,
+            themeMode: ThemeMode.light,
             // 本地化配置
             locale: localeState.effectiveLocale,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -116,6 +119,15 @@ class _AppEntryPointState extends State<AppEntryPoint>
   bool _showPrivacyBlur = false;
   bool _protectLocalDataInAccountEntry = false;
   bool _isCheckingLock = false;
+  bool _foreground = true;
+  bool get _canOpen =>
+      _ageConfirmed &&
+      _foreground &&
+      !_isCheckingLock &&
+      !_showPrivacyBlur &&
+      !_showLockScreen &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  final _innerNav = GlobalKey<NavigatorState>();
   int _mainGeneration = 0;
 
   final _appLockService = getIt<AppLockService>();
@@ -163,6 +175,7 @@ class _AppEntryPointState extends State<AppEntryPoint>
         duration: const Duration(seconds: 10),
         action: SnackBarAction(
           label: '重新登录',
+          textColor: AppColors.accentWarm,
           onPressed: () {
             if (!mounted) return;
             setState(() => _showAccountEntry = true);
@@ -206,11 +219,12 @@ class _AppEntryPointState extends State<AppEntryPoint>
     } catch (e) {
       debugPrint('AppEntryPoint: 检查锁屏失败: $e');
     } finally {
-      _isCheckingLock = false;
+      if (mounted) setState(() => _isCheckingLock = false);
     }
   }
 
   void _onAppBackground() async {
+    if (mounted) setState(() => _foreground = false);
     try {
       _appLockService.onAppBackground();
       // 显示隐私遮罩
@@ -226,25 +240,15 @@ class _AppEntryPointState extends State<AppEntryPoint>
   }
 
   void _onAppForeground() async {
-    // 隐藏隐私遮罩
-    if (mounted) {
-      setState(() {
-        _showPrivacyBlur = false;
-      });
+    await _checkLockOnStart();
+    if (!mounted ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
     }
-
-    try {
-      // 检查是否需要显示锁屏
-      final shouldLock = await _appLockService.shouldShowLockScreen();
-      if (shouldLock && mounted) {
-        setState(() {
-          _showLockScreen = true;
-        });
-      }
-    } catch (e) {
-      debugPrint('AppEntryPoint: 检查前台锁屏失败: $e');
-    }
-
+    setState(() {
+      _foreground = true;
+      _showPrivacyBlur = false;
+    });
     // 回到前台时补推之前写服务端失败、滞留本地的记录（后台执行，不阻塞 UI）。
     if (getIt.isRegistered<OceanAccountService>()) {
       unawaited(getIt<OceanAccountService>().flushPendingLocalData());
@@ -345,6 +349,13 @@ class _AppEntryPointState extends State<AppEntryPoint>
       showAccountEntry: _showAccountEntry,
     );
 
+    if (visibleStep == AppEntryStep.main && _canOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _canOpen) {
+          getIt<PushNotificationService>().resumePending();
+        }
+      });
+    }
     switch (visibleStep) {
       case AppEntryStep.splash:
         return SplashScreen(onComplete: _onSplashComplete);
@@ -386,11 +397,29 @@ class _AppEntryPointState extends State<AppEntryPoint>
         break;
     }
 
-    // 主内容 + 锁屏层 + 隐私遮罩层
+    getIt<ReviewPromptService>().canPrompt = () =>
+        mounted &&
+        _canOpen &&
+        !_showAccountEntry &&
+        !context.read<AudioBloc>().state.isRecording &&
+        !context.read<AudioBloc>().state.isProcessing &&
+        !context.read<AudioBloc>().isConnecting &&
+        !getIt<DailySummaryService>().isGenerating &&
+        !context.read<RecordBloc>().state.isAnalyzing;
+    // Keep pushed routes beneath the lock as well as the main tabs.
     return Stack(
       children: [
         // 主导航
-        MainNavigation(key: ValueKey(_mainGeneration)),
+        NavigatorPopHandler<Object?>(
+          enabled: !_showLockScreen,
+          onPopWithResult: (result) => _innerNav.currentState?.pop(result),
+          child: Navigator(
+              key: _innerNav,
+              onGenerateRoute: (_) => MaterialPageRoute(
+                  builder: (_) => MainNavigation(
+                      key: ValueKey(_mainGeneration),
+                      canOpen: () => _canOpen))),
+        ),
 
         // 锁屏界面
         if (_showLockScreen) LockScreen(onUnlocked: _onUnlocked),
@@ -479,7 +508,8 @@ class _AppEntryPointState extends State<AppEntryPoint>
 
 /// 主导航结构
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
+  final bool Function()? canOpen;
+  const MainNavigation({super.key, this.canOpen});
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -497,28 +527,69 @@ class _MainNavigationState extends State<MainNavigation> {
     super.initState();
     _screens = [
       RecordsScreen(
-        onNavigateToHome: () {
-          setState(() {
-            _currentIndex = 1; // 跳转到首页
-          });
-        },
+        onCreate: () => Navigator.of(context).push(
+          journalPageRoute(
+            builder: (_) => const EmotionInputScreen(),
+            fromBottom: true,
+          ),
+        ),
       ), // 记录
       const HomeScreen(), // 首页（录音）
-      const SarahScreen(), // Sarah
+      const SizedBox
+          .shrink(), // Defer marking letters read until the Sarah tab opens.
       const MyScreen(), // 我的
     ];
 
-    // 监听推送通知点击：Sarah 信件通知 → 切换到 Sarah Tab
-    _notificationTapSub =
-        getIt<PushNotificationService>().onNotificationTap.listen((event) {
-      if (!mounted) return;
-      if (event.type == PushNotificationType.sarahLetter) {
-        setState(() => _currentIndex = 2);
-        context.read<SarahBloc>().add(const SarahLoadRequested());
-        // 进入 Sarah 页面后清除 App 角标
-        getIt<PushNotificationService>().clearBadge();
-      }
+    final push = getIt<PushNotificationService>();
+    _notificationTapSub = push.onNotificationTap.listen((_) => _openPending());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPending());
+  }
+
+  void _openSarah() {
+    final alreadyMounted = _screens[2] is SarahScreen;
+    setState(() {
+      _screens[2] = const SarahScreen();
+      _currentIndex = 2;
     });
+    // SarahScreen starts the first load when it mounts.
+    if (alreadyMounted) {
+      context.read<SarahBloc>().add(const SarahLoadRequested());
+    }
+    final service = getIt<PushNotificationService>();
+    service.clearBadge();
+    service.authorize();
+  }
+
+  bool _openingVoice = false;
+  Future<void> _openPending() async {
+    if (!mounted || widget.canOpen?.call() == false) return;
+    final service = getIt<PushNotificationService>();
+    final event = service.pending;
+    if (event == null) return;
+    service.pending = null;
+    final audio = context.read<AudioBloc>().state;
+    if (audio.isRecording ||
+        audio.isProcessing ||
+        context.read<AudioBloc>().isConnecting ||
+        _openingVoice) {
+      return;
+    }
+    if (event.type == PushNotificationType.sarahLetter) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      _openSarah();
+    } else if (event.type == PushNotificationType.voice) {
+      _openingVoice = true;
+      try {
+        await Navigator.push(
+            context,
+            journalPageRoute(
+                builder: (_) =>
+                    const EmotionInputScreen(autoStartRecording: true),
+                fromBottom: true));
+      } finally {
+        _openingVoice = false;
+      }
+    }
   }
 
   @override
@@ -530,9 +601,15 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Only paint the selected tab. An outgoing opacity animation would
+      // freeze at its last visible frame when its tickers are disabled.
       body: IndexedStack(
         index: _currentIndex,
-        children: _screens,
+        sizing: StackFit.expand,
+        children: [
+          for (int i = 0; i < _screens.length; i++)
+            TickerMode(enabled: i == _currentIndex, child: _screens[i]),
+        ],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -552,27 +629,29 @@ class _MainNavigationState extends State<MainNavigation> {
           ],
         ),
         child: SafeArea(
-          child: SizedBox(
-            height: 72, // 增加高度以提供更大的点击区域
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 70),
             child: Builder(
               builder: (context) {
                 final l10n = AppLocalizations.of(context)!;
-                return Row(
+                return IntrinsicHeight(
+                    child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     Expanded(
                       child: _buildNavItem(
                         index: 0,
-                        icon: Icons.folder_outlined,
-                        activeIcon: Icons.folder,
+                        icon: Icons.menu_book_outlined,
+                        activeIcon: Icons.menu_book_rounded,
                         label: l10n.navRecords,
                       ),
                     ),
                     Expanded(
                       child: _buildNavItem(
                         index: 1,
-                        icon: Icons.circle_outlined,
-                        activeIcon: Icons.circle,
+                        icon: Icons.waves_outlined,
+                        activeIcon: Icons.waves_rounded,
                         label: l10n.navHome,
                       ),
                     ),
@@ -583,8 +662,8 @@ class _MainNavigationState extends State<MainNavigation> {
                         builder: (context, state) {
                           return _buildNavItem(
                             index: 2,
-                            icon: Icons.auto_awesome_outlined,
-                            activeIcon: Icons.auto_awesome,
+                            icon: Icons.mail_outline_rounded,
+                            activeIcon: Icons.mail_rounded,
                             label: l10n.navInsights,
                             showBadge: state.unreadCount > 0,
                           );
@@ -600,7 +679,7 @@ class _MainNavigationState extends State<MainNavigation> {
                       ),
                     ),
                   ],
-                );
+                ));
               },
             ),
           ),
@@ -617,7 +696,9 @@ class _MainNavigationState extends State<MainNavigation> {
     bool showBadge = false,
   }) {
     final isActive = _currentIndex == index;
-    final color = isActive ? const Color(0xFF8A7655) : const Color(0xFFC0B8AC);
+    final color = isActive ? AppColors.primaryDark : AppColors.navInactive;
+    final animDuration =
+        AppMotion.of(context, const Duration(milliseconds: 180));
 
     return Semantics(
       button: true,
@@ -626,17 +707,19 @@ class _MainNavigationState extends State<MainNavigation> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          borderRadius: BorderRadius.circular(16),
           onTap: () {
-            setState(() {
-              _currentIndex = index;
-            });
+            if (_currentIndex == index) return;
+            AppHaptics.selection();
             if (index == 2) {
-              context.read<SarahBloc>().add(const SarahLoadRequested());
+              _openSarah();
+            } else {
+              setState(() => _currentIndex = index);
             }
           },
           child: Container(
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 3),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -644,20 +727,36 @@ class _MainNavigationState extends State<MainNavigation> {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Icon(
-                      isActive ? activeIcon : icon,
-                      size: 26,
-                      color: color,
-                    ),
+                    AnimatedContainer(
+                        duration: animDuration,
+                        curve: AppMotion.curve,
+                        width: 52,
+                        height: 30,
+                        decoration: BoxDecoration(
+                            color: isActive
+                                ? AppColors.navPill
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(18)),
+                        child: AnimatedSwitcher(
+                          duration: animDuration,
+                          switchInCurve: AppMotion.curve,
+                          switchOutCurve: AppMotion.curve,
+                          child: Icon(
+                            isActive ? activeIcon : icon,
+                            key: ValueKey(isActive),
+                            size: 23,
+                            color: color,
+                          ),
+                        )),
                     if (showBadge)
                       Positioned(
-                        top: -2,
-                        right: -5,
+                        top: 0,
+                        right: 6,
                         child: Container(
                           width: 8,
                           height: 8,
                           decoration: const BoxDecoration(
-                            color: Color(0xFFD45E35),
+                            color: AppColors.unreadDot,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -667,10 +766,10 @@ class _MainNavigationState extends State<MainNavigation> {
                 const SizedBox(height: 4),
                 Text(
                   label,
-                  style: TextStyle(
-                    fontSize: 12,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.navLabel.copyWith(
                     color: color,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ],

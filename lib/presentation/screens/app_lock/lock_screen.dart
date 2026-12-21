@@ -250,7 +250,7 @@ class _LockScreenState extends State<LockScreen> {
             child: const Text(
               '我已知晓',
               style: TextStyle(
-                color: Color(0xFFE57373),
+                color: AppColors.danger,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -272,7 +272,8 @@ class _LockScreenState extends State<LockScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
       body: SafeArea(
-        child: Column(
+        child: PasscodeViewport(
+            child: Column(
           children: [
             const Spacer(flex: 2),
 
@@ -311,7 +312,7 @@ class _LockScreenState extends State<LockScreen> {
               style: TextStyle(
                 fontSize: 15,
                 color: _isLockedOut
-                    ? const Color(0xFFE57373)
+                    ? AppColors.danger
                     : AppColors.textTertiary,
               ),
             ),
@@ -372,7 +373,7 @@ class _LockScreenState extends State<LockScreen> {
 
             const SizedBox(height: 32),
           ],
-        ),
+        )),
       ),
     );
   }

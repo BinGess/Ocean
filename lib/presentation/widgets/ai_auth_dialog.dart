@@ -1,12 +1,13 @@
-/// AI服务授权对话框
-/// 用于首次使用AI功能时请求用户授权
+/// AI服务授权面板
+/// 用于首次使用AI功能时请求用户授权，采用统一暖纸底部面板上滑呈现
 library;
 
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_typography.dart';
 
 class AIAuthDialog extends StatelessWidget {
@@ -26,13 +27,13 @@ class AIAuthDialog extends StatelessWidget {
     return service.isAuthorized;
   }
 
-  /// 显示授权对话框（带模糊背景，底部弹出）
+  /// 显示授权底部面板（暖纸统一风格，支持自然上滑动画）
   static Future<bool?> show(
       {required BuildContext context, bool allowManualInput = false}) {
-    return showDialog<bool>(
+    return showJournalBottomSheet<bool>(
       context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.35),
+      isDismissible: false,
+      enableDrag: false,
       builder: (context) => AIAuthDialog(allowManualInput: allowManualInput),
     );
   }
@@ -40,134 +41,69 @@ class AIAuthDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings =
-        AppLocalizations.of(context) ?? AppLocalizations(const Locale("zh"));
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 24,
-                offset: const Offset(0, -4),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 标题行：文字 + 盾牌图标
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          strings.aiServiceAuth,
-                          style: AppTypography.modalTitle,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF0E6),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.shield_outlined,
-                          size: 26,
-                          color: AppColors.accent,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // 正文内容块（米色背景）
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF7F0E8),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                        [strings.aiServiceAuthSubtitle, strings.aiExplain]
-                            .join('\n\n'),
-                        style: AppTypography.modalBody),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // 隐私政策链接
-                  Center(
-                    child: GestureDetector(
-                      onTap: () => _openPrivacyPolicy(context),
-                      child: Text(
-                        strings.aiPolicy,
-                        style: AppTypography.modalCaption,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 同意按钮
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(true),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 17),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Text(
-                        strings.aiAgree,
-                        textAlign: TextAlign.center,
-                        style: AppTypography.modalButtonPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 暂不开启
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(false),
-                    child: Center(
-                      child: Text(
-                        allowManualInput
-                            ? strings.aiManualInput
-                            : strings.aiDecline,
-                        style: AppTypography.modalBody.copyWith(
-                          color: const Color(0xFF8F7760),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // 提示文字
-                  Center(
-                    child: Text(
-                      strings.aiLater,
-                      style: AppTypography.modalCaption,
-                    ),
-                  ),
-                ],
+        AppLocalizations.of(context) ?? AppLocalizations(const Locale('zh'));
+    return JournalSheetSurface(
+      showHandle: false,
+      padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              strings.aiServiceAuth,
+              style: AppTypography.modalTitle.copyWith(
+                color: AppColors.primaryDark,
               ),
             ),
-          ),
+            const SizedBox(height: 14),
+            Text(
+              strings.aiServiceAuthSubtitle,
+              style: AppTypography.sectionTitle,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              strings.aiExplain,
+              style: AppTypography.modalBody.copyWith(fontSize: 15),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  foregroundColor: AppColors.primary,
+                ),
+                onPressed: () => _openPrivacyPolicy(context),
+                child: Text(strings.aiPolicy),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: JournalAction(
+                strings.aiAgree,
+                onPressed: () {
+                  AppHaptics.light();
+                  Navigator.of(context).pop(true);
+                },
+              ),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: AppColors.textMuted,
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(
+                  allowManualInput ? strings.aiManualInput : strings.aiDecline,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -179,9 +115,7 @@ class AIAuthDialog extends StatelessWidget {
     final uri = Uri.parse(url);
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('无法打开隐私政策链接')),
-      );
+      showJournalSnackBar(context, '无法打开隐私政策链接');
     }
   }
 }

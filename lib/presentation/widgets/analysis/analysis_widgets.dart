@@ -4,32 +4,20 @@
 /// 三处入口的视觉与交互一致。
 library;
 
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../domain/entities/deep_analysis_result.dart';
 import '../../screens/intervention/deeper_support_screen.dart';
+import '../journal_ui.dart';
 
-/// 原文卡：引号包裹 + 手写体观感。
-/// iOS 走系统手写字体（Hannotate SC / Hanzipen SC），其余平台回退 serif 斜体。
+/// 原文卡沿用首页引文的宋体和海蓝色。
 class TranscriptionQuote extends StatelessWidget {
   const TranscriptionQuote({super.key, required this.text});
 
   final String text;
-
-  static const _handwritingStyle = TextStyle(
-    fontFamily: 'Hannotate SC',
-    fontFamilyFallback: [
-      'Hanzipen SC',
-      AppTypography.serifFamily,
-      'Source Han Serif SC',
-      'serif',
-    ],
-    fontStyle: FontStyle.italic,
-    color: Color(0xFF4A4A4A),
-    fontSize: 17,
-    height: 1.7,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -37,31 +25,29 @@ class TranscriptionQuote extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
       decoration: BoxDecoration(
-        color: AppColors.bgCardSecondary,
-        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xffeaf1ee),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '“',
-            style: TextStyle(
-              fontFamily: AppTypography.serifFamily,
-              fontSize: 36,
-              height: 1,
-              fontWeight: FontWeight.w600,
-              color: AppColors.accent.withValues(alpha: 0.45),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text('$text”', style: _handwritingStyle),
+          const Icon(Icons.format_quote_rounded,
+              color: Color(0xffb47e49), size: 28),
+          const SizedBox(height: 8),
+          Text(text,
+              style: AppTypography.quoteBody.copyWith(
+                  color: AppColors.warmInk,
+                  fontSize: 16,
+                  height: 1.75,
+                  letterSpacing: 0,
+                  fontWeight: FontWeight.w400)),
         ],
       ),
     );
   }
 }
 
-/// 基础分析 / 专业分析 分段 Tab。
+/// 基础分析 / 专业分析 分段 Tab（带平滑滑块过渡与触觉反馈）。
 class AnalysisTabBar extends StatelessWidget {
   const AnalysisTabBar({
     super.key,
@@ -74,23 +60,64 @@ class AnalysisTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final duration = AppMotion.of(context, AppMotion.medium);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: AppColors.bgCardSecondary,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderLight),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderLight, width: 0.7),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          _segment(label: '基础分析', index: 0),
-          _segment(label: '专业分析', index: 1, withProBadge: true),
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: duration,
+              curve: AppMotion.decelerate,
+              alignment: activeIndex == 0
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1.0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.bgCard,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.borderLight,
+                      width: 0.7,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.textSecondary.withValues(alpha: 0.06),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              _segment(context,
+                  label: AppLocalizations.resolve(context).analysisBasic,
+                  index: 0),
+              _segment(context,
+                  label: AppLocalizations.resolve(context).analysisDeep,
+                  index: 1,
+                  withProBadge: true),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _segment({
+  Widget _segment(
+    BuildContext context, {
     required String label,
     required int index,
     bool withProBadge = false,
@@ -100,69 +127,47 @@ class AnalysisTabBar extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: isActive,
-        label: '$label${isActive ? "，当前选中" : ""}',
+        label: label,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: () => onChanged(index),
-            borderRadius: BorderRadius.circular(9),
-            splashColor: Colors.transparent,
+            onTap: () {
+              if (!isActive) {
+                AppHaptics.selection();
+                onChanged(index);
+              }
+            },
+            borderRadius: BorderRadius.circular(10),
+            splashColor: AppColors.warmSplash,
             highlightColor: Colors.transparent,
-            hoverColor: Colors.transparent,
             child: Container(
-              height: 44,
+              constraints: const BoxConstraints(minHeight: 44),
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isActive ? Colors.white : Colors.transparent,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(
-                  color: isActive ? AppColors.border : Colors.transparent,
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 2,
                 children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 14,
+                  AnimatedDefaultTextStyle(
+                    duration: AppMotion.of(context, AppMotion.fast),
+                    curve: AppMotion.curve,
+                    style: AppTypography.buttonMedium.copyWith(
                       fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
                       color: isActive
-                          ? AppColors.textPrimary
-                          : AppColors.textMuted,
+                          ? AppColors.primaryDark
+                          : AppColors.textTertiary,
                     ),
+                    child: Text(label, textAlign: TextAlign.center),
                   ),
                   if (withProBadge) ...[
-                    const SizedBox(width: 6),
-                    const _ProBadge(),
+                    const JournalProBadge(),
                   ],
                 ],
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ProBadge extends StatelessWidget {
-  const _ProBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColors.accentLight,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: const Text(
-        'Pro',
-        style: TextStyle(
-          fontSize: 10,
-          color: Color(0xFF8D6A3B),
-          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -256,17 +261,11 @@ class AnalysisMethodRow extends StatelessWidget {
                           size: 20,
                           color: AppColors.textMuted,
                         )
-                      : const _ProLockedBadge(),
+                      : const Icon(Icons.lock_outline,
+                          size: 18, color: AppColors.primary),
                 ],
               ),
               const SizedBox(height: 4),
-              Text(
-                '${recommendation.methodLabel} · ${recommendation.theorySource}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.sectionSubtle.copyWith(fontSize: 11),
-              ),
-              const SizedBox(height: 8),
               Text(
                 recommendation.shortDescription,
                 maxLines: 2,
@@ -280,36 +279,6 @@ class AnalysisMethodRow extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ProLockedBadge extends StatelessWidget {
-  const _ProLockedBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.accentLight,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.lock_outline, size: 12, color: Color(0xFF8D6A3B)),
-          SizedBox(width: 3),
-          Text(
-            'Pro',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF8D6A3B),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -344,20 +313,22 @@ class DeepAnalysisSummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.auto_awesome, size: 15, color: AppColors.accent),
-                  SizedBox(width: 6),
-                  Text(
-                    '深入分析',
-                    style: TextStyle(
+                  const Icon(Icons.auto_awesome,
+                      size: 15, color: AppColors.accent),
+                  const SizedBox(width: 6),
+                  Flexible(
+                      child: Text(
+                    AppLocalizations.resolve(context).analysisDeep,
+                    style: const TextStyle(
                       fontSize: 12,
-                      color: AppColors.accent,
+                      color: AppColors.proTextStrong,
                       fontWeight: FontWeight.w600,
                     ),
-                  ),
-                  Spacer(),
-                  Icon(
+                  )),
+                  const Spacer(),
+                  const Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
                     color: AppColors.textMuted,
@@ -410,7 +381,6 @@ class NVCInfoCard extends StatelessWidget {
     required this.iconBgColor,
     required this.title,
     required this.content,
-    this.showPrompt = true,
     this.onEdit,
   });
 
@@ -419,7 +389,6 @@ class NVCInfoCard extends StatelessWidget {
   final Color iconBgColor;
   final String title;
   final Widget content;
-  final bool showPrompt;
   final VoidCallback? onEdit;
 
   @override
@@ -461,14 +430,14 @@ class NVCInfoCard extends StatelessWidget {
                   child: InkResponse(
                     onTap: onEdit,
                     radius: 22,
-                    child: SizedBox(
+                    child: const SizedBox(
                       width: 44,
                       height: 44,
                       child: Center(
                         child: Icon(
                           Icons.edit_outlined,
                           size: 18,
-                          color: Colors.grey[400],
+                          color: AppColors.primary,
                         ),
                       ),
                     ),
@@ -477,26 +446,7 @@ class NVCInfoCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (showPrompt)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Text(
-                    '也许...',
-                    style: TextStyle(
-                      color: AppColors.textSubtle,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: content),
-              ],
-            )
-          else
-            content,
+          content,
         ],
       ),
     );

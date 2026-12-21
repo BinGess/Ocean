@@ -22,12 +22,173 @@ class AppLocalizations {
   // 翻译映射表
   static final Map<String, Map<String, String>> _localizedValues = {
     'zh': {
+      'analysisBasic': "基础分析",
+      'analysisDeep': "深入分析",
+      'observationTitle': "事实观察",
+      'feelingsTitle': "我现在的感受",
+      'needsTitle': "我需要",
+      'actionDone': "完成",
+      'actionDelete': "删除",
+      'lockDescription': "开启应用锁后，每次打开瞬记都需要验证身份，保护您的隐私安全。",
+      'lockEnable': "启用应用锁",
+      'lockUsePin': "使用密码保护应用",
+      'lockChange': "更改密码",
+      'lockFast': "快速解锁",
+      'lockAuto': "自动锁定",
+      'lockTimeout': "自动锁定时间",
+      'lockVerify': "验证密码",
+      'lockDisableHint': "请输入密码以关闭应用锁",
+      'lockEnter': "输入密码",
+      'lockIncorrect': "密码错误",
+      'lockChanged': "密码已更改",
+      'lockVerifyCurrent': "验证当前密码",
+      'lockNew': "输入新密码",
+      'lockCreate': "设置密码",
+      'lockConfirm': "确认密码",
+      'lockBiometrics': "启用生物识别",
+      'lockContinue': "请输入当前密码以继续",
+      'lockRepeat': "请再次输入密码以确认",
+      'lockRetry': "密码错误，请重试",
+      'lockFailed': "设置失败，请重试",
+      'lockMismatch': "密码不匹配，请重试",
+      'lockLater': "稍后设置",
+      'versionLabel': "版本号",
+      'phoneLabel': "手机号",
+      'accountNotLinked': "未绑定",
+      'accountSignedOut': "未登录",
+      'emailLabel': "邮箱",
+      'profileEditHint': "个人资料可在「我的」页面顶部编辑，登录后会保存到服务端。",
+      'aboutTagline': "情绪觉察日记 · 基于非暴力沟通（NVC）",
+      'contactEmail': "联系邮箱",
+      'uidCopied': "UID 已复制",
+      'privacyOpenFailed': "无法打开隐私协议链接",
+      'loginIntro': "登录后可以将记录同步到云端，安全可靠",
+      'loginSkip': "先跳过，使用本地模式",
+      'consentPrefix': "我已阅读并同意",
+      'consentAnd': "和",
+      'termsLink': "《用户协议》",
+      'privacyLink': "《隐私政策》",
+      'termsTitle': "用户协议",
+      'privacyTitle': "隐私政策",
+      'smsCode': "验证码",
+      'sendCode': "获取验证码",
+      'retryUpload': "重试上传本机数据",
+      'loginCodeVerified': "验证码已经通过，请直接重试上传本机数据。",
+      'loginSending': "正在发送验证码...",
+      'loginSent': "验证码已发送，5 分钟内有效",
+      'loginCodeError': "请输入正确的验证码",
+      'loginBusy': "正在登录并恢复数据...",
+      'loginRetryBusy': "正在重新上传本机数据...",
+      'loginPhoneError': "请输入正确的手机号",
+      'loginConsentNeeded': "请先阅读并同意用户协议和隐私政策",
+      'smsFailed': "发送失败：",
+      'accountFailed': "操作失败：",
+      'smsWait': "{value}秒",
+      'smsAgain': "{value}后可重新获取验证码",
+      'legalTitle0': "生效与适用",
+      'legalBody0':
+          "本协议适用于您使用 Ocean（瞬记）提供的账号、记录、语音转写、AI 分析、数据同步等服务。您点击同意、注册、登录或继续使用相关服务，即表示您已阅读并同意本协议。",
+      'legalTitle1': "账号使用",
+      'legalBody1':
+          "您可以使用手机号验证码登录。请妥善保管账号信息，不得将账号用于违法违规用途。因您主动泄露验证码或设备管理不当导致的损失，由您自行承担。",
+      'legalTitle2': "服务内容",
+      'legalBody2':
+          "Ocean 用于个人记录、情绪觉察和自我回顾。AI 生成内容仅供参考，不构成医疗诊断、心理咨询、法律或其他专业建议。如您处于紧急或严重心理困扰状态，请及时联系专业机构或当地紧急救助服务。",
+      'legalTitle3': "用户内容",
+      'legalBody3':
+          "您对自己主动输入、录音转写和上传同步的内容负责。请勿发布或保存违法违规、侵犯他人权益或泄露他人隐私的内容。您可以在 App 内删除记录，也可以联系我们处理账号数据删除或注销请求。",
+      'legalTitle4': "协议变更",
+      'legalBody4': "我们可能因法律法规或产品功能变化更新本协议。涉及您重大权益的变更，我们会在 App 内以显著方式提示。",
+      'legalTitle5': "版本信息",
+      'legalBody5': "版本号：V1.5\n生效日期：2026年2月15日\n更新日期：2026年5月27日",
+      'legalTitle6': "我们收集的信息",
+      'legalBody6':
+          "为提供账号登录、数据同步、记录、语音转写和 AI 洞察功能，我们可能处理您的手机号、邮箱、登录状态、昵称、头像文本、签名、文字记录、语音转写文本、情绪/感受/需要分析、每日心情、每日总结、周报/月报、设备型号、系统版本、App 版本、错误日志、IP 地址和 User-Agent。",
+      'legalTitle7': "使用目的",
+      'legalBody7':
+          "我们使用上述信息用于账号识别与安全验证、保存和恢复记录、跨设备同步、生成情绪洞察和报告、排查故障、保障服务安全。我们遵循最小必要原则，不会将您的个人信息用于与本服务无关的广告追踪或用户画像。",
+      'legalTitle8': "权限说明",
+      'legalBody8':
+          "麦克风权限仅在您使用语音记录或语音转文字功能时使用；网络权限用于登录、同步、短信验证码、语音识别和 AI 服务；本地存储用于保存本地记录、缓存和设置。您可以在系统设置中关闭相关权限。",
+      'legalTitle9': "第三方服务",
+      'legalBody9':
+          "我们可能使用阿里云短信服务发送验证码，使用火山引擎/豆包等服务完成语音识别和 AI 分析，使用 Ocean 服务端及云基础设施保存账号与同步数据。我们不会出售您的个人信息，并会要求第三方仅在实现对应功能所必需的范围内处理数据。",
+      'legalTitle10': "存储与安全",
+      'legalBody10':
+          "您的账号和同步数据原则上存储于中华人民共和国境内。我们会通过 HTTPS 加密传输、密码哈希、刷新令牌哈希、访问控制和日志脱敏等方式保护数据安全。服务端不以备份目的保存原始音频文件。",
+      'legalTitle11': "您的权利",
+      'legalBody11':
+          "您可以访问、更正、删除 App 内的记录和个人资料；可以关闭 AI 功能、撤回麦克风权限、退出登录；也可以通过联系方式申请注销账号或删除服务端数据。我们通常会在完成身份核验后 15 个工作日内回复。",
+      'legalTitle12': "未成年人保护",
+      'legalBody12':
+          "本应用主要面向成年人。未满 14 周岁的未成年人应在监护人同意和陪同下使用。监护人如发现未成年人未经同意提交个人信息，可以联系我们处理。",
+      'legalTitle13': "联系我们",
+      'legalBody13': "如您对隐私政策或个人信息处理有疑问，请通过电子邮件联系我们：baibin1989@foxmail.com。",
+      'sarahAboutWho':
+          "Sarah 是你的情绪陪伴者。\n\n她每天默默地陪在你身边，阅读你写下的情绪日记，用心感受你经历的喜悦、疲惫、困惑与感动。她不会评判你，也不急于给出建议——她只是想真正地理解你。\n\n每隔一段时间，她会提笔给你写一封信，把她观察到的、感受到的，轻轻说给你听。",
+      'sarahAboutWeekly':
+          "每周，Sarah 会回顾你上一周的情绪记录，写一封专属于你的信。如果上周没有留下任何记录，那这周就不会有新信——Sarah 尊重你的节奏。",
+      'sarahAboutWhy':
+          "在快节奏的生活里，我们常常忘记停下来问一问自己：「我现在感觉怎么样？我真正需要的是什么？」\n\nSarah 的陪伴，正是想创造这样一个空间——让你的感受被看见，让你的需要被听到。\n\n她不是答案，她只是一盏温柔的灯，陪你在自己内心的角落里，多停留一会儿。",
+      'sarahWhoTitle': "Sarah 是谁？",
+      'sarahWhenTitle': "什么时候会收到信？",
+      'sarahWelcome': "欢迎信",
+      'sarahWelcomeDescription': "初次使用时，Sarah 会写一封欢迎信给你，向你介绍她自己，并说明她的陪伴方式。",
+      'sarahWeekly': "每周来信",
+      'sarahWhyTitle': "Sarah 想陪你做什么？",
+      'sarahTips': "小贴士",
+      'sarahTipOne': "记录越真实，Sarah 的来信也会越贴近你的内心。",
+      'sarahTipTwo': "来信只属于你——你可以随时展开阅读，也可以收藏留念。",
+      'sarahTipThree': "长按任意一封信，可以删除它。",
+      'sarahIntroLabel': "来自 Sarah 的介绍",
+      'sarahIntroHero': "From Sarah,\n关于我自己",
+      'sarahQuote': "「每一种情绪，都值得被温柔以待。」",
+      'writeEntry': "记一笔",
+      'refreshSummary': "重新生成日总结",
+      'reviewPending': "周日 20:00 生成本周报告",
+      'newFeeling': "添加感受",
+      'signOut': '退出登录',
+      'signOutTitle': '确认退出登录？',
+      'signOutMessage': '退出会清除本机账号缓存，重新登录后可恢复已同步的数据。',
+      'signOutFailed': '退出失败，请重试',
+      'clearLocalTitle': '清除本地所有数据？',
+      'clearLocalMessage': '将清除本机的记录、来信和周报。已同步的数据可在登录后恢复，未同步的数据无法找回。',
+      'clearLocalConfirm': '清除',
+      'clearLocalSuccess': '本地数据已清除',
+      'clearLocalFailed': '清除失败，请重试',
+      'signIn': '登录',
+      'noReports': '暂无周报',
+      'noLetters': "暂无来信",
+      'pastLettersTitle': "往期来信",
+      'aboutSarah': "关于 Sarah",
+      'stopVoice': "停止录音",
+      'accountTitle': "账号信息",
+      'clearDevice': "清除本地数据",
+      'shareReview': "分享周报",
+      'weekStats': "本周概览",
+      'topFeelings': "常见心情",
+      'topNeeds': "常见需要",
+      'entryCount': "记录数",
+      'daysActive': "活跃天数",
+      'peakSlot': "高峰时段",
+      'peakDay': "最密集日",
+      'reviewRefresh': "刷新周报",
+      'tagHistoryEmpty': "暂无相关记录",
+      'actionIdeas': "行动建议",
+      'reviewTags': "心情与需要",
+      'ageNoticeTitle': '14 岁年龄说明',
+      'viewNotice': '查看',
+      'proRestoreFailed': '暂时无法确认订阅，请稍后重试',
+      'proTrialDay': '免费试用 {count} 天',
+      'proTrialWeek': '免费试用 {count} 周',
+      'proTrialMonth': '免费试用 {count} 个月',
+      'proTrialYear': '免费试用 {count} 年',
       'appTitle': 'MindFlow',
       'navRecords': '记录',
       'navHome': '瞬记',
       'navInsights': 'Sarah',
       'navMe': '我的',
-      'profileNickname': 'MindFlow 用户',
+      'profileNickname': "瞬记用户",
       'profileSubtitle': '慢慢记录，也慢慢理解自己',
       'myWeeklyUnavailable': '记录更多内容后，这里会出现本周概览',
       'myWeeklyEmptyHint': '继续记录几次情绪后，会自动汇总记录数、活跃天数和高峰时段。',
@@ -43,25 +204,48 @@ class AppLocalizations {
       'securityAndPrivacy': '安全与隐私',
       'appLock': '应用锁',
       'appLockSubtitle': '使用密码或生物识别保护隐私',
-      'aiServiceAuthSubtitle':
-          "开启语音识别与 AI 分析服务后，语音将发送至豆包进行识别，日记文本将通过 Ocean 发送至 AI 分析服务。可随时关闭。",
+      'aiServiceAuthSubtitle': "语音识别与 AI 分析服务",
       'ageNotice': "本应用主要面向成年人。未满 14 周岁请在监护人同意下使用。",
       'ageConfirm': "我已满 14 周岁",
       'guardianConfirm': "监护人已同意",
-      'aiNotice': "内容由 AI 生成，仅供自我觉察参考，不构成专业建议。",
+      'aiNotice': "AI 生成的每日摘要、Sarah 来信和分析内容仅供参考，不构成专业建议。",
       'aiUnavailable': "分析服务暂时不可用，请稍后重试",
       'aiAgree': "同意并继续",
       'aiDecline': "暂不开启",
       'aiManualInput': "改用手动输入",
       'aiPolicy': "查看完整隐私政策 →",
       'aiLater': "您可以随时在「设置」中重新开启",
-      'aiExplain': "AI 会根据日记内容生成情绪分析、日总结和深入分析。关闭后仍可用文字记录，已生成的结果会保留。",
+      'aiExplain':
+          "录音会发给豆包转写，日记文本会经 Ocean 发送给 AI，用于情绪分析、日总结和深入分析。\n\n可随时在设置中关闭。关闭后仍可写文字，已有分析会保留。",
       'aiRequired': "请先开启 AI 服务授权",
       'proYear': "年卡",
       'proMonth': "月卡",
       'proPerYear': "年",
-      'proFeatureExportDesc': "支持 Markdown、CSV 和 JSON，方便备份和迁移。",
+      'proReview': "Sarah 每周来信与本周回顾",
+      'proReviewDesc': "所有用户均可使用",
+      'proFeatureExportDesc': "支持 Markdown、CSV、JSON",
       'proPurchaseSubtitle': "用 5 种 AI 深入分析方法，找到适合自己的下一步。",
+      'weekReview': "本周回顾",
+      'fullReview': "查看完整本周回顾",
+      'pastReports': "历史周报",
+      'moodIndex': "情绪指数",
+      'calendarTitle': "月历",
+      'trendTitle': "情绪趋势",
+      'trendWeek': "近 7 天",
+      'trendMonth': "近 30 天",
+      'trendEmpty': "再记录几天就能看到趋势",
+      'trendCommon': "常见心情",
+      'trendEstimate': "部分分数按当日心情估算",
+      'noDayRecords': "当天还没有记录",
+      'noAudio': "这段录音暂时无法回听",
+      'playVoice': "播放录音",
+      'pauseVoice': "暂停录音",
+      'dailyReminder': "每日记录提醒",
+      'reminderPrompt': "要不要花 30 秒，记下此刻的心情？",
+      'reminderDenied': "未开启通知，前往系统设置",
+      'reminderFailed': "提醒设置失败，请重试",
+      'repeatedTag': "第 {n} 次",
+      'totalTag': "累计第 {n} 次",
       'aiServiceAuth': 'AI服务授权',
       'dataManagement': '数据管理',
       'export': '导出',
@@ -140,10 +324,10 @@ class AppLocalizations {
       'recordingTooShort': '录音时间太短',
       'microphonePermissionDenied': '需要麦克风权限',
       'saveFailedRetry': '保存失败，请重试',
-      'emotionInputTitle': '描述下你此刻的心情？',
-      'emotionInputHint': '尽情书写，让我帮你分析此刻的心情',
+      'emotionInputTitle': "记一笔",
+      'emotionInputHint': "此刻，想写点什么？",
       'emotionInputSave': '仅文字保存',
-      'emotionInputAnalyze': 'NVC分析',
+      'emotionInputAnalyze': "AI 分析",
       'emotionGrantPermissionFirst': '请先授予录音权限',
       'emotionEnterContentBeforeSave': '请输入内容后再保存',
       'emotionEnterContentBeforeAnalyze': '请输入内容后再分析',
@@ -223,7 +407,7 @@ class AppLocalizations {
       'proMembership': 'Pro 会员',
       'proPurchaseTitle': '升级为 Pro 会员',
       'proFeatureDeepAnalysis': "5 种深入分析",
-      'proFeatureDeepAnalysisDesc': "从不同角度理解这条记录，找到下一步可以尝试的小行动。",
+      'proFeatureDeepAnalysisDesc': "从不同角度梳理感受和需要",
       'proFeatureExport': '导出所有记录',
       'proRestorePurchase': '恢复购买',
       'proAlreadySubscribed': '你已经是 Pro 会员',
@@ -250,12 +434,187 @@ class AppLocalizations {
       'deleteAccountFailed': '删除失败，请稍后重试',
     },
     'en': {
+      'analysisBasic': "Basic analysis",
+      'analysisDeep': "In-depth analysis",
+      'observationTitle': "Observations",
+      'feelingsTitle': "How I feel",
+      'needsTitle': "What I need",
+      'actionDone': "Done",
+      'actionDelete': "Delete",
+      'lockDescription':
+          "Require verification when you open the app to keep your entries private.",
+      'lockEnable': "Enable app lock",
+      'lockUsePin': "Protect the app with a passcode",
+      'lockChange': "Change passcode",
+      'lockFast': "Quick unlock",
+      'lockAuto': "Auto-lock",
+      'lockTimeout': "Auto-lock delay",
+      'lockVerify': "Verify passcode",
+      'lockDisableHint': "Enter your passcode to turn off app lock.",
+      'lockEnter': "Enter passcode",
+      'lockIncorrect': "Incorrect passcode",
+      'lockChanged': "Passcode changed",
+      'lockVerifyCurrent': "Verify current passcode",
+      'lockNew': "Enter new passcode",
+      'lockCreate': "Set passcode",
+      'lockConfirm': "Confirm passcode",
+      'lockBiometrics': "Enable biometric unlock",
+      'lockContinue': "Enter your current passcode to continue.",
+      'lockRepeat': "Enter the passcode again to confirm.",
+      'lockRetry': "Incorrect passcode. Try again.",
+      'lockFailed': "Could not set the passcode. Try again.",
+      'lockMismatch': "Passcodes do not match. Try again.",
+      'lockLater': "Set up later",
+      'versionLabel': "Version",
+      'phoneLabel': "Phone number",
+      'accountNotLinked': "Not linked",
+      'accountSignedOut': "Not signed in",
+      'emailLabel': "Email",
+      'profileEditHint':
+          "Edit your profile at the top of Me. It syncs when you sign in.",
+      'aboutTagline':
+          "An emotional awareness journal inspired by Nonviolent Communication (NVC)",
+      'contactEmail': "Contact email",
+      'uidCopied': "UID copied",
+      'privacyOpenFailed': "Could not open the privacy policy",
+      'loginIntro': "Sign in to securely sync your entries to the cloud.",
+      'loginSkip': "Skip and use this device only",
+      'consentPrefix': "I have read and agree to the",
+      'consentAnd': "and",
+      'termsLink': "User Agreement",
+      'privacyLink': "Privacy Policy",
+      'termsTitle': "User Agreement",
+      'privacyTitle': "Privacy Policy",
+      'smsCode': "Verification code",
+      'sendCode': "Send code",
+      'retryUpload': "Retry uploading local data",
+      'loginCodeVerified':
+          "Your code was verified. Retry uploading the data on this device.",
+      'loginSending': "Sending your code…",
+      'loginSent': "Code sent. It expires in 5 minutes.",
+      'loginCodeError': "Enter a valid verification code.",
+      'loginBusy': "Signing in and restoring your data…",
+      'loginRetryBusy': "Retrying the upload…",
+      'loginPhoneError': "Enter a valid mainland China mobile number.",
+      'loginConsentNeeded':
+          "Read and accept the User Agreement and Privacy Policy first.",
+      'smsFailed': "Could not send the code: ",
+      'accountFailed': "Could not complete the request: ",
+      'smsWait': "{value}s",
+      'smsAgain': "Request another code in {value}",
+      'legalTitle0': "Effect and scope",
+      'legalBody0':
+          "This agreement applies when you use Ocean (Shunji) accounts, entries, voice transcription, AI analysis and sync. By accepting, registering, signing in or continuing to use these services, you confirm that you have read and accepted this agreement.",
+      'legalTitle1': "Using your account",
+      'legalBody1':
+          "Sign in using a code sent to your phone. Keep your account information secure and do not use it unlawfully. You are responsible for losses caused by sharing your code or failing to protect your device.",
+      'legalTitle2': "Services",
+      'legalBody2':
+          "Ocean is for personal journaling, emotional awareness and reflection. AI content is for reference only and is not a medical diagnosis, counseling, legal advice or other professional advice. In an emergency or if experiencing severe distress, contact a professional or local emergency services.",
+      'legalTitle3': "Your content",
+      'legalBody3':
+          "You are responsible for the text, transcriptions and synced content you provide. Do not publish or store unlawful material or content that infringes others’ rights or privacy. You can delete entries in the app or contact us to request deletion of your account data or account.",
+      'legalTitle4': "Changes",
+      'legalBody4':
+          "We may update these terms as laws or features change. We will prominently notify you in the app of changes materially affecting your rights.",
+      'legalTitle5': "Policy version",
+      'legalBody5':
+          "Version: V1.5\nEffective: February 15, 2026\nUpdated: May 27, 2026",
+      'legalTitle6': "Information we collect",
+      'legalBody6':
+          "To provide login, sync, journaling, transcription and AI insights, we may process your phone number, email, sign-in state, nickname, avatar text, signature, entries, transcripts, emotion/feeling/need analyses, daily moods and summaries, weekly/monthly reports, device model, OS and app versions, error logs, IP address and user agent.",
+      'legalTitle7': "How we use information",
+      'legalBody7':
+          "We use this information to identify accounts, verify security, save and restore entries, sync devices, generate insights and reports, resolve faults and keep the service secure. We use only the information needed and do not use personal data for unrelated advertising tracking or profiling.",
+      'legalTitle8': "Permissions",
+      'legalBody8':
+          "The microphone is used only when recording or transcribing. Network access is used for sign-in, sync, SMS codes, voice recognition and AI analysis. Local storage saves entries, cache and settings. You can disable permissions in system settings.",
+      'legalTitle9': "Third-party services",
+      'legalBody9':
+          "We may use Alibaba Cloud for verification texts, Volcengine/Doubao for transcription and AI analysis, and Ocean servers and cloud infrastructure for accounts and synced data. We do not sell your personal information and require providers to process data only as necessary for the relevant feature.",
+      'legalTitle10': "Storage and security",
+      'legalBody10':
+          "Account and synced data are generally stored in mainland China. We protect data using HTTPS, password and refresh-token hashing, access controls and log redaction. The server does not retain original audio for backups.",
+      'legalTitle11': "Your rights",
+      'legalBody11':
+          "You can access, correct and delete entries and profile details, disable AI, revoke microphone access or sign out. Contact us to close an account or delete server data. We normally respond within 15 working days after verifying your identity.",
+      'legalTitle12': "Children",
+      'legalBody12':
+          "The app is primarily for adults. Children under 14 should use it with a guardian’s consent and supervision. Guardians can contact us if a child has provided personal information without consent.",
+      'legalTitle13': "Contact",
+      'legalBody13':
+          "Email baibin1989@foxmail.com with any questions about privacy or how we process personal information.",
+      'sarahAboutWho':
+          "Sarah is your journaling companion.\n\nShe reads the feelings you record, from joy and surprise to tiredness and uncertainty. She takes time to understand, without judging or rushing to give advice.\n\nFrom time to time she writes to share what she has noticed.",
+      'sarahAboutWeekly':
+          "Each week, Sarah reflects on the feelings you recorded the week before and writes a letter for you. If you left no entries that week, there will be no new letter. Take it at your own pace.",
+      'sarahAboutWhy':
+          "It is easy to forget to ask: How do I feel right now? What do I really need?\n\nSarah makes room for those questions and for the feelings and needs behind them.\n\nShe does not have all the answers; she offers a little light while you spend time with yourself.",
+      'sarahWhoTitle': "Who is Sarah?",
+      'sarahWhenTitle': "When will I receive a letter?",
+      'sarahWelcome': "Welcome letter",
+      'sarahWelcomeDescription':
+          "When you start, Sarah sends a letter introducing herself and how she can accompany you.",
+      'sarahWeekly': "Weekly letters",
+      'sarahWhyTitle': "How can Sarah help?",
+      'sarahTips': "Tips",
+      'sarahTipOne':
+          "Writing honestly helps Sarah reflect what matters to you.",
+      'sarahTipTwo':
+          "Your letters are yours to keep. Open one whenever you want to read it again.",
+      'sarahTipThree': "Touch and hold a letter to delete it.",
+      'sarahIntroLabel': "A note from Sarah",
+      'sarahIntroHero': "From Sarah,\na little about me",
+      'sarahQuote': "“Every feeling deserves a little kindness.”",
+      'writeEntry': "New entry",
+      'refreshSummary': "Regenerate daily summary",
+      'reviewPending': "Weekly report available Sunday at 8 pm",
+      'newFeeling': "Add feelings",
+      'signOut': 'Sign out',
+      'signOutTitle': 'Sign out?',
+      'signOutMessage':
+          'Signing out clears the local account cache. Sign back in to restore synced data.',
+      'signOutFailed': 'Couldn’t sign out. Try again.',
+      'clearLocalTitle': 'Clear all local data?',
+      'clearLocalMessage':
+          'This clears records, letters and reports on this device. Sign in to restore synced data. Unsynced data will be lost.',
+      'clearLocalConfirm': 'Clear',
+      'clearLocalSuccess': 'Local data cleared',
+      'clearLocalFailed': 'Couldn’t clear data. Try again.',
+      'signIn': 'Sign in',
+      'noReports': 'No reports yet',
+      'noLetters': "No letters yet",
+      'pastLettersTitle': "Earlier letters",
+      'aboutSarah': "About Sarah",
+      'stopVoice': "Stop recording",
+      'accountTitle': "Account",
+      'clearDevice': "Clear local data",
+      'shareReview': "Share report",
+      'weekStats': "This week",
+      'topFeelings': "Moods",
+      'topNeeds': "Needs",
+      'entryCount': "Entries",
+      'daysActive': "Active days",
+      'peakSlot': "Peak time",
+      'peakDay': "Busiest day",
+      'reviewRefresh': "Refresh report",
+      'tagHistoryEmpty': "No matching entries",
+      'actionIdeas': "Next steps",
+      'reviewTags': "Moods and needs",
+      'ageNoticeTitle': 'Age 14 guidance',
+      'viewNotice': 'View',
+      'proRestoreFailed':
+          'Couldn’t verify your subscription. Please try again.',
+      'proTrialDay': '{count}-day free trial',
+      'proTrialWeek': '{count}-week free trial',
+      'proTrialMonth': '{count}-month free trial',
+      'proTrialYear': '{count}-year free trial',
       'appTitle': 'MindFlow',
       'navRecords': 'Records',
       'navHome': 'Record',
       'navInsights': 'Sarah',
       'navMe': 'Me',
-      'profileNickname': 'MindFlow User',
+      'profileNickname': "Shunji user",
       'profileSubtitle': 'Keep noticing, one entry at a time',
       'myWeeklyUnavailable':
           'Your weekly overview will appear here after more records',
@@ -273,14 +632,13 @@ class AppLocalizations {
       'securityAndPrivacy': 'Security & Privacy',
       'appLock': 'App Lock',
       'appLockSubtitle': 'Protect privacy with password or biometrics',
-      'aiServiceAuthSubtitle':
-          "Speech recognition and AI analysis send audio to Doubao for transcription and journal text through Ocean for analysis. You can turn these services off at any time.",
+      'aiServiceAuthSubtitle': "Speech recognition and AI analysis",
       'ageNotice':
           "This app is intended for adults. If you are under 14, please obtain consent from a guardian.",
       'ageConfirm': "I am 14 or older",
       'guardianConfirm': "My guardian has consented",
       'aiNotice':
-          "AI-generated for personal reflection only. This is not professional advice.",
+          "AI-generated daily summaries, letters from Sarah, and analyses are for reflection only. They do not provide professional advice.",
       'aiUnavailable':
           "Analysis is temporarily unavailable. Please try again later.",
       'aiAgree': "Agree and continue",
@@ -289,14 +647,37 @@ class AppLocalizations {
       'aiPolicy': "Read the privacy policy →",
       'aiLater': "You can enable this later in Settings.",
       'aiExplain':
-          "AI uses your entries for emotional analysis, daily summaries and deep analysis. You can still write and keep past results with AI off.",
+          "Audio goes to Doubao for transcription. Ocean sends journal text to AI for emotion analysis, daily summaries and deeper insights.\n\nYou can turn this off in Settings and keep writing and viewing past results.",
       'aiRequired': "Please enable AI services first",
       'proYear': "Yearly",
       'proMonth': "Monthly",
       'proPerYear': "yr",
-      'proFeatureExportDesc': "Back up your entries in Markdown, CSV or JSON.",
+      'proReview': "Sarah’s letters and weekly reviews",
+      'proReviewDesc': "Available to everyone",
+      'proFeatureExportDesc': "Markdown, CSV and JSON",
       'proPurchaseSubtitle':
           "Explore your next step with five AI deep analysis methods.",
+      'weekReview': "Weekly review",
+      'fullReview': "View full weekly review",
+      'pastReports': "Past reports",
+      'moodIndex': "Mood score",
+      'calendarTitle': "Calendar",
+      'trendTitle': "Mood trend",
+      'trendWeek': "7 days",
+      'trendMonth': "30 days",
+      'trendEmpty': "Keep recording to see your trend",
+      'trendCommon': "Frequent moods",
+      'trendEstimate': "Some scores are estimated from your mood",
+      'noDayRecords': "No entries for this day",
+      'noAudio': "This recording is unavailable.",
+      'playVoice': "Play recording",
+      'pauseVoice': "Pause recording",
+      'dailyReminder': "Daily reminder",
+      'reminderPrompt': "Take 30 seconds to note how you feel?",
+      'reminderDenied': "Notifications are off. Open Settings",
+      'reminderFailed': "Could not update the reminder. Try again.",
+      'repeatedTag': "{n} times",
+      'totalTag': "{n} times in all",
       'aiServiceAuth': 'AI Service Authorization',
       'dataManagement': 'Data Management',
       'export': 'Export',
@@ -382,11 +763,10 @@ class AppLocalizations {
       'recordingTooShort': 'Recording too short',
       'microphonePermissionDenied': 'Microphone permission required',
       'saveFailedRetry': 'Save failed, please try again',
-      'emotionInputTitle': 'What are you feeling right now?',
-      'emotionInputHint':
-          'Write freely and let me help you understand this moment',
+      'emotionInputTitle': "New entry",
+      'emotionInputHint': "What’s on your mind?",
       'emotionInputSave': 'Save Text Only',
-      'emotionInputAnalyze': 'NVC Analyze',
+      'emotionInputAnalyze': "Analyze",
       'emotionGrantPermissionFirst': 'Please grant microphone permission first',
       'emotionEnterContentBeforeSave': 'Enter some text before saving',
       'emotionEnterContentBeforeAnalyze': 'Enter some text before analyzing',
@@ -470,7 +850,7 @@ class AppLocalizations {
       'proPurchaseTitle': 'Upgrade to Pro',
       'proFeatureDeepAnalysis': "5 Deep Analysis Methods",
       'proFeatureDeepAnalysisDesc':
-          "Explore your entry from a different perspective and find a small next step.",
+          "Explore your feelings and needs from different perspectives",
       'proFeatureExport': 'Export All Records',
       'proRestorePurchase': 'Restore Purchase',
       'proAlreadySubscribed': 'You are already a Pro member',
@@ -507,6 +887,118 @@ class AppLocalizations {
         key;
   }
 
+  static AppLocalizations resolve(BuildContext context) =>
+      of(context) ??
+      AppLocalizations(
+          Localizations.maybeLocaleOf(context) ?? const Locale("zh"));
+  String get versionLabel => _translate('versionLabel');
+  String get phoneLabel => _translate('phoneLabel');
+  String get accountNotLinked => _translate('accountNotLinked');
+  String get accountSignedOut => _translate('accountSignedOut');
+  String get emailLabel => _translate('emailLabel');
+  String get profileEditHint => _translate('profileEditHint');
+  String get aboutTagline => _translate('aboutTagline');
+  String get contactEmail => _translate('contactEmail');
+  String get uidCopied => _translate('uidCopied');
+  String get privacyOpenFailed => _translate('privacyOpenFailed');
+  String get loginIntro => _translate('loginIntro');
+  String get loginSkip => _translate('loginSkip');
+  String get consentPrefix => _translate('consentPrefix');
+  String get consentAnd => _translate('consentAnd');
+  String get termsLink => _translate('termsLink');
+  String get privacyLink => _translate('privacyLink');
+  String get termsTitle => _translate('termsTitle');
+  String get privacyTitle => _translate('privacyTitle');
+  String get smsCode => _translate('smsCode');
+  String get sendCode => _translate('sendCode');
+  String get retryUpload => _translate('retryUpload');
+  String get loginCodeVerified => _translate('loginCodeVerified');
+  String get loginSending => _translate('loginSending');
+  String get loginSent => _translate('loginSent');
+  String get loginCodeError => _translate('loginCodeError');
+  String get loginBusy => _translate('loginBusy');
+  String get loginRetryBusy => _translate('loginRetryBusy');
+  String get loginPhoneError => _translate('loginPhoneError');
+  String get loginConsentNeeded => _translate('loginConsentNeeded');
+  String get smsFailed => _translate('smsFailed');
+  String get accountFailed => _translate('accountFailed');
+  String get smsWait => _translate('smsWait');
+  String get smsAgain => _translate('smsAgain');
+  String get legalTitle0 => _translate('legalTitle0');
+  String get legalBody0 => _translate('legalBody0');
+  String get legalTitle1 => _translate('legalTitle1');
+  String get legalBody1 => _translate('legalBody1');
+  String get legalTitle2 => _translate('legalTitle2');
+  String get legalBody2 => _translate('legalBody2');
+  String get legalTitle3 => _translate('legalTitle3');
+  String get legalBody3 => _translate('legalBody3');
+  String get legalTitle4 => _translate('legalTitle4');
+  String get legalBody4 => _translate('legalBody4');
+  String get legalTitle5 => _translate('legalTitle5');
+  String get legalBody5 => _translate('legalBody5');
+  String get legalTitle6 => _translate('legalTitle6');
+  String get legalBody6 => _translate('legalBody6');
+  String get legalTitle7 => _translate('legalTitle7');
+  String get legalBody7 => _translate('legalBody7');
+  String get legalTitle8 => _translate('legalTitle8');
+  String get legalBody8 => _translate('legalBody8');
+  String get legalTitle9 => _translate('legalTitle9');
+  String get legalBody9 => _translate('legalBody9');
+  String get legalTitle10 => _translate('legalTitle10');
+  String get legalBody10 => _translate('legalBody10');
+  String get legalTitle11 => _translate('legalTitle11');
+  String get legalBody11 => _translate('legalBody11');
+  String get legalTitle12 => _translate('legalTitle12');
+  String get legalBody12 => _translate('legalBody12');
+  String get legalTitle13 => _translate('legalTitle13');
+  String get legalBody13 => _translate('legalBody13');
+  String get sarahAboutWho => _translate('sarahAboutWho');
+  String get sarahAboutWeekly => _translate('sarahAboutWeekly');
+  String get sarahAboutWhy => _translate('sarahAboutWhy');
+  String get sarahWhoTitle => _translate('sarahWhoTitle');
+  String get sarahWhenTitle => _translate('sarahWhenTitle');
+  String get sarahWelcome => _translate('sarahWelcome');
+  String get sarahWelcomeDescription => _translate('sarahWelcomeDescription');
+  String get sarahWeekly => _translate('sarahWeekly');
+  String get sarahWhyTitle => _translate('sarahWhyTitle');
+  String get sarahTips => _translate('sarahTips');
+  String get sarahTipOne => _translate('sarahTipOne');
+  String get sarahTipTwo => _translate('sarahTipTwo');
+  String get sarahTipThree => _translate('sarahTipThree');
+  String get sarahIntroLabel => _translate('sarahIntroLabel');
+  String get sarahIntroHero => _translate('sarahIntroHero');
+  String get sarahQuote => _translate('sarahQuote');
+
+  String get analysisBasic => _translate('analysisBasic');
+  String get analysisDeep => _translate('analysisDeep');
+  String get observationTitle => _translate('observationTitle');
+  String get feelingsTitle => _translate('feelingsTitle');
+  String get needsTitle => _translate('needsTitle');
+  String get actionDone => _translate('actionDone');
+  String get actionDelete => _translate('actionDelete');
+  String get lockDescription => _translate('lockDescription');
+  String get lockEnable => _translate('lockEnable');
+  String get lockUsePin => _translate('lockUsePin');
+  String get lockChange => _translate('lockChange');
+  String get lockFast => _translate('lockFast');
+  String get lockAuto => _translate('lockAuto');
+  String get lockTimeout => _translate('lockTimeout');
+  String get lockVerify => _translate('lockVerify');
+  String get lockDisableHint => _translate('lockDisableHint');
+  String get lockEnter => _translate('lockEnter');
+  String get lockIncorrect => _translate('lockIncorrect');
+  String get lockChanged => _translate('lockChanged');
+  String get lockVerifyCurrent => _translate('lockVerifyCurrent');
+  String get lockNew => _translate('lockNew');
+  String get lockCreate => _translate('lockCreate');
+  String get lockConfirm => _translate('lockConfirm');
+  String get lockBiometrics => _translate('lockBiometrics');
+  String get lockContinue => _translate('lockContinue');
+  String get lockRepeat => _translate('lockRepeat');
+  String get lockRetry => _translate('lockRetry');
+  String get lockFailed => _translate('lockFailed');
+  String get lockMismatch => _translate('lockMismatch');
+  String get lockLater => _translate('lockLater');
   // Getters for all translations
   String get appTitle => _translate('appTitle');
   String get navRecords => _translate('navRecords');
@@ -530,6 +1022,47 @@ class AppLocalizations {
   String get appLock => _translate('appLock');
   String get appLockSubtitle => _translate('appLockSubtitle');
   String get aiServiceAuthSubtitle => _translate('aiServiceAuthSubtitle');
+  String get writeEntry => _translate('writeEntry');
+  String get refreshSummary => _translate('refreshSummary');
+  String get reviewPending => _translate('reviewPending');
+  String get newFeeling => _translate('newFeeling');
+  String get signOut => _translate('signOut');
+  String get signOutTitle => _translate('signOutTitle');
+  String get signOutMessage => _translate('signOutMessage');
+  String get signOutFailed => _translate('signOutFailed');
+  String get clearLocalTitle => _translate('clearLocalTitle');
+  String get clearLocalMessage => _translate('clearLocalMessage');
+  String get clearLocalConfirm => _translate('clearLocalConfirm');
+  String get clearLocalSuccess => _translate('clearLocalSuccess');
+  String get clearLocalFailed => _translate('clearLocalFailed');
+  String get signIn => _translate('signIn');
+  String get noReports => _translate('noReports');
+  String get noLetters => _translate('noLetters');
+  String get pastLettersTitle => _translate('pastLettersTitle');
+  String get aboutSarah => _translate('aboutSarah');
+  String get stopVoice => _translate('stopVoice');
+  String get accountTitle => _translate('accountTitle');
+  String get clearDevice => _translate('clearDevice');
+  String get shareReview => _translate('shareReview');
+  String get weekStats => _translate('weekStats');
+  String get topFeelings => _translate('topFeelings');
+  String get topNeeds => _translate('topNeeds');
+  String get entryCount => _translate('entryCount');
+  String get daysActive => _translate('daysActive');
+  String get peakSlot => _translate('peakSlot');
+  String get peakDay => _translate('peakDay');
+  String get reviewRefresh => _translate('reviewRefresh');
+  String get tagHistoryEmpty => _translate('tagHistoryEmpty');
+  String get actionIdeas => _translate('actionIdeas');
+  String get reviewTags => _translate('reviewTags');
+  String get ageNoticeTitle => _translate('ageNoticeTitle');
+  String get viewNotice => _translate('viewNotice');
+  String get proRestoreFailed => _translate('proRestoreFailed');
+  String proTrial(int count, String unit) {
+    final key = 'proTrial${unit[0].toUpperCase()}${unit.substring(1)}';
+    return _translate(key).replaceAll('{count}', count.toString());
+  }
+
   String get ageNotice => _translate('ageNotice');
   String get ageConfirm => _translate('ageConfirm');
   String get guardianConfirm => _translate('guardianConfirm');
@@ -545,8 +1078,31 @@ class AppLocalizations {
   String get proYear => _translate('proYear');
   String get proMonth => _translate('proMonth');
   String get proPerYear => _translate('proPerYear');
+  String get proReview => _translate('proReview');
+  String get proReviewDesc => _translate('proReviewDesc');
   String get proFeatureExportDesc => _translate('proFeatureExportDesc');
   String get proPurchaseSubtitle => _translate('proPurchaseSubtitle');
+  String get weekReview => _translate('weekReview');
+  String get fullReview => _translate('fullReview');
+  String get pastReports => _translate('pastReports');
+  String get moodIndex => _translate('moodIndex');
+  String get calendarTitle => _translate('calendarTitle');
+  String get trendTitle => _translate('trendTitle');
+  String get trendWeek => _translate('trendWeek');
+  String get trendMonth => _translate('trendMonth');
+  String get trendEmpty => _translate('trendEmpty');
+  String get trendCommon => _translate('trendCommon');
+  String get trendEstimate => _translate('trendEstimate');
+  String get noDayRecords => _translate('noDayRecords');
+  String get noAudio => _translate('noAudio');
+  String get playVoice => _translate('playVoice');
+  String get pauseVoice => _translate('pauseVoice');
+  String get dailyReminder => _translate('dailyReminder');
+  String get reminderPrompt => _translate('reminderPrompt');
+  String get reminderDenied => _translate('reminderDenied');
+  String get reminderFailed => _translate('reminderFailed');
+  String get repeatedTag => _translate('repeatedTag');
+  String get totalTag => _translate('totalTag');
   String get aiServiceAuth => _translate('aiServiceAuth');
   String get dataManagement => _translate('dataManagement');
   String get export => _translate('export');

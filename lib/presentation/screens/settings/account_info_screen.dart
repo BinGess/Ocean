@@ -1,3 +1,4 @@
+import '../../widgets/journal_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -116,32 +117,11 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
-      appBar: AppBar(
-        backgroundColor: AppColors.bgCard,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios,
-            size: 20,
-            color: AppColors.textPrimary,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text(
-          '账号信息',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: journalBar(l10n.accountTitle),
       bottomNavigationBar:
           _accountLoaded && !_signedIn ? _buildLoginBar() : null,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
           _buildProfileHeader(
             avatar: avatar,
@@ -153,47 +133,47 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
             children: [
               _buildInfoRow(
                 icon: Icons.phone_iphone_rounded,
-                label: '手机号',
-                value: _displayValue(_phone, _signedIn ? '未绑定' : '未登录'),
+                label: AppLocalizations.resolve(context).phoneLabel,
+                value: _displayValue(
+                    _phone,
+                    _signedIn
+                        ? AppLocalizations.resolve(context).accountNotLinked
+                        : AppLocalizations.resolve(context).accountSignedOut),
               ),
               _buildDivider(),
               _buildInfoRow(
                 icon: Icons.badge_outlined,
-                label: '昵称',
+                label: l10n.profileNicknameLabel,
                 value: nickname,
               ),
               _buildDivider(),
               _buildInfoRow(
                 icon: Icons.face_retouching_natural_outlined,
-                label: '头像',
+                label: l10n.profileAvatar,
                 value: avatar,
               ),
               _buildDivider(),
               _buildInfoRow(
                 icon: Icons.edit_note_rounded,
-                label: '签名',
+                label: l10n.profileSignature,
                 value: signature,
               ),
               if (_email != null && _email!.trim().isNotEmpty) ...[
                 _buildDivider(),
                 _buildInfoRow(
                   icon: Icons.mail_outline_rounded,
-                  label: '邮箱',
+                  label: AppLocalizations.resolve(context).emailLabel,
                   value: _email!.trim(),
                 ),
               ],
             ],
           ),
           const SizedBox(height: 12),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              '个人资料可在「我的」页面顶部编辑，登录后会保存到服务端。',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: AppColors.textTertiary,
-              ),
+              AppLocalizations.resolve(context).profileEditHint,
+              style: AppTypography.menuFootnote,
             ),
           ),
         ],
@@ -203,14 +183,14 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
 
   Widget _buildLoginBar() {
     return SafeArea(
-      minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       child: FilledButton.icon(
         onPressed: _openAccountScreen,
         icon: const Icon(Icons.login_rounded, size: 18),
-        label: const Text('登录'),
+        label: Text(AppLocalizations.resolve(context).signIn),
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(50),
-          backgroundColor: AppColors.textSecondary,
+          backgroundColor: AppColors.primary,
           foregroundColor: AppColors.bgCard,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
@@ -230,14 +210,8 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.bgCard,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLg),
+        border: Border.all(color: AppColors.borderLight, width: 0.6),
       ),
       child: Row(
         children: [
@@ -295,14 +269,8 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.bgCard,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLg),
+        border: Border.all(color: AppColors.borderLight, width: 0.6),
       ),
       child: Column(children: children),
     );
@@ -317,38 +285,16 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AppColors.bgInput,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 20, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(width: 16),
+          Icon(icon, size: 22, color: AppColors.primaryDark),
+          const SizedBox(width: 14),
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
-                height: 1.35,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(label, style: AppTypography.menuTitle),
+                const SizedBox(height: 4),
+                Text(value, style: AppTypography.menuSubtitle),
+              ])),
         ],
       ),
     );
@@ -356,7 +302,7 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
 
   Widget _buildDivider() {
     return const Padding(
-      padding: EdgeInsets.only(left: 66),
+      padding: EdgeInsets.only(left: 52),
       child: Divider(height: 1, color: AppColors.divider),
     );
   }

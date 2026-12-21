@@ -2,6 +2,7 @@
 /// 使用豆包 API 进行语音识别和 NVC 分析
 library;
 
+import 'package:mindflow/core/audio/voice_wav.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -48,7 +49,7 @@ class AIRepositoryImpl implements AIRepository {
       // 调用转写服务
       await _checkConsent();
       return await doubaoDataSource.transcribeAudio(
-        audioData: Uint8List.fromList(audioBytes),
+        audioData: VoiceWav.pcm(audioBytes),
         appKey: EnvConfig.doubaoAsrAppKey,
         accessKey: EnvConfig.doubaoAsrAccessKey,
         resourceId: EnvConfig.doubaoAsrResourceId,

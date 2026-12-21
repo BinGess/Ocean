@@ -85,7 +85,7 @@ class ASRResponse {
     final code = json['code'];
     final hasSuccessCode = code == 1000 || code == 0;
     final hasError = json.containsKey('error');
-    
+
     // 解析 text
     // 结构通常是: {"result": {"text": "...", "utterances": [...]}}
     final result = json['result'];
@@ -97,21 +97,21 @@ class ASRResponse {
     // 真正的 final 通常由业务逻辑（如 definite=true 或 connection closed）决定
     // 这里我们尝试从 result 中获取更多信息
     bool isFinal = json['is_final'] ?? false;
-    
+
     if (!isFinal && result is Map && result['utterances'] is List) {
-       final utterances = result['utterances'] as List;
-       if (utterances.isNotEmpty) {
-         final lastUtterance = utterances.last;
-         if (lastUtterance is Map) {
-           // definite=true 表示这句话已经确定
-           if (lastUtterance['definite'] == true) {
-             // 注意：这只是这句话 final，不是整个会话 final。
-             // 但对于短语音识别，通常这句话就是全部。
-             // 暂时将 definite=true 视为 isFinal update
-             isFinal = true;
-           }
-         }
-       }
+      final utterances = result['utterances'] as List;
+      if (utterances.isNotEmpty) {
+        final lastUtterance = utterances.last;
+        if (lastUtterance is Map) {
+          // definite=true 表示这句话已经确定
+          if (lastUtterance['definite'] == true) {
+            // 注意：这只是这句话 final，不是整个会话 final。
+            // 但对于短语音识别，通常这句话就是全部。
+            // 暂时将 definite=true 视为 isFinal update
+            isFinal = true;
+          }
+        }
+      }
     }
 
     return ASRResponse(
@@ -269,7 +269,8 @@ class DoubaoASRClient {
 
   /// 生成 WebSocket Sec-WebSocket-Key
   String _generateWebSocketKey() {
-    final random = List<int>.generate(16, (i) => DateTime.now().millisecondsSinceEpoch % 256);
+    final random = List<int>.generate(
+        16, (i) => DateTime.now().millisecondsSinceEpoch % 256);
     return base64.encode(random);
   }
 
@@ -313,8 +314,7 @@ class DoubaoASRClient {
     }
 
     if (!_sessionReady && _handshakeCompleter != null) {
-      await _handshakeCompleter!.future
-          .timeout(const Duration(seconds: 10));
+      await _handshakeCompleter!.future.timeout(const Duration(seconds: 10));
     }
 
     await _sendMessage(
@@ -333,8 +333,7 @@ class DoubaoASRClient {
     }
 
     if (!_sessionReady && _handshakeCompleter != null) {
-      await _handshakeCompleter!.future
-          .timeout(const Duration(seconds: 10));
+      await _handshakeCompleter!.future.timeout(const Duration(seconds: 10));
     }
 
     // 发出 isLast 后服务端会主动关闭连接，属于预期行为
@@ -401,9 +400,11 @@ class DoubaoASRClient {
     payloadSize[3] = size & 0xFF;
 
     // 组合消息
-    final message = Uint8List(header.length + payloadSize.length + payload.length);
+    final message =
+        Uint8List(header.length + payloadSize.length + payload.length);
     message.setRange(0, header.length, header);
-    message.setRange(header.length, header.length + payloadSize.length, payloadSize);
+    message.setRange(
+        header.length, header.length + payloadSize.length, payloadSize);
     message.setRange(
       header.length + payloadSize.length,
       message.length,
@@ -421,8 +422,9 @@ class DoubaoASRClient {
 
     try {
       // 解析 header
-      if (message.length < 4) { // Header 只有 4 字节
-        return; 
+      if (message.length < 4) {
+        // Header 只有 4 字节
+        return;
       }
 
       // 关键修正：Header 大小单位是“4字节字”，所以 headerSz=1 代表 4 字节
@@ -437,7 +439,7 @@ class DoubaoASRClient {
       // Byte 4-7: [Size:32] (Big Endian)
 
       if (message.length < 8) {
-         return;
+        return;
       }
 
       // 尝试读取 Bytes 4-7 作为 Payload Size（假设没有 Sequence Number）
@@ -451,7 +453,8 @@ class DoubaoASRClient {
       // 格式1 (8字节header): Header(4) + PayloadSize(4) + Payload
       // 格式2 (12字节header): Header(4) + Sequence(4) + PayloadSize(4) + Payload
 
-      final hasSequenceNumber = (message.length != 8 + payloadSizeNoSeq) && message.length >= 12;
+      final hasSequenceNumber =
+          (message.length != 8 + payloadSizeNoSeq) && message.length >= 12;
 
       int headerLength;
       int payloadSize;
@@ -476,46 +479,35 @@ class DoubaoASRClient {
       }
 
       final payload = message.sublist(headerLength, headerLength + payloadSize);
-      
-      // 解码响应
-      try {
-         // 检查 Serialization Method
-         final compression = message[2] & 0x0F;
 
-         if (compression == CompressionMethod.gzip.value) {
-            // TODO: Handle GZIP
-            return;
-         }
+      final compression = message[2] & 0x0F;
 
-         final jsonStr = utf8.decode(payload);
-         final jsonData = json.decode(jsonStr) as Map<String, dynamic>;
+      final jsonStr = utf8.decode(compression == CompressionMethod.gzip.value
+          ? gzip.decode(payload)
+          : payload);
+      final jsonData = json.decode(jsonStr) as Map<String, dynamic>;
 
-         final code = jsonData['code'];
-         final messageText = jsonData['message']?.toString();
-         if (!_sessionReady) {
-           if (code == 0 || code == 1000) {
-             _sessionReady = true;
-             if (_handshakeCompleter != null &&
-                 !_handshakeCompleter!.isCompleted) {
-               _handshakeCompleter!.complete();
-             }
-           } else if (messageText != null &&
-               messageText.startsWith('setup session')) {
-             if (_handshakeCompleter != null &&
-                 !_handshakeCompleter!.isCompleted) {
-               _handshakeCompleter!
-                   .completeError(Exception(messageText));
-             }
-           }
-         }
-
-         // 构建响应
-         final response = ASRResponse.fromJson(jsonData);
-         _responseController.add(response);
-      } catch (_) {
-        // 忽略非 JSON 消息，不记录响应内容。
+      final code = jsonData['code'];
+      final messageText = jsonData['message']?.toString();
+      if (!_sessionReady) {
+        if (code == 0 || code == 1000) {
+          _sessionReady = true;
+          if (_handshakeCompleter != null &&
+              !_handshakeCompleter!.isCompleted) {
+            _handshakeCompleter!.complete();
+          }
+        } else if (messageText != null &&
+            messageText.startsWith('setup session')) {
+          if (_handshakeCompleter != null &&
+              !_handshakeCompleter!.isCompleted) {
+            _handshakeCompleter!.completeError(Exception(messageText));
+          }
+        }
       }
 
+      // 构建响应
+      final response = ASRResponse.fromJson(jsonData);
+      _responseController.add(response);
     } catch (e) {
       _responseController.addError(e);
     }

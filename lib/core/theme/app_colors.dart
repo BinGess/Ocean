@@ -21,12 +21,13 @@ class AppColors {
   static const Color sage = Color(0xFF8D9D86);
   static const Color terracotta = Color(0xFFB28C7F);
 
-  // ── 文字色阶 ──────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF2C2C2C);
+  // ── 文字色阶（收敛为三级暖墨，全表面满足 WCAG AA ≥ 4.5:1） ──
+  static const Color warmInk = Color(0xFF2E2A22);
+  static const Color textPrimary = warmInk;
   static const Color textSecondary = Color(0xFF5D4E3C);
-  static const Color textTertiary = Color(0xFF74685C);
-  static const Color textSubtle = Color(0xFF6F6256);
-  static const Color textMuted = Color(0xFF7A6C60);
+  static const Color textTertiary = Color(0xFF726558);
+  static const Color textSubtle = textTertiary;
+  static const Color textMuted = textTertiary;
 
   // ── 背景色阶 ──────────────────────────────────────────
   static const Color bgPrimary = Color(0xFFFAF6F1);
@@ -53,11 +54,28 @@ class AppColors {
   static const Color borderLight = Color(0xFFE8DED0);
   static const Color divider = Color(0xFFE8E0D5);
 
+  // ── 导航与交互状态色 ──────────────────────────────────
+  static const Color navPill = Color(0xFFE6EEF2);
+  static const Color navInactive = textTertiary;
+  static const Color unreadDot = Color(0xFFD45E35);
+  static const Color recording = Color(0xFFAD5039);
+  static const Color warmSplash = Color(0x1448697A);
+  static const Color warmHighlight = Color(0x0D48697A);
+  static const Color scrim = Color(0x522C241B);
+  static const Color shadowWarm = Color(0x145D4E3C);
+  static const Color proBg = Color(0xFFF3E6D3);
+  static const Color proText = Color(0xFF8A6535);
+  static const Color proTextStrong = Color(0xFF73552F);
+
   // ── 功能色 ────────────────────────────────────────────
-  static const Color success = Color(0xFF4CAF50);
-  static const Color warning = Color(0xFFFFB74D);
-  static const Color error = Color(0xFFFF3B30);
-  static const Color info = Color(0xFF2196F3);
+  static const Color success = Color(0xFF4F8A5B);
+  static const Color warning = Color(0xFFD69A42);
+  static const Color danger = Color(0xFFB53E2F);
+  static const Color dangerSoft = Color(0xFFFBECE9);
+  static const Color dangerBorder = Color(0xFFE9C9C4);
+  static const Color dangerDeep = Color(0xFF8F291E);
+  static const Color error = danger;
+  static const Color info = primary;
 
   // ── 情绪颜色（对应 MOOD_COLORS） ─────────────────────
   static const Map<String, MoodColors> moodColors = {

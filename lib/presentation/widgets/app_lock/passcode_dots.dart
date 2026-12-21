@@ -37,16 +37,12 @@ class PasscodeDots extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: hasError
-                ? const Color(0xFFE57373)
-                : (isFilled
-                    ? AppColors.accent
-                    : Colors.transparent),
+                ? AppColors.danger
+                : (isFilled ? AppColors.primary : Colors.transparent),
             border: Border.all(
               color: hasError
-                  ? const Color(0xFFE57373)
-                  : (isFilled
-                      ? AppColors.accent
-                      : AppColors.border),
+                  ? AppColors.danger
+                  : (isFilled ? AppColors.primary : AppColors.border),
               width: 2,
             ),
           ),

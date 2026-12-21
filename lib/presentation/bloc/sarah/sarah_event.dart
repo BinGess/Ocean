@@ -8,7 +8,11 @@ abstract class SarahEvent extends Equatable {
 }
 
 class SarahLoadRequested extends SarahEvent {
-  const SarahLoadRequested();
+  const SarahLoadRequested({this.accountChanged = false});
+
+  final bool accountChanged;
+  @override
+  List<Object?> get props => [accountChanged];
 }
 
 class SarahLetterRead extends SarahEvent {

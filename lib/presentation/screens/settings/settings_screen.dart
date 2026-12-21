@@ -1,6 +1,11 @@
+import '../../widgets/record_date_time_picker.dart';
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
+import 'package:mindflow/core/services/push_notification_service.dart';
 import 'dart:async';
+import 'package:permission_handler/permission_handler.dart'
+    show openAppSettings;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'account_info_screen.dart';
@@ -9,12 +14,14 @@ import 'export_screen.dart';
 import '../app_lock/app_lock_settings_screen.dart';
 import '../pro/pro_purchase_screen.dart';
 import '../../widgets/ai_auth_dialog.dart';
+import '../../widgets/ai_notice.dart';
 import '../../bloc/locale/locale_bloc.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/services/ai_auth_service.dart';
 import '../../../core/services/ocean_account_service.dart';
 import '../../../core/services/pro_subscription_service.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../data/datasources/local/hive_database.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -26,6 +33,83 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  Future<void> _cancelReminder() async {
+    if (getIt.isRegistered<PushNotificationService>()) {
+      await getIt<PushNotificationService>()
+          .schedule(enabled: false, hour: 0, minute: 0, body: '');
+    }
+  }
+
+  bool _reminderBusy = false, _notificationsDenied = false;
+  Future<void> _scheduleReminder(bool enabled, TimeOfDay time) async {
+    if (_reminderBusy) return;
+    setState(() => _reminderBusy = true);
+    final service = getIt<PushNotificationService>();
+    final strings = AppLocalizations.of(context)!;
+    try {
+      final ok = await service.schedule(
+          enabled: enabled,
+          hour: time.hour,
+          minute: time.minute,
+          body: strings.reminderPrompt);
+      final denied = enabled && !ok && !await service.enabled();
+      if (ok || denied) {
+        if (denied) {
+          await service.schedule(enabled: false, hour: 0, minute: 0, body: '');
+        }
+        await getIt<HiveDatabase>().settingsBox.putAll({
+          'daily_record_reminder_enabled': enabled && ok,
+          'daily_record_reminder_hour': time.hour,
+          'daily_record_reminder_minute': time.minute
+        });
+      }
+      if (!mounted) return;
+      _notificationsDenied = denied;
+      if (!ok && !denied) {
+        showJournalSnackBar(context, strings.reminderFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _reminderBusy = false);
+    }
+  }
+
+  Widget _reminder(AppLocalizations strings) {
+    final box = getIt<HiveDatabase>().settingsBox;
+    final enabled = box.get('daily_record_reminder_enabled') == true;
+    final time = TimeOfDay(
+        hour: box.get('daily_record_reminder_hour', defaultValue: 21),
+        minute: box.get('daily_record_reminder_minute', defaultValue: 0));
+    return Column(children: [
+      JournalRow(
+          icon: Icons.notifications_none_rounded,
+          title: strings.dailyReminder,
+          onTap: _reminderBusy ? null : () => _scheduleReminder(!enabled, time),
+          trailing: Switch.adaptive(
+              value: enabled,
+              activeTrackColor: AppColors.primary,
+              onChanged:
+                  _reminderBusy ? null : (v) => _scheduleReminder(v, time))),
+      if (enabled)
+        JournalRow(
+            icon: Icons.schedule_rounded,
+            title: time.format(context),
+            onTap: _reminderBusy
+                ? null
+                : () async {
+                    final selected = await showReminderTimePicker(
+                        context: context, initialTime: time);
+                    if (mounted && selected != null) {
+                      await _scheduleReminder(true, selected);
+                    }
+                  }),
+      if (_notificationsDenied)
+        JournalRow(
+            icon: Icons.notifications_off_outlined,
+            title: strings.reminderDenied,
+            onTap: openAppSettings),
+    ]);
+  }
+
   bool _aiAuthEnabled = false;
   bool _signedIn = false;
   bool _logoutLoading = false;
@@ -85,114 +169,106 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
+    const progress = SizedBox.square(
+        dimension: 18, child: CircularProgressIndicator(strokeWidth: 2));
+    final accountBusy = _logoutLoading || _deleteAccountLoading;
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
-      appBar: AppBar(
-        backgroundColor: AppColors.bgCard,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios,
-              size: 20, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          l10n.settings,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: journalBar(l10n.settings),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          // 账号分组
-          _buildSectionHeader('账号'),
-          const SizedBox(height: 8),
-          _buildNavItem(
-            title: '账号信息',
-            subtitle: _signedIn ? '查看手机号、昵称、头像和签名' : '当前未登录',
-            icon: Icons.account_circle_outlined,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AccountInfoScreen()),
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-
-          // 安全与隐私分组
+          JournalGroup(children: [
+            JournalRow(
+                title: l10n.accountTitle,
+                icon: Icons.account_circle_outlined,
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const AccountInfoScreen()))),
+            _buildLanguageItem(context, l10n),
+            if (defaultTargetPlatform == TargetPlatform.iOS &&
+                getIt.isRegistered<PushNotificationService>())
+              _reminder(l10n),
+          ]),
+          const SizedBox(height: 24),
           _buildSectionHeader(l10n.securityAndPrivacy),
           const SizedBox(height: 8),
-          _buildNavItem(
-            title: l10n.appLock,
-            subtitle: l10n.appLockSubtitle,
-            icon: Icons.lock_outline,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                    builder: (_) => const AppLockSettingsScreen()),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildSwitchItem(
-            title: l10n.aiServiceAuth,
-            subtitle: l10n.aiServiceAuthSubtitle,
-            icon: Icons.psychology_outlined,
-            value: _aiAuthEnabled,
-            onChanged: (value) => _handleAIAuthToggle(value),
-          ),
-          const SizedBox(height: 16),
-
-          // 数据管理分组
+          JournalGroup(children: [
+            JournalRow(
+                title: l10n.appLock,
+                icon: Icons.lock_outline,
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const AppLockSettingsScreen()))),
+            JournalRow(
+                title: l10n.aiServiceAuth,
+                subtitle: l10n.aiServiceAuthSubtitle,
+                icon: Icons.psychology_outlined,
+                onTap: () => _handleAIAuthToggle(!_aiAuthEnabled),
+                trailing: Switch.adaptive(
+                    activeTrackColor: AppColors.primary,
+                    value: _aiAuthEnabled,
+                    onChanged: _handleAIAuthToggle)),
+          ]),
+          const AiNotice(),
+          const SizedBox(height: 24),
           _buildSectionHeader(l10n.dataManagement),
           const SizedBox(height: 8),
-          _buildNavItem(
-            title: l10n.export,
-            subtitle: l10n.exportSubtitle,
-            icon: Icons.upload_file,
-            trailing: _buildProBadge(),
-            onTap: () {
-              if (getIt<ProSubscriptionService>().hasProFeatureAccess) {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ExportScreen()),
-                );
-              } else {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ProPurchaseScreen()),
-                );
-              }
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildClearLocalDataItem(),
-          const SizedBox(height: 16),
-
-          // 其他分组
-          _buildSectionHeader(l10n.other),
-          const SizedBox(height: 8),
-          _buildLanguageItem(context, l10n),
-          const SizedBox(height: 12),
-          _buildNavItem(
-            title: l10n.about,
-            subtitle: l10n.aboutSubtitle,
-            icon: Icons.info_outline,
-            onTap: () async {
-              await Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const AboutScreen()),
-              );
-              if (mounted) setState(() {});
-            },
-          ),
+          JournalGroup(children: [
+            JournalRow(
+                title: l10n.export,
+                icon: Icons.upload_file,
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  _buildProBadge(),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: AppColors.textMuted, size: 21)
+                ]),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            getIt<ProSubscriptionService>().hasProFeatureAccess
+                                ? const ExportScreen()
+                                : const ProPurchaseScreen()))),
+            JournalRow(
+                title: l10n.clearDevice,
+                icon: Icons.delete_outline_rounded,
+                destructive: true,
+                onTap:
+                    _clearLocalDataLoading ? null : _confirmAndClearLocalData,
+                trailing: _clearLocalDataLoading ? progress : null),
+          ]),
+          const SizedBox(height: 24),
+          JournalGroup(children: [
+            JournalRow(
+                title: l10n.about,
+                icon: Icons.info_outline,
+                onTap: () async {
+                  await Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const AboutScreen()));
+                  if (mounted) setState(() {});
+                }),
+          ]),
           if (_signedIn) ...[
             const SizedBox(height: 24),
-            _buildLogoutButton(),
-            const SizedBox(height: 12),
-            _buildDeleteAccountButton(l10n),
+            JournalGroup(children: [
+              JournalRow(
+                title: l10n.signOut,
+                icon: Icons.logout_rounded,
+                onTap: accountBusy ? null : _confirmAndLogout,
+                trailing: _logoutLoading ? progress : null,
+              ),
+              JournalRow(
+                title: l10n.deleteAccount,
+                icon: Icons.delete_forever_rounded,
+                destructive: true,
+                onTap:
+                    accountBusy ? null : () => _confirmAndDeleteAccount(l10n),
+                trailing: _deleteAccountLoading ? progress : null,
+              ),
+            ]),
           ],
           const SizedBox(height: 28),
         ],
@@ -202,159 +278,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// 语言设置项
   Widget _buildLanguageItem(BuildContext context, AppLocalizations l10n) {
-    return BlocBuilder<LocaleBloc, LocaleState>(
-      builder: (context, state) {
-        String currentLanguage;
-        if (state.isFollowingSystem) {
-          currentLanguage = l10n.languageSystem;
-        } else if (state.effectiveLocale.languageCode == 'en') {
-          currentLanguage = l10n.languageEnglish;
-        } else {
-          currentLanguage = l10n.languageChinese;
-        }
+    return BlocBuilder<LocaleBloc, LocaleState>(builder: (context, state) {
+      String currentLanguage;
+      if (state.isFollowingSystem) {
+        currentLanguage = l10n.languageSystem;
+      } else if (state.effectiveLocale.languageCode == 'en') {
+        currentLanguage = l10n.languageEnglish;
+      } else {
+        currentLanguage = l10n.languageChinese;
+      }
 
-        return InkWell(
-          onTap: () => _showLanguageSelector(context, l10n),
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.bgInput,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.language,
-                      color: AppColors.textSecondary),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.language,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        currentLanguage,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: AppColors.primary),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+      return JournalRow(
+          icon: Icons.language_rounded,
+          title: l10n.language,
+          subtitle: currentLanguage,
+          onTap: () => _showLanguageSelector(context, l10n));
+    });
   }
 
-  /// 显示语言选择器
-  void _showLanguageSelector(BuildContext context, AppLocalizations l10n) {
+  /// 显示语言选择器（暖纸统一选项面板）
+  Future<void> _showLanguageSelector(
+      BuildContext context, AppLocalizations l10n) async {
     final localeBloc = context.read<LocaleBloc>();
     final currentState = localeBloc.state;
 
-    showCupertinoModalPopup<void>(
+    final selected = await showJournalActionSheet<String>(
       context: context,
-      builder: (BuildContext context) {
-        return CupertinoActionSheet(
-          title: Text(l10n.selectLanguage),
-          actions: [
-            CupertinoActionSheetAction(
-              onPressed: () {
-                localeBloc.add(const LocaleChange(null));
-                Navigator.pop(context);
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(l10n.languageSystem),
-                  if (currentState.isFollowingSystem) ...[
-                    const SizedBox(width: 8),
-                    const Icon(Icons.check, color: AppColors.accent, size: 20),
-                  ],
-                ],
-              ),
-            ),
-            CupertinoActionSheetAction(
-              onPressed: () {
-                localeBloc.add(const LocaleChange(Locale('zh')));
-                Navigator.pop(context);
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(l10n.languageChinese),
-                  if (!currentState.isFollowingSystem &&
-                      currentState.effectiveLocale.languageCode == 'zh') ...[
-                    const SizedBox(width: 8),
-                    const Icon(Icons.check, color: AppColors.accent, size: 20),
-                  ],
-                ],
-              ),
-            ),
-            CupertinoActionSheetAction(
-              onPressed: () {
-                localeBloc.add(const LocaleChange(Locale('en')));
-                Navigator.pop(context);
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(l10n.languageEnglish),
-                  if (!currentState.isFollowingSystem &&
-                      currentState.effectiveLocale.languageCode == 'en') ...[
-                    const SizedBox(width: 8),
-                    const Icon(Icons.check, color: AppColors.accent, size: 20),
-                  ],
-                ],
-              ),
-            ),
-          ],
-          cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.cancel),
-          ),
-        );
-      },
+      title: l10n.selectLanguage,
+      cancelLabel: l10n.cancel,
+      options: [
+        JournalActionOption<String>(
+          value: 'system',
+          label: l10n.languageSystem,
+          selected: currentState.isFollowingSystem,
+        ),
+        JournalActionOption<String>(
+          value: 'zh',
+          label: l10n.languageChinese,
+          selected: !currentState.isFollowingSystem &&
+              currentState.effectiveLocale.languageCode == 'zh',
+        ),
+        JournalActionOption<String>(
+          value: 'en',
+          label: l10n.languageEnglish,
+          selected: !currentState.isFollowingSystem &&
+              currentState.effectiveLocale.languageCode == 'en',
+        ),
+      ],
     );
+
+    if (selected == null) return;
+    if (selected == 'system') {
+      localeBloc.add(const LocaleChange(null));
+    } else {
+      localeBloc.add(LocaleChange(Locale(selected)));
+    }
   }
 
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textSecondary,
-        ),
+      child: Semantics(
+        header: true,
+        child: Text(title, style: AppTypography.menuSection),
       ),
     );
   }
@@ -363,322 +349,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (getIt<ProSubscriptionService>().hasProFeatureAccess) {
       return const SizedBox.shrink();
     }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      margin: const EdgeInsets.only(right: 6),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD4B896), AppColors.accent],
-        ),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Text(
-        'Pro',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required VoidCallback onTap,
-    Widget? trailing,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.bgInput,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (trailing != null) trailing,
-            const Icon(Icons.chevron_right, color: AppColors.primary),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwitchItem({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-    bool enabled = true,
-    bool proRequired = false,
-  }) {
-    final needsPro =
-        proRequired && !getIt<ProSubscriptionService>().hasProFeatureAccess;
-
-    return GestureDetector(
-      onTap: needsPro
-          ? () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProPurchaseScreen()),
-              );
-            }
-          : null,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.bgInput,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (needsPro) _buildProBadge(),
-            if (needsPro)
-              const Icon(Icons.chevron_right, color: AppColors.primary)
-            else
-              CupertinoSwitch(
-                value: value,
-                activeTrackColor: AppColors.accent,
-                onChanged: enabled ? onChanged : null,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ── 清除本地数据 ───────────────────────────────────────────────────────────
-
-  Widget _buildClearLocalDataItem() {
-    return InkWell(
-      onTap: _clearLocalDataLoading ? null : _confirmAndClearLocalData,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF1EF),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: _clearLocalDataLoading
-                  ? const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFFB95045),
-                      ),
-                    )
-                  : const Icon(
-                      Icons.delete_sweep_outlined,
-                      color: Color(0xFFB95045),
-                    ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _clearLocalDataLoading ? '正在清除...' : '清除本地所有数据',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFB95045),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    '删除本机缓存的记录、信件等全部数据',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: Color(0xFFB95045)),
-          ],
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: JournalProBadge(textStyle: AppTypography.menuBadge),
     );
   }
 
   Future<void> _confirmAndClearLocalData() async {
-    final confirmed = await showCupertinoDialog<bool>(
+    final t = AppLocalizations.of(context)!;
+    final confirmed = await showJournalConfirmSheet(
       context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('清除本地所有数据？'),
-        content: const Text(
-          '此操作将删除本机缓存的日记记录、Sarah 信件、洞察报告等全部本地数据。\n\n'
-          '如果已登录，重新打开 App 后可从服务端恢复；'
-          '如果未登录，数据将无法找回。',
-        ),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('清除'),
-          ),
-        ],
-      ),
+      title: t.clearLocalTitle,
+      message: t.clearLocalMessage,
+      confirmLabel: t.clearLocalConfirm,
+      cancelLabel: t.cancel,
+      destructive: true,
+      icon: Icons.delete_sweep_outlined,
     );
     if (confirmed != true || !mounted) return;
 
     setState(() => _clearLocalDataLoading = true);
     try {
       await getIt<HiveDatabase>().clearAll();
+      await _cancelReminder();
       if (!mounted) return;
       // 返回上一级，让主页重新加载空状态
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('本地数据已清除'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      showJournalSnackBar(context, t.clearLocalSuccess);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('清除失败，请重试')),
-      );
+      showJournalSnackBar(context, t.clearLocalFailed);
     } finally {
       if (mounted) {
         setState(() => _clearLocalDataLoading = false);
       }
     }
-  }
-
-  Widget _buildLogoutButton() {
-    return OutlinedButton.icon(
-      onPressed: _logoutLoading ? null : _confirmAndLogout,
-      icon: _logoutLoading
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.logout_rounded, size: 20),
-      label: Text(_logoutLoading ? '正在退出...' : '退出登录'),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(50),
-        foregroundColor: const Color(0xFFB95045),
-        side: const BorderSide(color: Color(0xFFE9C9C4)),
-        backgroundColor: const Color(0xFFFFFBFA),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        textStyle: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
   }
 
   /// 处理AI授权开关切换
@@ -701,23 +406,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _confirmAndLogout() async {
-    final confirmed = await showCupertinoDialog<bool>(
+    final t = AppLocalizations.of(context)!;
+    final confirmed = await showJournalConfirmSheet(
       context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('确认退出登录？'),
-        content: const Text('退出后会清除本机账号缓存；重新登录后，可从服务端恢复该账号的数据。'),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('退出登录'),
-          ),
-        ],
-      ),
+      title: t.signOutTitle,
+      message: t.signOutMessage,
+      confirmLabel: t.signOut,
+      cancelLabel: t.cancel,
+      icon: Icons.logout_rounded,
     );
     if (confirmed != true || !mounted) return;
 
@@ -730,9 +426,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       await _loadAccountStatus();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已退出登录')),
-      );
+    } catch (_) {
+      if (mounted) showJournalSnackBar(context, t.signOutFailed);
     } finally {
       if (mounted) {
         setState(() => _logoutLoading = false);
@@ -740,53 +435,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Widget _buildDeleteAccountButton(AppLocalizations l10n) {
-    return OutlinedButton.icon(
-      onPressed: _deleteAccountLoading ? null : () => _confirmAndDeleteAccount(l10n),
-      icon: _deleteAccountLoading
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.delete_forever_rounded, size: 20),
-      label: Text(_deleteAccountLoading ? '正在删除...' : l10n.deleteAccount),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(50),
-        foregroundColor: const Color(0xFF8B1A10),
-        side: const BorderSide(color: Color(0xFFE9B8B4)),
-        backgroundColor: const Color(0xFFFFF8F7),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        textStyle: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
   Future<void> _confirmAndDeleteAccount(AppLocalizations l10n) async {
-    // First confirmation
-    final confirmed = await showCupertinoDialog<bool>(
+    final confirmed = await showJournalConfirmSheet(
       context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: Text(l10n.deleteAccountConfirmTitle),
-        content: Text(l10n.deleteAccountConfirmMessage),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.deleteAccountButton),
-          ),
-        ],
-      ),
+      title: l10n.deleteAccountConfirmTitle,
+      message: l10n.deleteAccountConfirmMessage,
+      confirmLabel: l10n.deleteAccountButton,
+      cancelLabel: l10n.cancel,
+      destructive: true,
+      icon: Icons.delete_forever_rounded,
     );
     if (confirmed != true || !mounted) return;
 
@@ -796,17 +453,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _deleteAccountLoading = true);
     try {
       await service.deleteAccount();
+      await _cancelReminder();
       if (!mounted) return;
       await _loadAccountStatus();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.deleteAccountSuccess)),
-      );
+      showJournalSnackBar(context, l10n.deleteAccountSuccess);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.deleteAccountFailed)),
-      );
+      showJournalSnackBar(context, l10n.deleteAccountFailed);
     } finally {
       if (mounted) {
         setState(() => _deleteAccountLoading = false);
@@ -814,26 +468,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// 显示撤销授权确认对话框
+  /// 显示撤销授权确认面板
   Future<bool?> _showRevokeConfirmation() {
     final l10n = AppLocalizations.of(context)!;
-    return showCupertinoDialog<bool>(
+    return showJournalConfirmSheet(
       context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: Text(l10n.disableAIService),
-        content: Text(l10n.disableAIServiceConfirm),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.close),
-          ),
-        ],
-      ),
+      title: l10n.disableAIService,
+      message: l10n.disableAIServiceConfirm,
+      confirmLabel: l10n.close,
+      cancelLabel: l10n.cancel,
+      destructive: true,
+      icon: Icons.psychology_outlined,
     );
   }
 }

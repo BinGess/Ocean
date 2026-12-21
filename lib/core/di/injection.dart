@@ -2,6 +2,8 @@
 /// 使用 get_it 进行依赖管理
 library;
 
+import 'package:mindflow/core/services/mood_calendar_service.dart';
+import 'package:mindflow/core/services/review_prompt_service.dart';
 import 'package:get_it/get_it.dart';
 import '../../domain/repositories/audio_repository.dart';
 import '../../domain/repositories/record_repository.dart';
@@ -125,6 +127,7 @@ Future<void> configureDependencies() async {
   final hiveDatabase = HiveDatabase();
   await hiveDatabase.init();
   getIt.registerSingleton<HiveDatabase>(hiveDatabase);
+  getIt.registerSingleton(ReviewPromptService(hiveDatabase.settingsBox));
 
   final oceanInstallationService = OceanInstallationService(
     database: hiveDatabase,
@@ -161,7 +164,8 @@ Future<void> configureDependencies() async {
   getIt.registerLazySingleton<DoubaoDataSource>(
     () => DoubaoDataSource(
       auth: getIt<AIAuthService>(),
-      asrClient: getIt<DoubaoASRClient>(),
+      asrClient:
+          DoubaoASRClient(), // File transcription must not close a live capture.
       llmClient: getIt<DoubaoLLMClient>(),
     ),
   );
@@ -214,6 +218,7 @@ Future<void> configureDependencies() async {
     () => SarahLetterRepositoryImpl(
       database: getIt<HiveDatabase>(),
       remoteDataSource: getIt<SarahLetterRemoteDataSource>(),
+      accountRevision: () => getIt<OceanAccountDataRefreshService>().revision,
     ),
   );
 
@@ -360,6 +365,11 @@ Future<void> configureDependencies() async {
     ),
   );
 
+  getIt.registerLazySingleton(() => MoodCalendarService(
+      getIt<HiveDatabase>(),
+      getIt<RecordRepository>(),
+      getIt<OceanRecordOwnershipService>(),
+      getIt<DailySummaryService>()));
   // ===== BLoCs =====
 
   // 音频 BLoC（工厂模式，每次创建新实例）
@@ -374,6 +384,7 @@ Future<void> configureDependencies() async {
   // 记录 BLoC
   getIt.registerFactory<RecordBloc>(
     () => RecordBloc(
+      reviews: getIt<ReviewPromptService>(),
       createQuickNoteUseCase: getIt<CreateQuickNoteUseCase>(),
       getRecordsUseCase: getIt<GetRecordsUseCase>(),
       updateRecordUseCase: getIt<UpdateRecordUseCase>(),
@@ -398,6 +409,8 @@ Future<void> configureDependencies() async {
 
   getIt.registerFactory<SarahBloc>(
     () => SarahBloc(
+      isSignedIn: () => getIt<OceanApiClient>().isSignedIn,
+      reviews: getIt<ReviewPromptService>(),
       getLettersUseCase: getIt<GetSarahLettersUseCase>(),
       ensureWelcomeLetterUseCase: getIt<EnsureWelcomeLetterUseCase>(),
       refreshLegacyInsightsUseCase: () async {
@@ -422,6 +435,7 @@ Future<void> cleanupDependencies() async {
   // 注意：BLoC 由 Flutter 的 BlocProvider 管理生命周期
 
   // 清理服务
+  getIt<PushNotificationService>().dispose();
   getIt<AppLockService>().dispose();
   getIt<AIAuthService>().dispose();
   getIt<DailySummaryService>().dispose();
@@ -431,6 +445,7 @@ Future<void> cleanupDependencies() async {
   // 清理网络客户端
   getIt<DoubaoLLMClient>().dispose();
   getIt<DoubaoASRClient>().dispose();
+  getIt<DoubaoDataSource>().asrClient.dispose();
 
   // 清理数据库
   await getIt<HiveDatabase>().close();

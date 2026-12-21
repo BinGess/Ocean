@@ -2,7 +2,9 @@
 /// 显示所有快速记录，按日期分组，时间轴样式
 library;
 
-import 'package:mindflow/presentation/widgets/ai_notice.dart';
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
+import 'package:mindflow/presentation/screens/records/mood_calendar_screen.dart';
+import 'package:mindflow/presentation/screens/insights/insights_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ import '../../../domain/entities/record.dart';
 import '../../../domain/entities/daily_summary.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/network/ocean_api_client.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/services/ocean_account_service.dart';
 import '../../../core/services/daily_summary_service.dart';
@@ -26,21 +29,15 @@ import '../../widgets/nvc_confirmation_modal.dart';
 import '../../widgets/daily_mood_picker.dart';
 import '../record_detail/record_detail_screen.dart';
 
-const emptyRecordsGuidanceItems = [
-  '可以用语音或文字记下一段想法、情绪、梦境或片刻观察。',
-  '记录变多后，这里会按日期整理出时间线和每日心情概览。',
-  '未登录时数据保存在本机；登录后会自动迁移并备份到服务端。',
-];
-
 class RecordsScreen extends StatefulWidget {
-  final VoidCallback? onNavigateToHome;
+  final VoidCallback? onCreate;
   final HiveDatabase? database;
   final DailySummaryService? dailySummaryService;
   final OceanRecordOwnershipService? ownershipService;
 
   const RecordsScreen({
     super.key,
-    this.onNavigateToHome,
+    this.onCreate,
     this.database,
     this.dailySummaryService,
     this.ownershipService,
@@ -130,6 +127,15 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
   void _loadRecords() {
     context.read<RecordBloc>().add(const RecordLoadList());
+  }
+
+  Future<void> _refreshRecords() async {
+    final bloc = context.read<RecordBloc>();
+    final done = bloc.stream
+        .firstWhere((s) => !s.isLoading)
+        .timeout(const Duration(seconds: 6), onTimeout: () => bloc.state);
+    bloc.add(const RecordLoadList());
+    await done;
   }
 
   void _loadDailyMoods() {
@@ -268,30 +274,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
     return _generatingSummaries.contains(summaryKey);
   }
 
-  /// 强制刷新最近一天的日总结（忽略 userOverridden）
-  Future<void> _forceRefreshLatestDailySummary() async {
-    if (_isRefreshingDailySummary) return;
-
-    final records = context.read<RecordBloc>().state.records;
-    final groupedRecords = _groupRecordsByDate(records);
-    final dates = _getDatesWithRecords(groupedRecords);
-
-    DateTime? targetDate;
-    List<Record> targetRecords = const [];
-    for (final date in dates) {
-      final dayRecords = groupedRecords[date] ?? const [];
-      if (dayRecords.length >= DailySummaryService.minRecordCount) {
-        targetDate = date;
-        targetRecords = dayRecords;
-        break;
-      }
-    }
-
-    if (targetDate == null) {
-      _loadRecords();
-      return;
-    }
-
+  Future<void> _refreshSummary(
+      DateTime targetDate, List<Record> targetRecords) async {
+    if (_isRefreshingDailySummary || _isGeneratingSummary(targetDate)) return;
     final summaryKey = getDailySummaryKey(targetDate);
     setState(() {
       _isRefreshingDailySummary = true;
@@ -506,13 +491,25 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
                         final groupedRecords =
                             _groupRecordsByDate(state.records);
-                        final dateRange = state.isEmpty
-                            ? _getTodayOnly()
-                            : _getDatesWithRecords(groupedRecords);
-
+                        if (state.isEmpty) {
+                          return RefreshIndicator(
+                              onRefresh: _refreshRecords,
+                              color: AppColors.primary,
+                              backgroundColor: AppColors.bgCard,
+                              child: CustomScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  slivers: [
+                                    SliverFillRemaining(
+                                        hasScrollBody: false,
+                                        child: _buildEmptyState())
+                                  ]));
+                        }
+                        final dateRange = _getDatesWithRecords(groupedRecords);
                         return RefreshIndicator(
-                          onRefresh: () async => _loadRecords(),
-                          color: AppColors.accent,
+                          onRefresh: _refreshRecords,
+                          color: AppColors.primary,
+                          backgroundColor: AppColors.bgCard,
                           child: ListView.builder(
                             padding: const EdgeInsets.fromLTRB(
                               AppSpacing.xl,
@@ -546,68 +543,21 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
   /// 顶部标题栏
   Widget _buildHeader() {
-    final l10n = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.lg,
-        AppSpacing.xl,
-        AppSpacing.sm,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            l10n.dailyRecords,
-            style: AppTypography.tabPageTitle,
-          ),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: _isRefreshingDailySummary
-                  ? null
-                  : _forceRefreshLatestDailySummary,
-              borderRadius: BorderRadius.circular(AppSpacing.md),
-              splashColor: AppColors.accent.withValues(alpha: 0.18),
-              highlightColor: AppColors.accent.withValues(alpha: 0.10),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.bgCard,
-                  borderRadius: BorderRadius.circular(AppSpacing.md),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: _isRefreshingDailySummary
-                      ? SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.8,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppColors.accent.withValues(alpha: 0.85),
-                            ),
-                          ),
-                        )
-                      : const Icon(
-                          Icons.refresh_rounded,
-                          size: 18,
-                          color: AppColors.accent,
-                        ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    final t = AppLocalizations.of(context)!;
+    return JournalHeader(t.dailyRecords, actions: [
+      IconButton(
+          tooltip: t.calendarTitle,
+          icon: const Icon(Icons.calendar_month_rounded),
+          color: AppColors.primary,
+          onPressed: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const MoodCalendarScreen()))),
+      IconButton(
+          tooltip: t.weekReview,
+          icon: const Icon(Icons.insights_rounded),
+          color: AppColors.primary,
+          onPressed: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const InsightsScreen()))),
+    ]);
   }
 
   Widget _buildErrorState(String? errorMessage) {
@@ -638,36 +588,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: _loadRecords,
-              borderRadius: BorderRadius.circular(AppSpacing.xxl),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xxl,
-                  vertical: AppSpacing.md,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppSpacing.xxl),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.accent.withValues(alpha: 0.16),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  l10n.retry,
-                  style: AppTypography.actionLabel.copyWith(
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          JournalAction(l10n.retry, onPressed: _loadRecords),
         ],
       ),
     );
@@ -679,63 +600,32 @@ class _RecordsScreenState extends State<RecordsScreen> {
     List<Record> records, {
     required bool isFirst,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(height: isFirst ? AppSpacing.xl : AppSpacing.md),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(height: isFirst ? AppSpacing.xl : AppSpacing.md),
 
-        // 日期标题行
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // 日期指示条
-            Container(
-              width: 3,
-              height: 16,
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              _formatDateTitle(date),
-              style: AppTypography.sectionTitle.copyWith(
-                fontSize: 16,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              _getDateLabel(date),
-              style: AppTypography.timeLabel.copyWith(
-                color: AppColors.textMuted,
-              ),
-            ),
-          ],
-        ),
+      // 日期标题行
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.sm,
+        children: [
+          Text(
+            _formatDateTitle(date),
+            style: AppTypography.recordsDay,
+          ),
+          Text(
+            _getDateLabel(date),
+            style: AppTypography.recordsMeta,
+          ),
+        ],
+      ),
 
-        const SizedBox(height: AppSpacing.md),
+      const SizedBox(height: AppSpacing.md),
 
-        // 每日心情概览
-        if (records.isNotEmpty) _buildDailyMoodCard(date, records),
-
-        // 记录列表（时间轴样式）
-        if (records.isEmpty)
-          _buildEmptyState()
-        else
-          ...records.asMap().entries.map((entry) {
-            final index = entry.key;
-            final record = entry.value;
-            final isLast = index == records.length - 1;
-            return _buildTimelineItem(
-              record,
-              isLast,
-              isSingle: records.length == 1,
-            );
-          }),
-      ],
-    );
+      _buildDailyMoodCard(date, records),
+      for (int i = 0; i < records.length; i++)
+        _buildTimelineItem(records[i], i == records.length - 1,
+            isSingle: records.length == 1),
+    ]);
   }
 
   /// 每日心情卡片
@@ -757,135 +647,72 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final displayMood = getMoodByImagePath(displayMoodImagePath) ?? defaultMood;
     final displayMoodLabel = localizedMoodLabel(context, displayMood);
     final aiMoodWord = dailySummary?.moodWord.trim() ?? '';
+    final summaryText = dailySummary?.oneSentence.trim() ?? '';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSecondary,
-        borderRadius: BorderRadius.circular(AppSpacing.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // 心情图标（可点击）
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => _handleMoodTap(date),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.bgCard,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: MoodIconByPath(
-                        imagePath: displayMoodImagePath,
-                        size: 22,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: InkWell(
-                  onTap: () => _handleMoodTap(date),
-                  borderRadius: BorderRadius.circular(AppSpacing.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            displayMoodLabel,
-                            style: AppTypography.sectionTitle.copyWith(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          // AI 返回的情绪关键词标签（放在“心情”右侧）
-                          if (dailySummary != null &&
-                              aiMoodWord.isNotEmpty) ...[
-                            const SizedBox(width: AppSpacing.xs),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.sm,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                aiMoodWord,
-                                style: AppTypography.chipLabel.copyWith(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.accent,
-                                ),
-                              ),
-                            ),
-                          ],
-                          // 正在生成中指示
-                          if (isGenerating) ...[
-                            const SizedBox(width: AppSpacing.xs),
-                            SizedBox(
-                              width: 10,
-                              height: 10,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 1.5,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppColors.accent.withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      if (dailySummary != null &&
-                          dailySummary.oneSentence.isNotEmpty)
-                        Text(
-                          dailySummary.oneSentence,
-                          style: AppTypography.sectionSubtle.copyWith(
-                            fontSize: 12,
-                            color: AppColors.textMuted,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      else
-                        Text(
-                          l10n.recordsCount(records.length),
-                          style: AppTypography.sectionSubtle.copyWith(
-                            fontSize: 12,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      if (dailySummary != null) const AiNotice(),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+    final title = aiMoodWord.isEmpty || aiMoodWord == displayMoodLabel
+        ? displayMoodLabel
+        : '$displayMoodLabel · $aiMoodWord';
+    return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Material(
+            color: AppColors.bgCardSecondary,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                    child: InkWell(
+                        onTap: () {
+                          AppHaptics.selection();
+                          _handleMoodTap(date);
+                        },
+                        child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
+                                AppSpacing.sm, AppSpacing.xs, AppSpacing.sm),
+                            child: Row(children: [
+                              MoodIconByPath(
+                                  imagePath: displayMoodImagePath, size: 24),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                  child: Wrap(
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 10,
+                                      runSpacing: 4,
+                                      children: [
+                                    Text(title,
+                                        style: AppTypography.recordsMood),
+                                    Text(
+                                        dailySummary == null
+                                            ? l10n.recordsCount(records.length)
+                                            : '${l10n.moodIndex} ${dailySummary.score}/10',
+                                        style: AppTypography.recordsMeta),
+                                  ])),
+                            ])))),
+                if (isGenerating)
+                  const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2)))
+                else if (records.length >= DailySummaryService.minRecordCount)
+                  IconButton(
+                      tooltip: l10n.refreshSummary,
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      color: AppColors.primary,
+                      onPressed: _isRefreshingDailySummary
+                          ? null
+                          : () => _refreshSummary(date, records)),
+              ]),
+              if (summaryText.isNotEmpty)
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
+                    child:
+                        Text(summaryText, style: AppTypography.recordsSummary)),
+            ])));
   }
 
   /// 构建时间轴样式的单条记录
@@ -904,7 +731,11 @@ class _RecordsScreenState extends State<RecordsScreen> {
         children: [
           // 左侧时间轴
           SizedBox(
-            width: 48,
+            // 放大文字时给 HH:mm 留出整行，避免时间从冒号处折断。
+            width: 48 *
+                MediaQuery.textScalerOf(context)
+                    .scale(AppTypography.recordsMeta.fontSize!) /
+                AppTypography.recordsMeta.fontSize!,
             child: Column(
               children: [
                 // 单条记录时：上方 Spacer 与下方 Spacer 等分，使时间+圆点垂直居中
@@ -913,9 +744,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 // 时间
                 Text(
                   _formatTime(record.createdAt),
-                  style: AppTypography.timeLabel.copyWith(
-                    color: AppColors.textMuted,
-                  ),
+                  style: AppTypography.recordsMeta,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 // 圆点
@@ -947,71 +776,80 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
           const SizedBox(width: AppSpacing.md),
 
-          // 右侧卡片
+          // 右侧卡片：margin 置于 Material 外部，使水波纹完整呈现且不溢出到卡片间距
           Expanded(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => _handleRecordTap(record),
-                borderRadius: BorderRadius.circular(AppSpacing.lg),
-                child: Container(
-                  margin: EdgeInsets.only(
-                    bottom: isLast ? AppSpacing.sm : AppSpacing.lg,
-                  ),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: AppColors.bgCard,
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: isLast ? AppSpacing.sm : AppSpacing.lg,
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppSpacing.lg),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.textSecondary.withValues(alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Material(
+                  color: AppColors.bgCard,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppSpacing.lg),
-                    border: Border.all(color: AppColors.border, width: 0.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.02),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    side: const BorderSide(
+                      color: AppColors.borderLight,
+                      width: 0.6,
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (record.transcription.isNotEmpty)
-                        Text(
-                          record.transcription,
-                          style: AppTypography.detailBody,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      if (hasMoods) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: moodTags.map((mood) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.sm,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.bgPrimary,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: AppColors.border,
-                                  width: 0.5,
-                                ),
-                              ),
-                              child: Text(
-                                mood,
-                                style: AppTypography.chipLabel.copyWith(
-                                  fontSize: 10,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ],
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      AppHaptics.selection();
+                      _handleRecordTap(record);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (record.transcription.isNotEmpty)
+                            Text(
+                              record.transcription,
+                              style: AppTypography.recordsEntry,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          if (hasMoods) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: moodTags.map((mood) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.bgPrimary,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: AppColors.borderLight,
+                                      width: 0.6,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    mood,
+                                    style: AppTypography.recordsMeta,
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1023,134 +861,22 @@ class _RecordsScreenState extends State<RecordsScreen> {
   }
 
   Widget _buildEmptyState() {
-    final l10n = AppLocalizations.of(context)!;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.xxl),
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-      decoration: BoxDecoration(
-        color: AppColors.bgCard.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.borderLight.withValues(alpha: 0.9),
-          width: 0.8,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(
-                  Icons.edit_note_rounded,
-                  size: 28,
-                  color: AppColors.accent,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.noRecords,
-                      style: AppTypography.sectionTitle.copyWith(
-                        fontSize: 18,
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '先留下一点点痕迹，Ocean 会慢慢帮你看见情绪和需要的线索。',
-                      style: AppTypography.bodySecondary.copyWith(
-                        fontSize: 13,
-                        height: 1.55,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          ...emptyRecordsGuidanceItems.map(_buildEmptyGuidanceRow),
-          const SizedBox(height: 18),
-          if (widget.onNavigateToHome != null)
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: widget.onNavigateToHome,
-                icon: const Icon(Icons.radio_button_checked_rounded, size: 18),
-                label: const Text('去记录此刻'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  textStyle: AppTypography.actionLabel.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyGuidanceRow(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 22,
-            height: 22,
-            margin: const EdgeInsets.only(top: 1),
-            decoration: BoxDecoration(
-              color: AppColors.bgCardSecondary,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: const Icon(
-              Icons.check_rounded,
-              size: 14,
-              color: AppColors.accent,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: AppTypography.bodySecondary.copyWith(
-                fontSize: 13,
-                height: 1.45,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    final t = AppLocalizations.of(context)!;
+    return Center(
+        child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.menu_book_rounded,
+                  size: 42, color: AppColors.primary),
+              const SizedBox(height: 16),
+              Text(t.noRecords, style: AppTypography.sectionTitle),
+              if (widget.onCreate != null) ...[
+                const SizedBox(height: 20),
+                JournalAction(t.writeEntry,
+                    onPressed: widget.onCreate,
+                    icon: Icons.edit_outlined)
+              ]
+            ])));
   }
 
   Map<DateTime, List<Record>> _groupRecordsByDate(List<Record> records) {
@@ -1173,11 +899,6 @@ class _RecordsScreenState extends State<RecordsScreen> {
   List<DateTime> _getDatesWithRecords(Map<DateTime, List<Record>> grouped) {
     final dates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
     return dates;
-  }
-
-  List<DateTime> _getTodayOnly() {
-    final now = DateTime.now();
-    return [DateTime(now.year, now.month, now.day)];
   }
 
   String _formatDateTitle(DateTime date) {

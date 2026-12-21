@@ -25,7 +25,7 @@ class InsightAuraPoster extends StatelessWidget {
 
     return Container(
       width: 340,
-      height: 560,
+      constraints: const BoxConstraints(minHeight: 560),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
@@ -41,44 +41,47 @@ class InsightAuraPoster extends StatelessWidget {
         child: Stack(
           children: [
             // 背景渐变层
-            _buildGradientBackground(colorScheme),
+            Positioned.fill(child: _buildGradientBackground(colorScheme)),
 
             // 光斑装饰
-            _buildAuraOrbs(colorScheme),
+            Positioned.fill(child: _buildAuraOrbs(colorScheme)),
 
             // 内容层
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 标题和日期
-                  _buildHeader(colorScheme),
+            ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 560),
+                child: IntrinsicHeight(
+                    child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 标题和日期
+                      _buildHeader(colorScheme),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                  // 核心洞察卡片
-                  _buildMainInsightCard(colorScheme),
+                      // 核心洞察卡片
+                      _buildMainInsightCard(colorScheme),
 
-                  const Spacer(),
+                      const Spacer(),
 
-                  // 高频情绪
-                  if (report.highFrequencyEmotions.isNotEmpty) ...[
-                    _buildHighFrequencySection(colorScheme),
-                    const SizedBox(height: 16),
-                  ],
+                      // 高频情绪
+                      if (report.highFrequencyEmotions.isNotEmpty) ...[
+                        _buildHighFrequencySection(colorScheme),
+                        const SizedBox(height: 16),
+                      ],
 
-                  // 行动建议
-                  if (report.actionSuggestions.isNotEmpty)
-                    _buildActionCapsule(colorScheme),
+                      // 行动建议
+                      if (report.actionSuggestions.isNotEmpty)
+                        _buildActionCapsule(colorScheme),
 
-                  const Spacer(),
+                      const Spacer(),
 
-                  // 品牌信息
-                  _buildBranding(colorScheme),
-                ],
-              ),
-            ),
+                      // 品牌信息
+                      _buildBranding(colorScheme),
+                    ],
+                  ),
+                ))),
           ],
         ),
       ),
@@ -169,7 +172,8 @@ class InsightAuraPoster extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
+        Expanded(
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -190,7 +194,7 @@ class InsightAuraPoster extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        )),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
@@ -282,35 +286,35 @@ class InsightAuraPoster extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         ...topEmotions.map((emotion) => Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 6),
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: colorScheme.accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  emotion.content,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.textPrimary,
-                    height: 1.5,
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 6),
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: colorScheme.accent,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      emotion.content,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colorScheme.textPrimary,
+                        height: 1.5,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        )),
+            )),
       ],
     );
   }

@@ -1,6 +1,7 @@
 // 记录仓储实现
 // 使用 Hive 进行本地存储
 
+import 'package:mindflow/core/audio/voice_wav.dart';
 import 'dart:async';
 import 'dart:convert';
 import '../../core/network/ocean_api_client.dart';
@@ -185,7 +186,8 @@ class RecordRepositoryImpl implements RecordRepository {
               OceanRecordSyncMapper.toServerRecord(record),
             )
             .timeout(serverCreateTimeout);
-        final serverRecord = _recordFromResponse(response);
+        final serverRecord =
+            _recordFromResponse(response).copyWith(audioUrl: record.audioUrl);
         await _cacheRecord(serverRecord, markCurrentAccount: true);
         await pendingSync?.unmarkRecord(serverRecord.id);
         return serverRecord;
@@ -227,9 +229,11 @@ class RecordRepositoryImpl implements RecordRepository {
           final serverRecordIds = <String>{};
           for (final item in data) {
             if (item is! Map) continue;
-            final record = OceanRecordSyncMapper.fromServerRecord(
+            var record = OceanRecordSyncMapper.fromServerRecord(
               Map<String, dynamic>.from(item),
             );
+            record = record.copyWith(
+                audioUrl: (await getRecordById(record.id))?.audioUrl);
             await _cacheRecord(record, markCurrentAccount: true);
             records.add(record);
             serverRecordIds.add(record.id);
@@ -299,7 +303,8 @@ class RecordRepositoryImpl implements RecordRepository {
           record.id,
           OceanRecordSyncMapper.toServerRecord(record),
         );
-        final serverRecord = _recordFromResponse(response);
+        final serverRecord =
+            _recordFromResponse(response).copyWith(audioUrl: record.audioUrl);
         await _cacheRecord(serverRecord, markCurrentAccount: true);
         await pendingSync?.unmarkRecord(serverRecord.id);
         return serverRecord;
@@ -322,6 +327,7 @@ class RecordRepositoryImpl implements RecordRepository {
   Future<void> deleteRecord(String id) async {
     if (await _isServerFirstEnabled()) {
       await recordsApi!.deleteRecord(id);
+      await VoiceWav.removeLocal(database.recordsBox.get(id)?.audioUrl);
       await database.recordsBox.delete(id);
       await database.settingsBox.delete('ocean_sync_deleted_record_$id');
       await ownershipService?.clearOwner(id);
@@ -359,6 +365,7 @@ class RecordRepositoryImpl implements RecordRepository {
         }),
       );
     }
+    await VoiceWav.removeLocal(database.recordsBox.get(id)?.audioUrl);
     await database.recordsBox.delete(id);
     await ownershipService?.clearOwner(id);
   }

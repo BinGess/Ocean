@@ -1,4 +1,5 @@
-import 'package:mindflow/presentation/widgets/ai_notice.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/di/injection.dart';
 import '../../../core/services/ocean_account_service.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../domain/entities/sarah_letter.dart';
 import '../../bloc/sarah/sarah_bloc.dart';
@@ -41,7 +43,10 @@ class _SarahScreenState extends State<SarahScreen> {
       _accountDataSubscription =
           getIt<OceanAccountDataRefreshService>().changes.listen((_) {
         if (!mounted) return;
-        context.read<SarahBloc>().add(const SarahLoadRequested());
+        _expandedLetterIds.clear();
+        context
+            .read<SarahBloc>()
+            .add(const SarahLoadRequested(accountChanged: true));
       });
     }
   }
@@ -68,15 +73,17 @@ class _SarahScreenState extends State<SarahScreen> {
   /// 下拉刷新：发起加载并等待 Bloc 完成，让 RefreshIndicator 知道何时收起
   Future<void> _onRefresh() async {
     final bloc = context.read<SarahBloc>();
-    bloc.add(const SarahLoadRequested());
-    // 等到 Bloc 发出 success / error 状态后，RefreshIndicator 才会自动收起
-    await bloc.stream.firstWhere(
+    final done = bloc.stream.firstWhere(
       (s) => s.status == SarahStatus.success || s.status == SarahStatus.error,
     );
+    bloc.add(const SarahLoadRequested());
+    await done;
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context) ??
+        AppLocalizations(Localizations.localeOf(context));
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Container(
@@ -89,126 +96,143 @@ class _SarahScreenState extends State<SarahScreen> {
           ),
         ),
         child: SafeArea(
-        bottom: false,
-        child: BlocConsumer<SarahBloc, SarahState>(
-          // 首次加载（冷启动 BLoC 为空 → 收到信件）时自动展开第一封。
-          // 再次进入页面时 BLoC 已有缓存，由 initState 里的 _expandFirstLetter 负责。
-          listenWhen: (previous, current) =>
-              previous.letters.isEmpty && current.letters.isNotEmpty,
-          listener: (context, state) => _expandFirstLetter(state),
-          builder: (context, state) {
-            if (state.status == SarahStatus.loading && state.letters.isEmpty) {
-              return const Center(
-                child: CircularProgressIndicator(
-                  color: _SarahColors.active,
+          bottom: false,
+          child: BlocConsumer<SarahBloc, SarahState>(
+            // A newer letter can arrive after the local preview.
+            listenWhen: (previous, current) =>
+                current.letters.isNotEmpty &&
+                (previous.weeklyLetter ?? previous.pastLetters.firstOrNull)
+                        ?.id !=
+                    (current.weeklyLetter ?? current.pastLetters.firstOrNull)
+                        ?.id,
+            listener: (context, state) => _expandFirstLetter(state),
+            builder: (context, state) {
+              if (state.status == SarahStatus.loading &&
+                  state.letters.isEmpty) {
+                return const Center(
+                  child: CircularProgressIndicator(
+                    color: _SarahColors.active,
+                  ),
+                );
+              }
+
+              // The featured (newest) letter: weeklyLetter if present,
+              // otherwise the first past letter.
+              final featured =
+                  state.weeklyLetter ?? state.pastLetters.firstOrNull;
+
+              // Archive = everything that isn't the featured letter.
+              // When weeklyLetter exists, pastLetters are already the archive.
+              // When it doesn't, skip the first past letter (shown as featured).
+              final archive = state.weeklyLetter != null
+                  ? state.pastLetters
+                  : (state.pastLetters.length > 1
+                      ? state.pastLetters.sublist(1)
+                      : <SarahLetter>[]);
+
+              // 只在「最新一封未读信件」上显示红点，避免历史信件批量出现红点干扰用户。
+              // 信件已按 newestFirst 排序，遍历 [featured, ...archive] 找第一个未读的即可。
+              final allLetters = [
+                if (featured != null) featured,
+                ...archive,
+              ];
+              final firstUnreadId =
+                  allLetters.where((l) => !l.isRead).firstOrNull?.id;
+
+              return RefreshIndicator(
+                onRefresh: _onRefresh,
+                color: _SarahColors.active,
+                backgroundColor: _SarahColors.paper,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(
+                        child: JournalHeader('From Sarah', actions: [
+                      IconButton(
+                          tooltip: t.aboutSarah,
+                          icon: const Icon(Icons.info_outline_rounded,
+                              color: AppColors.primary),
+                          onPressed: () => SarahAboutScreen.show(context))
+                    ])),
+                    if (featured == null)
+                      SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                              child: state.status == SarahStatus.error
+                                  ? TextButton(
+                                      onPressed: _onRefresh,
+                                      child: Text(t.retry))
+                                  : Text(t.noLetters,
+                                      style: AppTypography.bodySecondary))),
+                    if (featured != null) ...[
+                      SliverToBoxAdapter(
+                        child: _PastLetterTile(
+                          letter: featured,
+                          isExpanded: _expandedLetterIds.contains(featured.id),
+                          onToggle: () => _toggleLetter(featured),
+                          onDelete: () => _showDeleteSheet(context, featured),
+                          showUnreadDot: featured.id == firstUnreadId,
+                        ),
+                      ),
+                    ],
+
+                    // ── "往期信件" divider + archive ─────────────────────
+                    if (archive.isNotEmpty) ...[
+                      SliverToBoxAdapter(
+                          child: Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(20, 24, 20, 12),
+                              child: Text(t.pastLettersTitle,
+                                  style: AppTypography.sectionTitle))),
+                      SliverList.separated(
+                        itemCount: archive.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 14),
+                        itemBuilder: (context, index) {
+                          final letter = archive[index];
+                          return _PastLetterTile(
+                            letter: letter,
+                            isExpanded: _expandedLetterIds.contains(letter.id),
+                            onToggle: () => _toggleLetter(letter),
+                            onDelete: () => _showDeleteSheet(context, letter),
+                            showUnreadDot: letter.id == firstUnreadId,
+                          );
+                        },
+                      ),
+                    ],
+
+                    const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                  ],
                 ),
               );
-            }
-
-            // The featured (newest) letter: weeklyLetter if present,
-            // otherwise the first past letter.
-            final featured =
-                state.weeklyLetter ?? state.pastLetters.firstOrNull;
-
-            // Archive = everything that isn't the featured letter.
-            // When weeklyLetter exists, pastLetters are already the archive.
-            // When it doesn't, skip the first past letter (shown as featured).
-            final archive = state.weeklyLetter != null
-                ? state.pastLetters
-                : (state.pastLetters.length > 1
-                    ? state.pastLetters.sublist(1)
-                    : <SarahLetter>[]);
-
-            // 只在「最新一封未读信件」上显示红点，避免历史信件批量出现红点干扰用户。
-            // 信件已按 newestFirst 排序，遍历 [featured, ...archive] 找第一个未读的即可。
-            final allLetters = [
-              if (featured != null) featured,
-              ...archive,
-            ];
-            final firstUnreadId = allLetters
-                .where((l) => !l.isRead)
-                .firstOrNull
-                ?.id;
-
-            return RefreshIndicator(
-              onRefresh: _onRefresh,
-              color: _SarahColors.active,
-              backgroundColor: _SarahColors.paper,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  // ── Header ──────────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: _SarahHeader(totalCount: state.totalCount),
-                  ),
-
-                  // ── Featured letter (always first, no section label) ─
-                  if (featured != null) ...[
-                    if (state.weeklyLetter != null)
-                      // Keep "本周来信" label only when there's a real weekly letter
-                      const SliverToBoxAdapter(
-                        child: _SectionTitle(title: '本周来信'),
-                      ),
-                    SliverToBoxAdapter(
-                      child: _CurrentWeekLetterCard(
-                        letter: featured,
-                        isExpanded: _expandedLetterIds.contains(featured.id),
-                        onToggle: () => _toggleLetter(featured),
-                        onDelete: () => _showDeleteSheet(context, featured),
-                        showUnreadDot: featured.id == firstUnreadId,
-                      ),
-                    ),
-                  ],
-
-                  // ── "往期信件" divider + archive ─────────────────────
-                  if (archive.isNotEmpty) ...[
-                    const SliverToBoxAdapter(
-                      child: _SectionTitle(title: '往期信件', centered: true),
-                    ),
-                    SliverList.separated(
-                      itemCount: archive.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 14),
-                      itemBuilder: (context, index) {
-                        final letter = archive[index];
-                        return _PastLetterTile(
-                          letter: letter,
-                          isExpanded: _expandedLetterIds.contains(letter.id),
-                          onToggle: () => _toggleLetter(letter),
-                          onDelete: () => _showDeleteSheet(context, letter),
-                          showUnreadDot: letter.id == firstUnreadId,
-                        );
-                      },
-                    ),
-                  ],
-
-                  const SliverToBoxAdapter(child: SizedBox(height: 40)),
-                ],
-              ),
-            );
-          },
+            },
+          ),
         ),
-      ),
       ),
     );
   }
 
-  void _showDeleteSheet(BuildContext context, SarahLetter letter) {
-    showModalBottomSheet<void>(
+  Future<void> _showDeleteSheet(
+      BuildContext context, SarahLetter letter) async {
+    final dateLabel = _formatLetterDateLabel(letter);
+    final confirmed = await showJournalConfirmSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _DeleteLetterSheet(
-        letter: letter,
-        onConfirm: () {
-          Navigator.of(context).pop();
-          context
-              .read<SarahBloc>()
-              .add(SarahLetterDeleteRequested(letterId: letter.id));
-        },
-      ),
+      title: '删除这封信',
+      subtitle: dateLabel,
+      message: '删除后无法恢复，本地和服务端记录都将被清除。',
+      confirmLabel: '删除',
+      cancelLabel: '取消',
+      destructive: true,
+      icon: Icons.delete_outline_rounded,
     );
+    if (confirmed == true && context.mounted) {
+      context
+          .read<SarahBloc>()
+          .add(SarahLetterDeleteRequested(letterId: letter.id));
+    }
   }
 
   void _toggleLetter(SarahLetter letter) {
+    AppHaptics.selection();
     setState(() {
       if (_expandedLetterIds.contains(letter.id)) {
         _expandedLetterIds.remove(letter.id);
@@ -219,146 +243,6 @@ class _SarahScreenState extends State<SarahScreen> {
         }
       }
     });
-  }
-}
-
-class _SarahHeader extends StatelessWidget {
-  const _SarahHeader({
-    required this.totalCount,
-  });
-
-  final int totalCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 30, 28, 26),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Expanded(
-                child: Text(
-                  'From Sarah',
-                  style: AppTypography.tabPageTitle,
-                ),
-              ),
-              Text(
-                '共 $totalCount 封信',
-                style: AppTypography.sectionSubtle.copyWith(
-                  color: _SarahColors.mutedGold,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 2),
-              // ── 说明页入口 ──────────────────────────────
-              GestureDetector(
-                onTap: () => SarahAboutScreen.show(context),
-                behavior: HitTestBehavior.opaque,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.help_outline_rounded,
-                    size: 19,
-                    color: _SarahColors.mutedGold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Stay with you',
-            style: AppTypography.bodyQuote.copyWith(
-              color: _SarahColors.mutedGold,
-              fontSize: 20,
-              fontFamily: AppTypography.serifFamily,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({
-    required this.title,
-    this.centered = false,
-  });
-
-  final String title;
-  final bool centered;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(28, centered ? 28 : 0, 28, 14),
-      child: Row(
-        children: [
-          if (centered)
-            const Expanded(child: Divider(color: _SarahColors.line)),
-          if (centered) const SizedBox(width: 12),
-          Text(
-            title,
-            style: AppTypography.sectionTitle.copyWith(
-              color: _SarahColors.active,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(child: Divider(color: _SarahColors.line)),
-        ],
-      ),
-    );
-  }
-}
-
-class _CurrentWeekLetterCard extends StatelessWidget {
-  const _CurrentWeekLetterCard({
-    required this.letter,
-    required this.isExpanded,
-    required this.onToggle,
-    required this.onDelete,
-    required this.showUnreadDot,
-  });
-
-  final SarahLetter letter;
-  final bool isExpanded;
-  final VoidCallback onToggle;
-  final VoidCallback onDelete;
-  final bool showUnreadDot;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onLongPress: onDelete,
-      child: _LetterPaper(
-        letter: letter,
-        expanded: isExpanded,
-        showUnreadDot: showUnreadDot,
-        margin: const EdgeInsets.fromLTRB(28, 0, 28, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _LetterDate(letter: letter),
-            const SizedBox(height: 22),
-            _LetterBody(
-              letter: letter,
-              expanded: isExpanded,
-              maxLines: 4,
-            ),
-            _ToggleArrow(
-              expanded: isExpanded,
-              onTap: onToggle,
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -379,39 +263,48 @@ class _PastLetterTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onToggle,
-      onLongPress: onDelete,
-      child: Semantics(
-        button: true,
-        label: isExpanded ? '收起 Sarah 信件' : '展开 Sarah 信件',
-        // Same visual layout as _CurrentWeekLetterCard — illustration +
-        // date + multi-line body + toggle button, no compact mode.
-        child: _LetterPaper(
-          letter: letter,
-          expanded: isExpanded,
-          showUnreadDot: showUnreadDot,
-          margin: const EdgeInsets.fromLTRB(28, 0, 28, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _LetterDate(letter: letter),
-              SizedBox(height: isExpanded ? 18 : 22),
-              _LetterBody(
-                letter: letter,
-                expanded: isExpanded,
-                maxLines: 4,
+    final body = _LetterBody(letter: letter, expanded: isExpanded, maxLines: 4);
+    return Center(
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: JournalPressScale(
+              pressedScale: 0.988,
+              onTap: onToggle,
+              onLongPress: onDelete,
+              child: Semantics(
+                button: true,
+                label: isExpanded ? '收起 Sarah 信件' : '展开 Sarah 信件',
+                child: _LetterPaper(
+                  letter: letter,
+                  expanded: isExpanded,
+                  showUnreadDot: showUnreadDot,
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _LetterDate(letter: letter),
+                      const SizedBox(height: 10),
+                      if (MediaQuery.disableAnimationsOf(context))
+                        body
+                      else
+                        AnimatedSize(
+                          duration: AppMotion.of(context, AppMotion.gentle),
+                          curve: AppMotion.decelerate,
+                          alignment: Alignment.topCenter,
+                          child: body,
+                        ),
+                      SizedBox(
+                          height: isExpanded ? AppSpacing.sm : AppSpacing.xs),
+                      _ToggleArrow(
+                        expanded: isExpanded,
+                        onTap: onToggle,
+                        onDelete: onDelete,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              _ToggleArrow(
-                expanded: isExpanded,
-                onTap: onToggle,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+            )));
   }
 }
 
@@ -428,6 +321,7 @@ class _LetterPaper extends StatelessWidget {
   final Widget child;
   final EdgeInsets margin;
   final bool expanded;
+
   /// 是否显示未读红点。由外部计算后传入（仅最新一封未读信件显示），
   /// 而非每封未读都显示，避免历史信件批量展示红点干扰用户。
   final bool showUnreadDot;
@@ -454,30 +348,17 @@ class _LetterPaper extends StatelessWidget {
       child: Stack(
         children: [
           CustomPaint(
-            painter: const _PaperPainter(),
-            child: Stack(
-              children: [
-                Positioned(
-                  top: 28,
-                  right: 14,
-                  child: IgnorePointer(
-                    child: _SarahIllustration(
-                      letter: letter,
-                      size: 88,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(38, 34, 18, 18),
-                  child: child,
-                ),
-              ],
-            ),
+            painter: _PaperPainter(
+                MediaQuery.textScalerOf(context).scale(expanded ? 16 : 15) *
+                    1.75),
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(40, 16, 18, AppSpacing.sm),
+                child: child),
           ),
           if (showUnreadDot)
             Positioned(
-              top: 22,
-              right: 24,
+              top: 12,
+              right: 12,
               child: Container(
                 key: ValueKey('sarah-unread-dot-${letter.id}'),
                 width: 11,
@@ -508,40 +389,35 @@ class _LetterBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      ShaderMask(
-        shaderCallback: (bounds) {
-          if (expanded) {
-            return const LinearGradient(
-              colors: [Colors.black, Colors.black],
-            ).createShader(bounds);
-          }
+    return ShaderMask(
+      shaderCallback: (bounds) {
+        if (expanded) {
           return const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.black, Colors.black, Colors.transparent],
-            stops: [0, 0.7, 1],
+            colors: [Colors.black, Colors.black],
           ).createShader(bounds);
-        },
-        blendMode: BlendMode.dstIn,
-        child: Padding(
-          padding: const EdgeInsets.only(right: 10),
-          child: Text(
-            letter.content,
-            maxLines: expanded ? null : maxLines,
-            overflow: expanded ? TextOverflow.visible : TextOverflow.fade,
-            style: AppTypography.bodyPrimary.copyWith(
-              color: _SarahColors.ink,
-              height: 1.6,
-              fontSize: 15.0,
-              fontWeight: FontWeight.w400,
-              fontFamily: AppTypography.serifFamily,
-            ),
+        }
+        return const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.black, Colors.black, Colors.transparent],
+          stops: [0, 0.7, 1],
+        ).createShader(bounds);
+      },
+      blendMode: BlendMode.dstIn,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 10),
+        child: Text(
+          letter.content,
+          maxLines: expanded ? null : maxLines,
+          overflow: expanded ? TextOverflow.visible : TextOverflow.fade,
+          style: AppTypography.detailBody.copyWith(
+            color: _SarahColors.ink,
+            height: 1.75,
+            fontSize: expanded ? 16 : 15,
           ),
         ),
       ),
-      const AiNotice(),
-    ]);
+    );
   }
 }
 
@@ -552,94 +428,87 @@ class _LetterDate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      _formatLetterDate(letter),
-      style: AppTypography.pageMeta.copyWith(
-        color: _SarahColors.mutedGold,
-        fontSize: 17,
-        fontFamily: AppTypography.serifFamily,
-        fontWeight: FontWeight.w600,
-        height: 1.35,
-      ),
-    );
+    return Row(children: [
+      Expanded(
+          child: Text(
+        _formatLetterDateLabel(letter),
+        style: AppTypography.detailTitle.copyWith(
+          color: _SarahColors.mutedGold,
+          fontFamily: AppTypography.serifFamily,
+          fontWeight: FontWeight.w600,
+          height: 1.35,
+        ),
+      )),
+      if (MediaQuery.sizeOf(context).width >= 360 &&
+          MediaQuery.textScalerOf(context).scale(17) < 22) ...[
+        const SizedBox(width: 8),
+        ExcludeSemantics(child: _SarahIllustration(letter: letter, size: 56))
+      ]
+    ]);
   }
+}
 
-  String _formatLetterDate(SarahLetter letter) {
-    if (letter.type != LetterType.welcome) {
-      final range = _resolvePeriodRange(letter);
-      return '${DateFormat('yy.M.d').format(range.start)} - ${DateFormat('M.d').format(range.end)}';
-    }
-    // e.g. "26.5.20 周三"
-    return '${DateFormat('yy.M.d').format(letter.createdAt)} ${_weekday(letter.createdAt)}';
+String _formatLetterDateLabel(SarahLetter letter) {
+  if (letter.type != LetterType.welcome) {
+    final start = letter.weekStart ??
+        (letter.weekEnd?.subtract(const Duration(days: 6)) ??
+            DateTime(letter.createdAt.year, letter.createdAt.month,
+                    letter.createdAt.day)
+                .subtract(Duration(
+                    days: letter.createdAt.weekday - DateTime.monday)));
+    final end = letter.weekEnd ?? start.add(const Duration(days: 6));
+    return '${DateFormat('yy.M.d').format(start)} - ${DateFormat('M.d').format(end)}';
   }
-
-  DateTimeRange _resolvePeriodRange(SarahLetter letter) {
-    final start = letter.weekStart;
-    final end = letter.weekEnd;
-    if (start != null && end != null) {
-      return DateTimeRange(start: start, end: end);
-    }
-    if (start != null) {
-      return DateTimeRange(
-        start: start,
-        end: start.add(const Duration(days: 6)),
-      );
-    }
-    if (end != null) {
-      return DateTimeRange(
-        start: end.subtract(const Duration(days: 6)),
-        end: end,
-      );
-    }
-
-    final fallbackStart = _weekStartFor(letter.createdAt);
-    return DateTimeRange(
-      start: fallbackStart,
-      end: fallbackStart.add(const Duration(days: 6)),
-    );
-  }
-
-  DateTime _weekStartFor(DateTime date) {
-    final day = DateTime(date.year, date.month, date.day);
-    return day.subtract(Duration(days: day.weekday - DateTime.monday));
-  }
-
-  String _weekday(DateTime date) {
-    const names = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    return names[date.weekday - 1];
-  }
+  const names = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  return '${DateFormat('yy.M.d').format(letter.createdAt)} ${names[letter.createdAt.weekday - 1]}';
 }
 
 class _ToggleArrow extends StatelessWidget {
   const _ToggleArrow({
     required this.expanded,
     required this.onTap,
+    required this.onDelete,
   });
 
   final bool expanded;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 6, 0, 2),
-          child: AnimatedRotation(
-            turns: expanded ? 0.5 : 0,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            child: const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 22,
-              color: _SarahColors.active,
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        if (expanded)
+          IconButton(
+            tooltip: '删除信件',
+            onPressed: onDelete,
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              size: 18,
+              color: _SarahColors.mutedGold.withValues(alpha: 0.7),
+            ),
+          )
+        else
+          const SizedBox.shrink(),
+        IconButton(
+          tooltip: expanded ? '收起信件' : '展开信件',
+          onPressed: onTap,
+          icon: SizedBox.square(
+            dimension: 24,
+            child: AnimatedRotation(
+              turns: expanded ? 0.5 : 0,
+              duration: AppMotion.of(context, AppMotion.fast),
+              curve: AppMotion.curve,
+              child: const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 22,
+                color: _SarahColors.active,
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -671,7 +540,8 @@ class _SarahIllustration extends StatelessWidget {
 }
 
 class _PaperPainter extends CustomPainter {
-  const _PaperPainter();
+  const _PaperPainter(this.lineHeight);
+  final double lineHeight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -690,11 +560,11 @@ class _PaperPainter extends CustomPainter {
     _drawSoftTopEdge(canvas, size);
 
     final linePaint = Paint()
-      ..color = _SarahColors.rule.withValues(alpha: 0.78)
+      ..color = _SarahColors.rule.withValues(alpha: 0.29)
       ..strokeWidth = 0.48
       ..isAntiAlias = true;
     final lastRuleY = size.height - 30;
-    for (double y = 30; y < lastRuleY; y += 26) {
+    for (double y = 82; lineHeight < 42 && y < lastRuleY; y += lineHeight) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
     }
 
@@ -779,7 +649,8 @@ class _PaperPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PaperPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _PaperPainter oldDelegate) =>
+      lineHeight != oldDelegate.lineHeight;
 }
 
 class _SarahPlaceholderPainter extends CustomPainter {
@@ -810,184 +681,18 @@ class _SarahPlaceholderPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// ── Delete confirmation bottom sheet ────────────────────────────────────────
-
-class _DeleteLetterSheet extends StatelessWidget {
-  const _DeleteLetterSheet({
-    required this.letter,
-    required this.onConfirm,
-  });
-
-  final SarahLetter letter;
-  final VoidCallback onConfirm;
-
-  @override
-  Widget build(BuildContext context) {
-    final dateLabel = _buildDateLabel();
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 32),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFAF6EF),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // ── Drag handle ─────────────────────────────────────────────
-          Container(
-            margin: const EdgeInsets.only(top: 12, bottom: 4),
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: _SarahColors.line,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-
-          // ── Letter info ──────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
-            child: Column(
-              children: [
-                const Text(
-                  '删除这封信',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: _SarahColors.ink,
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  dateLabel,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: _SarahColors.mutedGold,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  '删除后无法恢复，本地和服务端记录都将被清除。',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: Color(0x802E2A22), // ink @ 50%
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 18),
-          Divider(height: 1, color: _SarahColors.line.withValues(alpha: 0.6)),
-
-          // ── Delete action ────────────────────────────────────────────
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onConfirm,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              alignment: Alignment.center,
-              child: const Text(
-                '删除',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFFD44C3C),
-                ),
-              ),
-            ),
-          ),
-
-          Divider(height: 1, color: _SarahColors.line.withValues(alpha: 0.6)),
-
-          // ── Cancel ───────────────────────────────────────────────────
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).pop(),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              alignment: Alignment.center,
-              child: const Text(
-                '取消',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w500,
-                  color: _SarahColors.active,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 4),
-        ],
-      ),
-    );
-  }
-
-  String _buildDateLabel() {
-    if (letter.type != LetterType.welcome) {
-      final range = _resolvePeriodRange();
-      return '${DateFormat('yy.M.d').format(range.start)} - ${DateFormat('M.d').format(range.end)}';
-    }
-
-    const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    final wd = weekdays[letter.createdAt.weekday - 1];
-    return '${DateFormat('yy.M.d').format(letter.createdAt)} $wd';
-  }
-
-  DateTimeRange _resolvePeriodRange() {
-    final start = letter.weekStart;
-    final end = letter.weekEnd;
-    if (start != null && end != null) {
-      return DateTimeRange(start: start, end: end);
-    }
-    if (start != null) {
-      return DateTimeRange(
-        start: start,
-        end: start.add(const Duration(days: 6)),
-      );
-    }
-    if (end != null) {
-      return DateTimeRange(
-        start: end.subtract(const Duration(days: 6)),
-        end: end,
-      );
-    }
-
-    final day = DateTime(
-      letter.createdAt.year,
-      letter.createdAt.month,
-      letter.createdAt.day,
-    );
-    final fallbackStart =
-        day.subtract(Duration(days: day.weekday - DateTime.monday));
-    return DateTimeRange(
-      start: fallbackStart,
-      end: fallbackStart.add(const Duration(days: 6)),
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _SarahColors {
   static const paper = Color(0xFFFFFDF8);
-  static const active = Color(0xFF8A7655);
-  static const mutedGold = Color(0xFFA18E6B);
+  static const active = AppColors.primary;
+  static const mutedGold = Color(0xff816444);
   static const ink = Color(0xFF2E2A22);
-  static const line = Color(0xFFD9CDBB);
   static const rule =
       Color(0xFFBFAE9C); // deeper warm tan for visible ruled lines
   static const marginLine = Color(0xFFECC6BA);
   static const paperBorder = Color(0xFFEDE4D7);
   static const paperFiber = Color(0xFFCDBFA8);
   static const paperEdge = Color(0xFFD8C9B3);
-  static const unread = Color(0xFFD45E35);
+  static const unread = AppColors.unreadDot;
 }

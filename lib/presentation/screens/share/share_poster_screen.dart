@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:screenshot/screenshot.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/record.dart';
 import '../../widgets/share_poster/share_poster.dart';
 
@@ -53,23 +54,25 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _isDarkMode ? const Color(0xFF0A0A0A) : const Color(0xFFF5F5F5),
+      backgroundColor:
+          _isDarkMode ? const Color(0xFF0A0A0A) : AppColors.bgPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: Icon(
             Icons.close,
-            color: _isDarkMode ? Colors.white70 : const Color(0xFF2C2C2C),
+            color: _isDarkMode ? Colors.white70 : AppColors.primaryDark,
           ),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           '分享海报',
           style: TextStyle(
-            color: _isDarkMode ? Colors.white : const Color(0xFF2C2C2C),
-            fontSize: 17,
+            color: _isDarkMode ? Colors.white : AppColors.warmInk,
+            fontSize: 18,
             fontWeight: FontWeight.w600,
+            letterSpacing: 0,
           ),
         ),
         centerTitle: true,
@@ -78,7 +81,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
           IconButton(
             icon: Icon(
               _isDarkMode ? Icons.light_mode : Icons.dark_mode,
-              color: _isDarkMode ? Colors.white70 : const Color(0xFF6B7280),
+              color: _isDarkMode ? Colors.white70 : AppColors.textTertiary,
             ),
             onPressed: () {
               setState(() {
@@ -94,11 +97,15 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
           Expanded(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                child: Screenshot(
-                  controller: _screenshotController,
-                  child: _buildPoster(),
-                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Screenshot(
+                      controller: _screenshotController,
+                      child:
+                          MediaQuery.withNoTextScaling(child: _buildPoster()),
+                    )),
               ),
             ),
           ),
@@ -163,31 +170,29 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
 
             const SizedBox(height: 20),
 
-            // 操作按钮
-            Row(
-              children: [
-                // 保存到相册
-                Expanded(
-                  child: _buildActionButton(
-                    icon: Icons.save_alt,
-                    label: '保存图片',
-                    onTap: _saveToGallery,
-                    isPrimary: false,
-                  ),
-                ),
+            LayoutBuilder(builder: (context, box) {
+              final save = _buildActionButton(
+                  icon: Icons.save_alt,
+                  label: '保存图片',
+                  onTap: _saveToGallery,
+                  isPrimary: false);
+              final share = _buildActionButton(
+                  icon: Icons.share,
+                  label: '分享',
+                  onTap: _shareImage,
+                  isPrimary: true);
+              if (box.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(15) * 17) {
+                return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [save, const SizedBox(height: 8), share]);
+              }
+              return Row(children: [
+                Expanded(child: save),
                 const SizedBox(width: 12),
-                // 分享
-                Expanded(
-                  flex: 2,
-                  child: _buildActionButton(
-                    icon: Icons.share,
-                    label: '分享',
-                    onTap: _shareImage,
-                    isPrimary: true,
-                  ),
-                ),
-              ],
-            ),
+                Expanded(flex: 2, child: share)
+              ]);
+            }),
           ],
         ),
       ),
@@ -241,7 +246,8 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
   }) {
     final isSelected = _currentStyle == style;
     final primaryColor = _isDarkMode ? Colors.white : const Color(0xFF48697A);
-    final secondaryColor = _isDarkMode ? Colors.white38 : const Color(0xFF9CA3AF);
+    final secondaryColor =
+        _isDarkMode ? Colors.white70 : const Color(0xFF626A70);
 
     return GestureDetector(
       onTap: () {
@@ -299,7 +305,9 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: isPrimary ? primaryColor : (_isDarkMode ? Colors.white12 : const Color(0xFFF5F5F5)),
+          color: isPrimary
+              ? primaryColor
+              : (_isDarkMode ? Colors.white12 : const Color(0xFFF5F5F5)),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -320,14 +328,18 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
               Icon(
                 icon,
                 size: 18,
-                color: isPrimary ? Colors.white : (_isDarkMode ? Colors.white70 : primaryColor),
+                color: isPrimary
+                    ? Colors.white
+                    : (_isDarkMode ? Colors.white70 : primaryColor),
               ),
             const SizedBox(width: 8),
             Text(
               _isSharing && isPrimary ? '处理中...' : label,
               style: TextStyle(
                 fontSize: 15,
-                color: isPrimary ? Colors.white : (_isDarkMode ? Colors.white70 : primaryColor),
+                color: isPrimary
+                    ? Colors.white
+                    : (_isDarkMode ? Colors.white70 : primaryColor),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -362,9 +374,8 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       // 获取分享位置（iOS需要）
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
-      final sharePosition = box != null
-          ? box.localToGlobal(Offset.zero) & box.size
-          : null;
+      final sharePosition =
+          box != null ? box.localToGlobal(Offset.zero) & box.size : null;
 
       // 使用系统分享保存到相册
       await Share.shareXFiles(
@@ -424,9 +435,8 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       // 获取分享位置（iOS需要）
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
-      final sharePosition = box != null
-          ? box.localToGlobal(Offset.zero) & box.size
-          : null;
+      final sharePosition =
+          box != null ? box.localToGlobal(Offset.zero) & box.size : null;
 
       // 分享
       await Share.shareXFiles(

@@ -1,8 +1,11 @@
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
+import 'package:mindflow/core/audio/voice_wav.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/services/ai_auth_service.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../domain/entities/record.dart';
 import '../../../domain/entities/nvc_analysis.dart';
@@ -72,7 +75,10 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _focusNode.requestFocus();
+      // 语音模式自动开录时不抢弹软键盘，给波形和实时转写留出完整画布
+      if (!widget.autoStartRecording) {
+        _focusNode.requestFocus();
+      }
       _tryAutoStartRecording();
     });
   }
@@ -112,18 +118,11 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
   }
 
   void _showHint(String message, {Color? iconColor, IconData? icon}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(icon ?? Icons.info_outline,
-                color: iconColor ?? AppColors.warning, size: 20),
-            const SizedBox(width: 8),
-            Flexible(child: Text(message)),
-          ],
-        ),
-        duration: const Duration(seconds: 2),
-      ),
+    showJournalSnackBar(
+      context,
+      message,
+      icon: icon ?? Icons.info_outline,
+      iconColor: iconColor ?? AppColors.warning,
     );
   }
 
@@ -179,11 +178,14 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     _displayAmplitude = 0.0;
     _exciteFrame = 0;
     _particles.clear();
+    AppHaptics.light();
+    _focusNode.unfocus();
     context.read<AudioBloc>().add(const AudioStartStreamingRecording());
   }
 
   void _stopRecording(AudioState audioState) {
     if (!audioState.isRecording) return;
+    AppHaptics.light();
     _isVoiceInputMode = false;
     if (audioState.isStreamingRecording) {
       context.read<AudioBloc>().add(const AudioFinalizeStreaming());
@@ -295,27 +297,20 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
   }
 
   void _showAuthDeniedGuidance() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.info_outline, color: AppColors.warning),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(_l10n.aiNeedsAuthSnackbar),
-            ),
-          ],
-        ),
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: _l10n.goToSettings,
-          textColor: AppColors.accent,
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            );
-          },
-        ),
+    showJournalSnackBar(
+      context,
+      _l10n.aiNeedsAuthSnackbar,
+      icon: Icons.info_outline,
+      iconColor: AppColors.warning,
+      duration: const Duration(seconds: 4),
+      action: SnackBarAction(
+        label: _l10n.goToSettings,
+        textColor: AppColors.accentWarm,
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+          );
+        },
       ),
     );
   }
@@ -335,12 +330,6 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     setState(() {
       _isSubmittingRecord = true;
     });
-    _showHint(
-      _l10n.homeSavingRecord,
-      icon: Icons.hourglass_empty,
-      iconColor: AppColors.warning,
-    );
-
     context.read<RecordBloc>().add(
           RecordCreateQuickNote(
             audioPath: _latestAudioPath,
@@ -372,7 +361,6 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     if (audioState.isRecording) {
       _pendingSubmitAction = _PendingSubmitAction.saveOnly;
       _stopRecording(audioState);
-      _showHint(_l10n.emotionFinishingRecording);
       return;
     }
     _submitOnlyRecord();
@@ -383,7 +371,6 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     if (audioState.isRecording) {
       _pendingSubmitAction = _PendingSubmitAction.analyzeNvc;
       _stopRecording(audioState);
-      _showHint(_l10n.emotionFinishingRecording);
       return;
     }
     _startNVCAnalyze();
@@ -420,6 +407,15 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
       final streamText = audioState.realtimeTranscription?.trim() ?? '';
       if (streamText.isEmpty) {
         setState(() => _waitingOfflineTranscription = true);
+        final valid = await VoiceWav.canTranscribe(audioState.audioPath!);
+        if (!mounted || _latestAudioPath != audioState.audioPath) return;
+        if (!valid) {
+          _latestAudioPath = null;
+          setState(() => _waitingOfflineTranscription = false);
+          _pendingSubmitAction = _PendingSubmitAction.none;
+          _showHint(_l10n.homeContentTooShortRetry);
+          return;
+        }
         context.read<RecordBloc>().add(RecordTranscribe(audioState.audioPath!));
       } else {
         _setTextFromASR(streamText);
@@ -532,9 +528,11 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
         recordState.latestRecord != null &&
         _isSubmittingRecord) {
       setState(() => _isSubmittingRecord = false);
+      AppHaptics.light();
       _showHint(_l10n.homeRecordSaved,
-          icon: Icons.check_circle, iconColor: const Color(0xFF4CAF50));
-      Navigator.of(context).pop(true);
+          icon: Icons.check_circle_rounded, iconColor: AppColors.success);
+      final nav = Navigator.of(context);
+      nav.pop(true);
     }
   }
 
@@ -548,70 +546,94 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     final isRecording = audioState.isRecording;
 
     return MultiBlocListener(
-      listeners: [
-        BlocListener<AudioBloc, AudioState>(
-          listener: (_, state) => _handleAudioState(state),
-        ),
-        BlocListener<RecordBloc, RecordState>(
-          listener: (_, state) => _handleRecordState(state),
-        ),
-      ],
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF3EFE8),
-        resizeToAvoidBottomInset: true,
-        body: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        size: 20,
-                        color: Color(0xFF3F3B37),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        _l10n.emotionInputTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.pageTitle.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF36312D),
-                          letterSpacing: -0.1,
+        listeners: [
+          BlocListener<AudioBloc, AudioState>(
+            listener: (_, state) => _handleAudioState(state),
+          ),
+          BlocListener<RecordBloc, RecordState>(
+            listener: (_, state) => _handleRecordState(state),
+          ),
+        ],
+        child: Scaffold(
+            backgroundColor: AppColors.bgPrimary,
+            appBar: journalBar(_l10n.emotionInputTitle, actions: [
+              IconButton(
+                  onPressed: _pickRecordDateTime,
+                  tooltip: _l10n.recordPickSaveDateTooltip,
+                  icon: const Icon(Icons.calendar_month_rounded))
+            ]),
+            resizeToAvoidBottomInset: true,
+            body: SafeArea(
+                child: Column(children: [
+              if (_manuallyPickedDateTime != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Material(
+                      color: AppColors.bgCardSecondary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        side: const BorderSide(
+                          color: AppColors.borderLight,
+                          width: 0.7,
                         ),
                       ),
-                    ),
-                    IconButton(
-                      onPressed: _pickRecordDateTime,
-                      tooltip: _l10n.recordPickSaveDateTooltip,
-                      style: IconButton.styleFrom(
-                        fixedSize: const Size(40, 40),
-                        backgroundColor: const Color(0xFFECE6DE),
-                        foregroundColor: const Color(0xFF8F6B4D),
-                        shape: const CircleBorder(
-                          side: BorderSide(
-                            color: Color(0xFFCFC4B5),
-                            width: 0.9,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _pickRecordDateTime,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.schedule_rounded,
+                                size: 15,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                  child: Text(
+                                      formatRecordDateTime(
+                                        _manuallyPickedDateTime!,
+                                        languageCode:
+                                            Localizations.localeOf(context)
+                                                .languageCode,
+                                      ),
+                                      style:
+                                          AppTypography.sectionSubtle.copyWith(
+                                        color: AppColors.primaryDark,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis)),
+                              const SizedBox(width: 4),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () {
+                                  AppHaptics.selection();
+                                  setState(
+                                      () => _manuallyPickedDateTime = null);
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 15,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      icon: const Icon(
-                        Icons.calendar_month_rounded,
-                        size: 19,
-                      ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                   child: Stack(
                     children: [
                       Positioned.fill(
@@ -624,15 +646,16 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
                       TextField(
                         controller: _textController,
                         focusNode: _focusNode,
-                        autofocus: true,
+                        autofocus: !widget.autoStartRecording,
                         keyboardType: TextInputType.multiline,
                         textInputAction: TextInputAction.newline,
                         maxLines: null,
                         expands: true,
+                        textAlignVertical: TextAlignVertical.top,
                         style: AppTypography.transcriptionBody.copyWith(
-                          fontSize: 19,
-                          color: const Color(0xFF3E3934),
-                          height: 1.58,
+                          fontSize: 18,
+                          color: AppColors.warmInk,
+                          height: 1.6,
                         ),
                         decoration: InputDecoration(
                           filled: false,
@@ -640,176 +663,71 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
                           hintText: _l10n.emotionInputHint,
                           hintStyle: const TextStyle(
                             fontSize: 16,
-                            color: Color(0xFFC3BCB3),
+                            color: AppColors.textMuted,
                             height: 1.32,
                             fontFamily: AppTypography.sansFamily,
                             fontFamilyFallback: ['PingFang SC', 'Roboto'],
                           ),
                           border: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 8),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
+              if (_isSubmittingRecord ||
+                  audioState.isProcessing ||
+                  _waitingOfflineTranscription)
+                const LinearProgressIndicator(
+                    minHeight: 2, color: AppColors.primary),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final textScale = MediaQuery.textScalerOf(context).scale(1);
-                    final isCompact =
-                        constraints.maxWidth < 430 || textScale > 1.1;
-
-                    final saveButton = _buildFooterActionButton(
-                      label: _l10n.emotionInputSave,
-                      icon: Icons.keyboard_arrow_down_rounded,
-                      foregroundColor: const Color(0xFF5A524A),
-                      backgroundColor: const Color(0xFFECE6DE),
-                      borderColor: const Color(0xFFCFC4B5),
-                      onPressed:
-                          isBusy ? null : () => _onTapComplete(audioState),
-                    );
-                    final analyzeButton = _buildFooterActionButton(
-                      label: _l10n.emotionInputAnalyze,
-                      icon: Icons.auto_awesome_outlined,
-                      foregroundColor: Colors.white,
-                      backgroundColor: const Color(0xFFD49A72),
-                      borderColor: const Color(0xFFC8865D),
-                      iconSize: 15,
-                      fontWeight: FontWeight.w700,
-                      onPressed:
-                          isBusy ? null : () => _onTapAnalyze(audioState),
-                    );
-
-                    if (isCompact) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              _buildRecordingButton(
-                                isBusy: isBusy,
-                                isRecording: isRecording,
-                                audioState: audioState,
-                              ),
-                              const SizedBox(width: 10),
-                              _buildVoiceWaveform(
-                                isRecording: isRecording,
-                                targetAmplitude: audioState.amplitude,
-                              ),
-                              const Spacer(),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(child: saveButton),
-                              const SizedBox(width: 10),
-                              Expanded(child: analyzeButton),
-                            ],
-                          ),
-                        ],
-                      );
-                    }
-
-                    return Row(
-                      children: [
-                        _buildRecordingButton(
-                          isBusy: isBusy,
-                          isRecording: isRecording,
-                          audioState: audioState,
-                        ),
-                        const SizedBox(width: 10),
-                        _buildVoiceWaveform(
-                          isRecording: isRecording,
-                          targetAmplitude: audioState.amplitude,
-                        ),
-                        const Spacer(),
-                        SizedBox(width: 92, child: saveButton),
-                        const SizedBox(width: 10),
-                        SizedBox(width: 124, child: analyzeButton),
-                      ],
-                    );
-                  },
-                ),
+                child: Builder(builder: (context) {
+                  final mic = IconButton.filled(
+                    tooltip: isRecording
+                        ? _l10n.stopVoice
+                        : _l10n.homeStartVoiceRecord,
+                    onPressed:
+                        isBusy ? null : () => _toggleRecording(audioState),
+                    style: IconButton.styleFrom(
+                        backgroundColor: isRecording
+                            ? AppColors.recording
+                            : AppColors.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.square(48)),
+                    icon: Icon(isRecording
+                        ? Icons.stop_rounded
+                        : Icons.mic_none_rounded),
+                  );
+                  final actions = RecordActions(
+                      onSave: isBusy ? null : () => _onTapComplete(audioState),
+                      onAnalyze:
+                          isBusy ? null : () => _onTapAnalyze(audioState));
+                  if (isRecording) {
+                    return Column(mainAxisSize: MainAxisSize.min, children: [
+                      Row(children: [
+                        mic,
+                        Expanded(
+                            child: _buildVoiceWaveform(
+                                isRecording: true,
+                                targetAmplitude: audioState.amplitude))
+                      ]),
+                      const SizedBox(height: 8),
+                      actions,
+                    ]);
+                  }
+                  return Row(children: [
+                    mic,
+                    const SizedBox(width: 12),
+                    Expanded(child: actions)
+                  ]);
+                }),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRecordingButton({
-    required bool isBusy,
-    required bool isRecording,
-    required AudioState audioState,
-  }) {
-    return GestureDetector(
-      onTap: isBusy ? null : () => _toggleRecording(audioState),
-      child: SizedBox(
-        width: 46,
-        height: 46,
-        child: Center(
-          child: AnimatedBuilder(
-            animation: _recordingFxController,
-            builder: (context, child) {
-              // 红点呼吸：sin 映射到 0.55~1.0，平滑闪烁而非硬切
-              final dotOpacity = isRecording
-                  ? math.sin(_recordingFxController.value * math.pi * 2).abs() *
-                          0.45 +
-                      0.55
-                  : 0.0;
-
-              return Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: isRecording
-                      ? const Color(0xFFEAE1D5)
-                      : const Color(0xFFEFE9E0),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isRecording
-                        ? const Color(0xFFD2A87A)
-                        : const Color(0xFFCCC2B5),
-                    width: 1.0,
-                  ),
-                ),
-                child: isRecording
-                    // ── 录制中：中心红点闪烁 ──────────────────────────
-                    ? Center(
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE53935)
-                                .withValues(alpha: dotOpacity),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFE53935)
-                                    .withValues(alpha: dotOpacity * 0.45),
-                                blurRadius: 6,
-                                spreadRadius: 1,
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    // ── 待机：麦克风图标 ──────────────────────────────
-                    : const Icon(
-                        Icons.mic_none_rounded,
-                        size: 20,
-                        color: Color(0xFF7A6C5F),
-                      ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
+            ]))));
   }
 
   // 帧级平滑振幅（避免 80ms 采样间隔引起的跳变）
@@ -903,90 +821,57 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     required bool isRecording,
     required double targetAmplitude,
   }) {
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 300),
-      opacity: isRecording ? 1.0 : 0.0,
-      child: ShaderMask(
-        shaderCallback: (bounds) => const LinearGradient(
-          colors: [
-            Colors.transparent,
-            Colors.black,
-            Colors.black,
-            Colors.transparent,
-          ],
-          stops: [0.0, 0.14, 0.86, 1.0],
-        ).createShader(bounds),
-        blendMode: BlendMode.dstIn,
-        child: SizedBox(
-          width: 160,
-          height: 32,
-          child: AnimatedBuilder(
-            animation: _recordingFxController,
-            builder: (context, _) {
-              // 以 3% 的速率追踪目标振幅，更柔和地响应音量变化
-              _displayAmplitude += (targetAmplitude - _displayAmplitude) * 0.03;
-              // 弹簧物理步进
-              _stepWave(_displayAmplitude);
-              // 粒子系统：随音量更新
-              _updateParticles(_displayAmplitude);
-              return CustomPaint(
-                painter: _VoiceWavePainter(
-                  heights: List<double>.of(_waveH),
-                  amplitude: _displayAmplitude,
-                  color: const Color(0xFFD39C76),
-                  // 传粒子副本，避免 paint 期间列表被修改
-                  particles: List<_WaveParticle>.of(_particles),
-                ),
-              );
-            },
+    if (AppMotion.reduced(context)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Container(
+          height: 3,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(999),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildFooterActionButton({
-    required String label,
-    required IconData icon,
-    required Color foregroundColor,
-    required Color backgroundColor,
-    required Color borderColor,
-    required VoidCallback? onPressed,
-    double iconSize = 17,
-    FontWeight fontWeight = FontWeight.w600,
-  }) {
-    return SizedBox(
-      height: 42,
-      child: TextButton(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          foregroundColor: foregroundColor,
-          backgroundColor: backgroundColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(21),
-            side: BorderSide(
-              color: borderColor,
-              width: 0.9,
-            ),
-          ),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: iconSize, color: foregroundColor),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: AppTypography.actionLabel.copyWith(
-                  fontSize: 16,
-                  color: foregroundColor,
-                  fontWeight: fontWeight,
-                ),
-              ),
+      );
+    }
+    return RepaintBoundary(
+      child: AnimatedOpacity(
+        duration: AppMotion.of(context, const Duration(milliseconds: 260)),
+        opacity: isRecording ? 1.0 : 0.0,
+        child: ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(
+            colors: [
+              Colors.transparent,
+              Colors.black,
+              Colors.black,
+              Colors.transparent,
             ],
+            stops: [0.0, 0.14, 0.86, 1.0],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: SizedBox(
+            width: 160,
+            height: 32,
+            child: AnimatedBuilder(
+              animation: _recordingFxController,
+              builder: (context, _) {
+                // 以 3% 的速率追踪目标振幅，更柔和地响应音量变化
+                _displayAmplitude +=
+                    (targetAmplitude - _displayAmplitude) * 0.03;
+                // 弹簧物理步进
+                _stepWave(_displayAmplitude);
+                // 粒子系统：随音量更新
+                _updateParticles(_displayAmplitude);
+                return CustomPaint(
+                  painter: _VoiceWavePainter(
+                    heights: List<double>.of(_waveH),
+                    amplitude: _displayAmplitude,
+                    color: AppColors.primary,
+                    // 传粒子副本，避免 paint 期间列表被修改
+                    particles: List<_WaveParticle>.of(_particles),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),

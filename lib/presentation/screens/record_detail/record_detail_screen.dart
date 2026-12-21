@@ -2,12 +2,16 @@
 /// 用于查看和编辑单条记录，支持添加标签和触发NVC分析
 library;
 
-import 'package:mindflow/presentation/widgets/ai_notice.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
+import 'package:mindflow/presentation/screens/records/local_history.dart';
+import 'package:mindflow/presentation/widgets/voice_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../domain/entities/record.dart';
 import '../../../domain/entities/nvc_analysis.dart';
 import '../../../domain/entities/deep_analysis_result.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../bloc/record/record_bloc.dart';
 import '../../bloc/record/record_event.dart';
@@ -164,8 +168,8 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           '愧疚',
           '无奈'
         ],
-        iconColor: const Color(0xFFFF9500),
-        iconBgColor: const Color(0xFFFFF4E6),
+        iconColor: const Color(0xFFA35C2A),
+        iconBgColor: const Color(0xFFFAEDDB),
         icon: Icons.favorite,
       ),
     );
@@ -269,27 +273,20 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
 
   /// 显示拒绝授权引导
   void _showAuthDeniedGuidance(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Row(
-          children: [
-            Icon(Icons.info_outline, color: AppColors.warning),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text('AI功能需要授权才能使用，您可在设置中开启'),
-            ),
-          ],
-        ),
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: '去设置',
-          textColor: AppColors.accent,
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            );
-          },
-        ),
+    showJournalSnackBar(
+      context,
+      'AI功能需要授权才能使用，您可在设置中开启',
+      icon: Icons.info_outline,
+      iconColor: AppColors.warning,
+      duration: const Duration(seconds: 4),
+      action: SnackBarAction(
+        label: '去设置',
+        textColor: AppColors.accentWarm,
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+          );
+        },
       ),
     );
   }
@@ -431,7 +428,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         ..._buildBasicTabCards(nvc)
       else
         ..._buildProfessionalTab(nvc),
-      const AiNotice(),
+      PatternChips(current: _buildDraftRecord().copyWith(nvc: nvc)),
     ];
   }
 
@@ -441,17 +438,17 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     return [
       NVCInfoCard(
         icon: Icons.remove_red_eye_outlined,
-        iconColor: const Color(0xFF4CAF50),
-        iconBgColor: const Color(0xFFE8F5E9),
-        title: '事实观察',
+        iconColor: const Color(0xFF42736A),
+        iconBgColor: const Color(0xFFE6F1ED),
+        title: AppLocalizations.resolve(context).observationTitle,
         content: Text(nvc.observation, style: AppTypography.detailBody),
       ),
       const SizedBox(height: AppSpacing.md),
       NVCInfoCard(
         icon: Icons.favorite,
-        iconColor: const Color(0xFFFF9500),
-        iconBgColor: const Color(0xFFFFF4E6),
-        title: '我现在的感受',
+        iconColor: const Color(0xFFA35C2A),
+        iconBgColor: const Color(0xFFFAEDDB),
+        title: AppLocalizations.resolve(context).feelingsTitle,
         content: Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
@@ -475,9 +472,9 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       const SizedBox(height: AppSpacing.md),
       NVCInfoCard(
         icon: Icons.spa_outlined,
-        iconColor: const Color(0xFF34C759),
-        iconBgColor: const Color(0xFFE8F5E9),
-        title: '我需要',
+        iconColor: const Color(0xFF42736A),
+        iconBgColor: const Color(0xFFE6F1ED),
+        title: AppLocalizations.resolve(context).needsTitle,
         content: Text(
           nvc.needs.map((n) => n.need).join('、'),
           style: AppTypography.detailBody,
@@ -486,10 +483,11 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       const SizedBox(height: AppSpacing.md),
       NVCInfoCard(
         icon: Icons.lightbulb_outline,
-        iconColor: const Color(0xFFFFB300),
-        iconBgColor: const Color(0xFFFFF8E1),
-        title: '行动 Tips',
-        showPrompt: false,
+        iconColor: const Color(0xFF906326),
+        iconBgColor: const Color(0xFFF9F0DB),
+        title: (AppLocalizations.of(context) ??
+                AppLocalizations(Localizations.localeOf(context)))
+            .actionIdeas,
         content: NVCActionTipsContent(
           text: insight,
           style: AppTypography.detailBody,
@@ -519,15 +517,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       ...available.where((item) => item.type != recommendedType),
     ];
 
-    final String hint;
-    if (!hasProAccess) {
-      hint = '专业分析是 Pro 会员功能，解锁后可获得 5 种更深一层的帮助。';
-    } else if (ordered.isEmpty) {
-      hint = '这条记录适合的方向，你都走过一遍了。需要时随时回看上面的结果。';
-    } else {
-      hint = '选一个更贴近此刻的方向，我们再往下走一点。';
-    }
-
     return [
       if (_deepAnalyses.isNotEmpty) ...[
         ..._deepAnalyses.map(
@@ -541,11 +530,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         ),
         const SizedBox(height: AppSpacing.xs),
       ],
-      _ProfessionalAnalysisIntro(
-        hint: hint,
-        isLocked: !hasProAccess,
-      ),
-      if (ordered.isNotEmpty) const SizedBox(height: AppSpacing.md),
       ...ordered.map(
         (item) => Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -562,205 +546,74 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
 
   /// 未分析记录：保留「感受标签 + 触发 NVC 分析」入口。
   List<Widget> _buildUnanalyzedSection() {
+    final t = AppLocalizations.of(context) ??
+        AppLocalizations(Localizations.localeOf(context));
     return [
-      // 洞察标签
-      Row(
-        children: [
-          const Icon(Icons.auto_awesome, size: 16, color: AppColors.accent),
-          const SizedBox(width: 6),
-          Text(
-            '洞察',
-            style: AppTypography.modalCaption.copyWith(
-              color: AppColors.accent,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: AppSpacing.md),
-      // 感受标签卡片（可编辑）
-      Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: AppColors.bgCard,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFF4E6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.favorite,
-                    size: 16,
-                    color: Color(0xFFFF9500),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '我现在的感受',
-                    style: AppTypography.detailTitle.copyWith(
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: _editMoodTags,
-                  child: const Icon(
-                    Icons.edit_outlined,
-                    size: 18,
-                    color: AppColors.textSubtle,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    '也许...',
-                    style: AppTypography.tagLabel.copyWith(
-                      color: AppColors.textSubtle,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _selectedMoods.isEmpty
-                      ? Text(
-                          '点击编辑添加感受',
-                          style: AppTypography.bodySecondary.copyWith(
-                            color: AppColors.textSubtle,
-                          ),
-                        )
-                      : Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.sm,
-                          children: _selectedMoods.map((mood) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: AppColors.border,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Text(mood, style: AppTypography.tagLabel),
-                            );
-                          }).toList(),
-                        ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: AppSpacing.lg),
-      // NVC 分析触发卡片
-      Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: AppColors.bgCard,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'NVC分析',
-                  style: AppTypography.detailTitle.copyWith(
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const Icon(
-                  Icons.more_horiz,
-                  color: AppColors.textSubtle,
-                  size: 20,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            GestureDetector(
-              onTap: _isAnalyzing ? null : _triggerNVCAnalysis,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: AppColors.bgCardSecondary,
-                  borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.edit_outlined,
-                      size: 18,
-                      color: AppColors.textTertiary,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _isAnalyzing ? '正在分析中...' : '让AI来分析你的情况',
-                        style: AppTypography.bodySecondary.copyWith(
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ),
-                    if (_isAnalyzing)
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            AppColors.accent,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      JournalGroup(children: [
+        JournalRow(
+            icon: Icons.favorite_border_rounded,
+            emphasized: true,
+            title: _selectedMoods.isEmpty
+                ? t.newFeeling
+                : _selectedMoods.join('、'),
+            onTap: _editMoodTags,
+            trailing: const Icon(Icons.edit_outlined,
+                size: 19, color: AppColors.primary)),
+        JournalRow(
+            icon: Icons.auto_awesome_outlined,
+            emphasized: true,
+            title: t.emotionInputAnalyze,
+            onTap: _isAnalyzing ? null : _triggerNVCAnalysis,
+            trailing: _isAnalyzing
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : null),
+      ])
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     final nvc = widget.record.nvc;
+    final dateText = formatRecordDateTime(_selectedDateTime,
+        languageCode: Localizations.localeOf(context).languageCode);
+    final width = MediaQuery.sizeOf(context).width;
+    final measure = TextPainter(
+        text: TextSpan(text: dateText, style: AppTypography.appBarTitle),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context))
+      ..layout();
+    final separateDate = measure.width + 30 > width - 164;
+    measure.layout(maxWidth: width - 30);
+    final dateHeight =
+        (measure.height + 16).clamp(44.0, double.infinity).toDouble();
+    measure.dispose();
+    final dateButton = GestureDetector(
+      onTap: _pickRecordDateTime,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+                child: Text(
+              dateText,
+              maxLines: 4,
+              textAlign: TextAlign.center,
+              style: AppTypography.appBarTitle.copyWith(fontSize: 16),
+            )),
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: AppColors.primaryDark,
+            ),
+          ],
+        ),
+      ),
+    );
     return BlocListener<RecordBloc, RecordState>(
       listener: (context, state) {
         // 处理需要AI授权的情况
@@ -794,40 +647,20 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       child: Scaffold(
         backgroundColor: AppColors.bgPrimary,
         appBar: AppBar(
-          backgroundColor: AppColors.bgCard,
+          titleSpacing: 0,
+          backgroundColor: AppColors.bgPrimary,
           elevation: 0,
           surfaceTintColor: Colors.transparent,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios,
-                size: 20, color: AppColors.textPrimary),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: GestureDetector(
-            onTap: _pickRecordDateTime,
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    formatRecordDateTime(
-                      _selectedDateTime,
-                      languageCode:
-                          Localizations.localeOf(context).languageCode,
-                    ),
-                    style: AppTypography.appBarTitle,
-                  ),
-                  const SizedBox(width: 2),
-                  const Icon(
-                    Icons.expand_more_rounded,
-                    size: 18,
-                    color: AppColors.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
+          foregroundColor: AppColors.primaryDark,
+          title: separateDate ? null : dateButton,
+          bottom: separateDate
+              ? PreferredSize(
+                  preferredSize: Size.fromHeight(dateHeight),
+                  child: SizedBox(
+                      height: dateHeight,
+                      width: double.infinity,
+                      child: Center(child: dateButton)))
+              : null,
           centerTitle: true,
           actions: [
             // 分享按钮（使用 IconButton 保证在 AppBar 中始终可见）
@@ -837,16 +670,16 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                 record: _buildDraftRecord(),
               ),
               icon: const Icon(Icons.share_outlined,
-                  size: 22, color: AppColors.accent),
-              tooltip: '分享',
+                  size: 22, color: AppColors.primary),
+              tooltip: AppLocalizations.resolve(context).exportActionShare,
             ),
             const SizedBox(width: 4),
             // 删除按钮（使用 IconButton 避免与分享按钮争抢空间导致被挤出）
             IconButton(
               onPressed: _deleteRecord,
               icon: const Icon(Icons.delete_outline,
-                  size: 22, color: Color(0xFFFF3B30)),
-              tooltip: '删除',
+                  size: 22, color: Color(0xFFB14E43)),
+              tooltip: AppLocalizations.resolve(context).actionDelete,
             ),
           ],
         ),
@@ -869,14 +702,14 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               child: TextButton(
                 onPressed: _saveAndClose,
                 style: TextButton.styleFrom(
-                  backgroundColor: AppColors.accent,
+                  backgroundColor: AppColors.primary,
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+                    borderRadius: BorderRadius.circular(28),
                   ),
                 ),
-                child: const Text(
-                  '完成',
+                child: Text(
+                  AppLocalizations.resolve(context).actionDone,
                   style: AppTypography.buttonLarge,
                 ),
               ),
@@ -884,22 +717,24 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           ),
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
           physics: const BouncingScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 原文：引号 + 手写体观感
+              // 原文引文卡
+              if (widget.record.audioUrl?.isNotEmpty == true)
+                VoicePlayer(path: widget.record.audioUrl!),
               TranscriptionQuote(text: widget.record.transcription),
 
               const SizedBox(height: AppSpacing.lg),
 
               if (nvc != null)
                 ..._buildAnalysisSection(nvc)
-              else
+              else ...[
                 ..._buildUnanalyzedSection(),
-
-              const SizedBox(height: 40),
+                PatternChips(current: _buildDraftRecord()),
+              ],
             ],
           ),
         ),
@@ -908,50 +743,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
   }
 }
 
-class _ProfessionalAnalysisIntro extends StatelessWidget {
-  const _ProfessionalAnalysisIntro({
-    required this.hint,
-    required this.isLocked,
-  });
-
-  final String hint;
-  final bool isLocked;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.bgCard,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            isLocked ? Icons.lock_outline : Icons.auto_awesome_outlined,
-            size: 18,
-            color: isLocked ? AppColors.accent : AppColors.sage,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              hint,
-              style: AppTypography.sectionSubtle.copyWith(
-                color: AppColors.textMuted,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 标签编辑对话框（复用NVC的对话框逻辑）
 class _TagEditDialog extends StatefulWidget {
   final String title;
   final List<String> initialTags;
@@ -1243,7 +1034,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                       ),
                     ),
                     child: Text(
-                      '取消',
+                      AppLocalizations.resolve(context).cancel,
                       style: AppTypography.buttonMedium.copyWith(
                         color: AppColors.textTertiary,
                       ),
@@ -1255,7 +1046,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                   child: TextButton(
                     onPressed: () => Navigator.pop(context, _selectedTags),
                     style: TextButton.styleFrom(
-                      backgroundColor: AppColors.accent,
+                      backgroundColor: AppColors.primary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius:
@@ -1263,7 +1054,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                       ),
                     ),
                     child: Text(
-                      '完成',
+                      AppLocalizations.resolve(context).actionDone,
                       style: AppTypography.buttonMedium.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,

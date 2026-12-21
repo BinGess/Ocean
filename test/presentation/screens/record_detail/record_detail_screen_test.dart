@@ -59,8 +59,9 @@ void main() {
       ),
     );
 
+    expect(find.byIcon(Icons.play_circle), findsNothing);
     expect(find.text('继续和 Sarah 聊聊'), findsNothing);
-    await tester.tap(find.text('让AI来分析你的情况'));
+    await tester.tap(find.text('Analyze'));
     await tester.pump();
 
     expect(find.byType(NVCAnalyzingModal), findsOneWidget);
@@ -123,20 +124,18 @@ void main() {
     );
 
     expect(find.text('Pro'), findsOneWidget);
-    expect(find.text('事实观察'), findsOneWidget);
-    expect(find.text('也许...'), findsNWidgets(3));
+    expect(find.text('Observations'), findsOneWidget);
+    expect(find.text('也许...'), findsNothing);
     expect(find.text('1'), findsOneWidget);
     expect(find.textContaining('专业分析是 Pro 会员功能'), findsNothing);
     expect(find.text('自我关怀与滋养'), findsNothing);
 
-    await tester.tap(find.text('专业分析'));
+    await tester.tap(find.text('In-depth analysis'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('专业分析是 Pro 会员功能，解锁后可获得 5 种更深一层的帮助。'),
-      findsOneWidget,
-    );
-    expect(find.text('事实观察'), findsNothing);
+    expect(find.byIcon(Icons.lock_outline), findsWidgets);
+    expect(find.textContaining('专业分析是 Pro 会员功能'), findsNothing);
+    expect(find.text('Observations'), findsNothing);
   });
 }
 

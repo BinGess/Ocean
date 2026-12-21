@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoDatePicker, CupertinoDatePickerMode;
+import 'package:mindflow/core/services/push_notification_service.dart';
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -16,6 +18,19 @@ import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/presentation/bloc/locale/locale_bloc.dart';
 import 'package:mindflow/presentation/screens/settings/settings_screen.dart';
 
+class _FakeReminders extends Fake implements PushNotificationService {
+  final times = <TimeOfDay>[];
+  @override
+  Future<bool> schedule(
+      {required bool enabled,
+      required int hour,
+      required int minute,
+      required String body}) async {
+    if (enabled) times.add(TimeOfDay(hour: hour, minute: minute));
+    return true;
+  }
+}
+
 class _FakeSettingsBox extends Fake implements Box<dynamic> {
   final Map<String, dynamic> _store = {};
 
@@ -27,6 +42,13 @@ class _FakeSettingsBox extends Fake implements Box<dynamic> {
   @override
   Future<void> put(dynamic key, dynamic value) async {
     _store[key as String] = value;
+  }
+
+  @override
+  Future<void> putAll(Map<dynamic, dynamic> entries) async {
+    for (final entry in entries.entries) {
+      await put(entry.key, entry.value);
+    }
   }
 
   @override
@@ -138,30 +160,55 @@ void main() {
     }
   });
 
+  testWidgets('提醒时间沿用记录时间滚轮，取消不改动，确定后更新计划', (tester) async {
+    final reminders = _FakeReminders();
+    getIt.registerSingleton<PushNotificationService>(reminders);
+    addTearDown(() => getIt.unregister<PushNotificationService>());
+    await tester.pumpWidget(_buildTestable(database: fakeDb));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('每日记录提醒'));
+    await tester.pumpAndSettle();
+    for (final button in ['取消', '确定']) {
+      await tester.tap(find.byIcon(Icons.schedule_rounded));
+      await tester.pumpAndSettle();
+      final picker =
+          tester.widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker));
+      expect(picker.mode, CupertinoDatePickerMode.time);
+      expect(picker.initialDateTime.hour, 21);
+      picker.onDateTimeChanged(DateTime(2000, 1, 1, 20, 35));
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      expect(reminders.times.length, button == '取消' ? 1 : 2);
+    }
+    expect(reminders.times.last, const TimeOfDay(hour: 20, minute: 35));
+    expect(fakeDb.settingsBox.get('daily_record_reminder_minute'), 35);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('已登录时设置页底部提供二次确认的退出登录入口', (tester) async {
     await tester.pumpWidget(_buildTestable(database: fakeDb));
     await tester.pumpAndSettle();
     expect(find.textContaining('语音识别与 AI 分析服务'), findsOneWidget);
+    expect(find.text(AppLocalizations(const Locale('zh')).aiNotice), findsOneWidget);
     expect(find.textContaining('豆包大模型'), findsNothing);
     await tester.scrollUntilVisible(
-      find.widgetWithText(OutlinedButton, '退出登录'),
+      find.widgetWithText(ListTile, '退出登录'),
       400,
       scrollable: find.byType(Scrollable),
     );
 
-    expect(find.widgetWithText(OutlinedButton, '退出登录'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, '退出登录'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, '退出登录'));
+    await tester.tap(find.widgetWithText(ListTile, '退出登录'));
     await tester.pumpAndSettle();
 
     expect(find.text('确认退出登录？'), findsOneWidget);
     expect(fakeAccountService.logoutCount, 0);
 
-    await tester.tap(find.widgetWithText(CupertinoDialogAction, '退出登录'));
+    await tester.tap(find.widgetWithText(FilledButton, '退出登录'));
     await tester.pumpAndSettle();
 
     expect(fakeAccountService.logoutCount, 1);
-    expect(find.widgetWithText(OutlinedButton, '退出登录'), findsNothing);
+    expect(find.widgetWithText(ListTile, '退出登录'), findsNothing);
   });
 
   testWidgets('设置页不展示 iCloud 同步入口', (tester) async {
@@ -192,9 +239,9 @@ void main() {
     await tester.pumpWidget(_buildTestable(database: fakeDb));
     await tester.pumpAndSettle();
 
-    expect(find.text('账号'), findsOneWidget);
+    expect(find.text('账号'), findsNothing);
     expect(find.text('账号信息'), findsOneWidget);
-    expect(find.text('查看手机号、昵称、头像和签名'), findsOneWidget);
+    expect(find.text('查看手机号、昵称、头像和签名'), findsNothing);
 
     await tester.tap(find.text('账号信息'));
     await tester.pumpAndSettle();

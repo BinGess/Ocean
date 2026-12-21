@@ -10,10 +10,17 @@ class SarahLetterRepositoryImpl implements SarahLetterRepository {
   SarahLetterRepositoryImpl({
     required this.database,
     this.remoteDataSource,
+    this.accountRevision,
   });
 
   final HiveDatabase database;
   final SarahLetterRemoteDataSource? remoteDataSource;
+  final int Function()? accountRevision;
+  int _syncId = 0;
+
+  // A UI timeout cannot cancel a network response that is already in flight.
+  // A late response must not replace the results of a retry or account change.
+  (int, int?) get _revision => (_syncId, accountRevision?.call());
 
   @override
   Future<List<SarahLetter>> getLocalLetters() async {
@@ -29,9 +36,13 @@ class SarahLetterRepositoryImpl implements SarahLetterRepository {
     final remote = remoteDataSource;
     if (remote == null) return getLocalLetters();
 
+    _syncId++;
+    final revision = _revision;
     try {
-      final localBeforeSync = await getLocalLetters();
       final letters = await remote.fetchLetters();
+      // Read the latest flags: the user may have opened a cached letter while offline.
+      final localBeforeSync = await getLocalLetters();
+      if (revision != _revision) return localBeforeSync;
       debugPrint('[SarahRepo] fetchLetters=${letters.length}, localBefore=${localBeforeSync.length}');
       if (letters.isEmpty && localBeforeSync.isNotEmpty) {
         // 服务端返回空列表时保守地保留本地数据，避免因网络抖动误删
@@ -70,12 +81,14 @@ class SarahLetterRepositoryImpl implements SarahLetterRepository {
     // _onLoadRequested 中 syncRemoteLetters() 总在此方法前执行，
     // 本地缓存已反映服务端最新状态。
     // 本地已有 welcome 信件 → 跳过，避免不必要的网络请求（接口虽幂等，仍以节省请求为佳）。
+    final revision = _revision;
     final existing = await getLocalLetters();
     if (existing.any((l) => l.type == LetterType.welcome)) {
       return null;
     }
 
     final letter = await remoteDataSource?.ensureWelcomeLetter();
+    if (revision != _revision) return null;
     if (letter != null) {
       await upsertLocalLetter(letter);
     }
@@ -94,7 +107,9 @@ class SarahLetterRepositoryImpl implements SarahLetterRepository {
     final remote = remoteDataSource;
     if (remote == null) return const [];
 
+    final revision = _revision;
     final migrated = await remote.migrateLegacyLetters(letters);
+    if (revision != _revision) return const [];
     debugPrint('[SarahRepo] migrateLegacyLetters: sent=${letters.length}, returned=${migrated.length}');
     for (final letter in migrated) {
       await upsertLocalLetter(letter);
@@ -137,7 +152,9 @@ class SarahLetterRepositoryImpl implements SarahLetterRepository {
 
   @override
   Future<void> markRead(String id) async {
+    final account = accountRevision?.call();
     final remoteLetter = await remoteDataSource?.markRead(id);
+    if (account != accountRevision?.call()) return;
     if (remoteLetter != null) {
       await upsertLocalLetter(remoteLetter);
       return;

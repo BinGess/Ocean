@@ -1,3 +1,4 @@
+import 'package:mindflow/domain/usecases/build_recurring_pattern_usecase.dart';
 import '../entities/record.dart';
 import '../entities/weekly_analysis.dart';
 import '../repositories/record_repository.dart';
@@ -54,28 +55,26 @@ class BuildWeeklyAnalysisUseCase
 
     final moodResult = _buildTagStats(
       currentRecords,
-      extractor: _extractMoodTags,
+      extractor: moodTags,
     );
     final needResult = _buildTagStats(
       currentRecords,
-      extractor: _extractNeedTags,
+      extractor: needTags,
     );
     final previousMoodCounts = _buildTagCounts(
       previousRecords,
-      extractor: _extractMoodTags,
+      extractor: moodTags,
     );
     final previousNeedCounts = _buildTagCounts(
       previousRecords,
-      extractor: _extractNeedTags,
+      extractor: needTags,
     );
 
     final totalRecords = currentRecords.length;
-    final moodTaggedCount = currentRecords
-        .where((record) => _extractMoodTags(record).isNotEmpty)
-        .length;
-    final needTaggedCount = currentRecords
-        .where((record) => _extractNeedTags(record).isNotEmpty)
-        .length;
+    final moodTaggedCount =
+        currentRecords.where((record) => moodTags(record).isNotEmpty).length;
+    final needTaggedCount =
+        currentRecords.where((record) => needTags(record).isNotEmpty).length;
 
     return WeeklyAnalysis(
       weekRange: params.weekRange,
@@ -242,41 +241,6 @@ class BuildWeeklyAnalysisUseCase
     }
 
     return result;
-  }
-
-  List<String> _extractMoodTags(Record record) {
-    final directTags = _normalizeTags(record.moods);
-    if (directTags.isNotEmpty) return directTags;
-    return record.nvc?.feelings
-            .map((feeling) => feeling.feeling.trim())
-            .where((item) => item.isNotEmpty)
-            .toList() ??
-        const [];
-  }
-
-  List<String> _extractNeedTags(Record record) {
-    final directTags = _normalizeTags(record.needs);
-    if (directTags.isNotEmpty) return directTags;
-    return record.nvc?.needs
-            .map((need) => need.need.trim())
-            .where((item) => item.isNotEmpty)
-            .toList() ??
-        const [];
-  }
-
-  List<String> _normalizeTags(List<String>? tags) {
-    if (tags == null || tags.isEmpty) return const [];
-    final splitPattern = RegExp(r'[，,、；;|/\\\n]+');
-    final normalized = <String>[];
-    final seen = <String>{};
-    for (final item in tags) {
-      for (final raw in item.split(splitPattern)) {
-        final tag = raw.trim();
-        if (tag.isEmpty || !seen.add(tag)) continue;
-        normalized.add(tag);
-      }
-    }
-    return normalized;
   }
 
   String _toTimeBucket(int hour) {

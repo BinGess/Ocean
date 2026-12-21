@@ -1,3 +1,4 @@
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:flutter/material.dart';
 import '../../domain/entities/record.dart';
 import '../../core/theme/app_typography.dart';
@@ -23,6 +24,7 @@ class ProcessingChoiceModal extends StatefulWidget {
   final Function(ProcessingResult) onSelect;
   final VoidCallback? onCancel;
   final VoidCallback? onNVCInsight;
+
   /// 录音结束时刻（由调用方捕获）。不传则退化为 Modal 打开时的 DateTime.now()。
   final DateTime? initialDateTime;
 
@@ -131,342 +133,208 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
             widget.transcription == _transcribingPlaceholder);
 
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 标题栏
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  l10n.processingRecordingCompleted,
-                  style: AppTypography.modalTitle,
+        child: SingleChildScrollView(
+            child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: const BoxDecoration(
+                  color: AppColors.bgCard,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 ),
-                GestureDetector(
-                  onTap: widget.onCancel,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF2F2F2),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.close,
-                      size: 20,
-                      color: Color(0xFF8B8B8B),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 标题栏
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            l10n.processingRecordingCompleted,
+                            style: AppTypography.modalTitle,
+                          ),
+                          IconButton(
+                              onPressed: widget.onCancel,
+                              tooltip: MaterialLocalizations.of(context)
+                                  .closeButtonTooltip,
+                              icon: const Icon(Icons.close_rounded,
+                                  color: AppColors.primary)),
+                        ],
+                      ),
 
-            const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-            if (hasTranscriptionError) ...[
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1EE),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFFF1C1B7),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      size: 18,
-                      color: Color(0xFFD86C54),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        widget.transcriptionErrorMessage!,
-                        style: AppTypography.modalCaption.copyWith(
-                          color: const Color(0xFFB05A48),
-                          height: 1.4,
+                      if (hasTranscriptionError) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF1EE),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFFF1C1B7),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                size: 18,
+                                color: Color(0xFFD86C54),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  widget.transcriptionErrorMessage!,
+                                  style: AppTypography.modalCaption.copyWith(
+                                    color: const Color(0xFFB05A48),
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
+                      // 转写文本 - 可编辑
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F5F5),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        constraints:
+                            const BoxConstraints(minHeight: 60, maxHeight: 120),
+                        child: isPlaceholder && !_userEdited
+                            ? Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                          Color(0xFFB8ADA0),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      l10n.processingTranscribing,
+                                      style: AppTypography.modalBody.copyWith(
+                                        color: const Color(0xFF9F8C7A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : TextField(
+                                controller: _textController,
+                                maxLines: null,
+                                style: AppTypography.modalBody.copyWith(
+                                  color: AppColors.textSecondary,
+                                  height: 1.5,
+                                ),
+                                decoration: InputDecoration(
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  filled: false,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  hintText: hasTranscriptionError
+                                      ? l10n.processingTranscriptionFailedHint
+                                      : l10n.processingEditTranscriptionHint,
+                                  hintStyle: AppTypography.modalBody,
+                                ),
+                                onChanged: (_) {
+                                  if (!_userEdited) {
+                                    setState(() => _userEdited = true);
+                                  }
+                                },
+                              ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      GestureDetector(
+                        onTap: _pickRecordDateTime,
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8F4EF),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.borderLight,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentWarm,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.calendar_month_rounded,
+                                  size: 17,
+                                  color: AppColors.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l10n.recordSaveDate,
+                                      style: AppTypography.modalCaption,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      formatRecordDateTime(
+                                        _selectedDateTime,
+                                        languageCode:
+                                            Localizations.localeOf(context)
+                                                .languageCode,
+                                      ),
+                                      style: AppTypography.modalBody.copyWith(
+                                        color: AppColors.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.expand_more_rounded,
+                                size: 20,
+                                color: Color(0xFFB8ADA0),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
 
-            // 转写文本 - 可编辑
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              constraints: const BoxConstraints(minHeight: 60, maxHeight: 120),
-              child: isPlaceholder && !_userEdited
-                  ? Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Color(0xFFB8ADA0),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            l10n.processingTranscribing,
-                            style: AppTypography.modalBody.copyWith(
-                              color: const Color(0xFF9F8C7A),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : TextField(
-                      controller: _textController,
-                      maxLines: null,
-                      style: AppTypography.modalBody.copyWith(
-                        color: AppColors.textSecondary,
-                        height: 1.5,
-                      ),
-                      decoration: InputDecoration(
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                        hintText: hasTranscriptionError
-                            ? l10n.processingTranscriptionFailedHint
-                            : l10n.processingEditTranscriptionHint,
-                        hintStyle: AppTypography.modalBody,
-                      ),
-                      onChanged: (_) {
-                        if (!_userEdited) {
-                          setState(() => _userEdited = true);
-                        }
-                      },
-                    ),
-            ),
+                      const SizedBox(height: 24),
 
-            const SizedBox(height: 16),
-
-            GestureDetector(
-              onTap: _pickRecordDateTime,
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8F4EF),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: AppColors.borderLight,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: AppColors.accentWarm,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.calendar_month_rounded,
-                        size: 17,
-                        color: AppColors.accent,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.recordSaveDate,
-                            style: AppTypography.modalCaption,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            formatRecordDateTime(
-                              _selectedDateTime,
-                              languageCode:
-                                  Localizations.localeOf(context).languageCode,
-                            ),
-                            style: AppTypography.modalBody.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.expand_more_rounded,
-                      size: 20,
-                      color: Color(0xFFB8ADA0),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // 选项标题
-            Text(
-              l10n.processingSelectMode,
-              style: AppTypography.modalCaption,
-            ),
-
-            const SizedBox(height: 12),
-
-            // 选项卡片（2列布局）
-            Row(
-              children: [
-                // NVC 分析
-                Expanded(
-                  child: _ProcessingOption(
-                    icon: Icons.lightbulb_outline,
-                    title: l10n.processingNVCAnalysis,
-                    description: l10n.processingNVCDescription,
-                    iconColor: AppColors.accent,
-                    backgroundColor: AppColors.accentWarm,
-                    onTap: widget.onNVCInsight ??
-                        () {
-                          _selectMode(ProcessingMode.withNVC);
-                        },
-                  ),
-                ),
-
-                const SizedBox(width: 12),
-
-                // 仅记录文本
-                Expanded(
-                  child: _ProcessingOption(
-                    icon: Icons.description_outlined,
-                    title: l10n.processingOnlyRecord,
-                    description: l10n.processingOnlyRecordDescription,
-                    iconColor: const Color(0xFF9E9E9E),
-                    backgroundColor: const Color(0xFFF2F2F2),
-                    onTap: () {
-                      _selectMode(ProcessingMode.onlyRecord);
-                    },
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ProcessingOption extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String description;
-  final Color iconColor;
-  final Color backgroundColor;
-  final VoidCallback onTap;
-
-  const _ProcessingOption({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.iconColor,
-    required this.backgroundColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 图标
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: backgroundColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                  size: 28,
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 标题
-              Text(
-                title,
-                style: AppTypography.modalButtonSecondary.copyWith(
-                  color: AppColors.textPrimary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: 6),
-
-              // 描述
-              Text(
-                description,
-                style: AppTypography.modalCaption.copyWith(
-                  color: const Color(0xFF9F8C7A),
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+                      RecordActions(
+                          onSave: () => _selectMode(ProcessingMode.onlyRecord),
+                          onAnalyze: widget.onNVCInsight ??
+                              () => _selectMode(ProcessingMode.withNVC)),
+                      const SizedBox(height: 12),
+                    ]))));
   }
 }

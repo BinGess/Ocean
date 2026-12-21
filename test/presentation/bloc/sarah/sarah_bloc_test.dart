@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
+import 'package:mindflow/presentation/screens/sarah/sarah_screen.dart';
 import 'package:mindflow/domain/entities/sarah_letter.dart';
 import 'package:mindflow/domain/repositories/sarah_letter_repository.dart';
 import 'package:mindflow/domain/usecases/ensure_welcome_letter_usecase.dart';
@@ -19,6 +24,117 @@ DateTime _thisMonday() {
 }
 
 void main() {
+  Future<void> mount(WidgetTester tester, SarahBloc bloc) async {
+    addTearDown(bloc.close);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: const [AppLocalizations.delegate],
+      home: BlocProvider<SarahBloc>.value(
+          value: bloc, child: const SarahScreen()),
+    ));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets('缓存先展示，慢网络下可阅读，刷新相同内容也能结束', (tester) async {
+    final cached = _letter(
+        id: 'a',
+        type: LetterType.welcome,
+        createdAt: DateTime(2026, 5, 18),
+        isRead: true);
+    final repo = _FakeSarahLetterRepository(syncedLetters: [cached])
+      ..pending = Completer<List<SarahLetter>>();
+    final bloc = _makeBloc(repo);
+    await mount(tester, bloc);
+    expect(find.textContaining('给你的一封信。'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    bloc.add(const SarahLoadRequested());
+    await tester.pump();
+    expect(repo.fetchCount, 1);
+    await tester.pump(const Duration(seconds: 9));
+    expect(bloc.state.status, SarahStatus.success);
+    expect(bloc.state.letters.single.id, 'a');
+    repo.pending!.complete([cached]);
+    await tester.pumpAndSettle();
+    final refresh =
+        tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator));
+    var finished = false;
+    refresh.show().then((_) => finished = true);
+    await tester.pumpAndSettle();
+    expect(repo.fetchCount, 2);
+    expect(finished, isTrue);
+  });
+
+  testWidgets('无缓存时超时可重试，旧请求晚到不覆盖新信件', (tester) async {
+    final pending = Completer<List<SarahLetter>>();
+    final repo = _FakeSarahLetterRepository(syncedLetters: [])
+      ..pending = pending;
+    final bloc = _makeBloc(repo);
+    await mount(tester, bloc);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(bloc.state.status, SarahStatus.error);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    repo.pending = null;
+    repo.syncedLetters = [
+      _letter(
+          id: 'new',
+          type: LetterType.welcome,
+          createdAt: DateTime(2026, 6, 1),
+          isRead: true)
+    ];
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(bloc.state.status, SarahStatus.success);
+    pending.complete([
+      _letter(
+          id: 'old', type: LetterType.welcome, createdAt: DateTime(2026, 5, 1))
+    ]);
+    await tester.pumpAndSettle();
+    expect(bloc.state.letters.single.id, 'new');
+    expect(repo.fetchCount, 2);
+  });
+
+  testWidgets('旧周报快照挂起时仍能读到新信，标记已读不重复请求列表', (tester) async {
+    final legacy = _FakeLegacyRefreshUseCase()..pending = Completer<void>();
+    final repo = _FakeSarahLetterRepository(syncedLetters: [])
+      ..welcomeLetter = _letter(
+          id: 'welcome',
+          type: LetterType.welcome,
+          createdAt: DateTime(2026, 5, 1));
+    final bloc = _makeBloc(repo, legacy);
+    await mount(tester, bloc);
+    await tester.pumpAndSettle();
+    expect(legacy.didRun, isTrue);
+    expect(bloc.state.status, SarahStatus.success);
+    expect(bloc.state.letters.single.isRead, isTrue);
+    expect(repo.fetchCount, 1);
+    expect(find.textContaining('给你的一封信。'), findsOneWidget);
+    legacy.pending!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('加载中退出登录，清空原有信件且旧响应不能恢复它们', (tester) async {
+    final letter = _letter(
+        id: 'old',
+        type: LetterType.weekly,
+        createdAt: DateTime(2026, 5, 1),
+        isRead: true);
+    final repo = _FakeSarahLetterRepository(syncedLetters: [letter])
+      ..pending = Completer<List<SarahLetter>>();
+    final bloc = _makeBloc(repo);
+    await mount(tester, bloc);
+    expect(bloc.state.letters.single.id, 'old');
+    repo.signedIn = false;
+    bloc.add(const SarahLoadRequested(accountChanged: true));
+    await tester.pumpAndSettle();
+    repo.pending!.complete([letter]);
+    await tester.pumpAndSettle();
+    expect(bloc.state.letters, isEmpty);
+    expect(bloc.state.status, SarahStatus.success);
+    expect(repo.fetchCount, 1);
+  });
+
   test('load syncs letters and exposes correct letter groups', () async {
     // weekStart = 本周一，createdAt 故意设为「旧日期」，
     // 验证分类以 weekStart 为准、而非 createdAt（覆盖补发/迁移场景）
@@ -27,7 +143,7 @@ void main() {
       id: 'weekly',
       type: LetterType.weekly,
       createdAt: DateTime(2026, 5, 10), // 旧的生成时间，无关分类
-      weekStart: thisMonday,             // 本周 → 「本周来信」
+      weekStart: thisMonday, // 本周 → 「本周来信」
       weekEnd: thisMonday.add(const Duration(days: 6, hours: 20)),
     );
     final legacy = _letter(
@@ -53,6 +169,8 @@ void main() {
 
     expect(repository.didEnsureWelcome, isTrue);
     expect(legacyRefresh.didRun, isTrue);
+    // Inbox success no longer waits for legacy migration.
+    await pumpEventQueue();
     expect(migration.didRun, isTrue);
     expect(legacyRefresh.completedBeforeMigration, isTrue);
     expect(state.weeklyLetter?.id, 'weekly');
@@ -108,7 +226,8 @@ void main() {
     expect(state.totalCount, 1);
   });
 
-  test('backfilled letter with last-week weekStart goes to pastLetters', () async {
+  test('backfilled letter with last-week weekStart goes to pastLetters',
+      () async {
     // 重现 bug：服务端补发一封上周的信，createdAt = 今天（最新），
     // 错误的旧逻辑会把它认成「本周来信」；正确逻辑应放入往期。
     final lastMonday = _thisMonday().subtract(const Duration(days: 7));
@@ -116,7 +235,7 @@ void main() {
       id: 'backfilled',
       type: LetterType.weekly,
       createdAt: DateTime.now(), // 今天刚补发
-      weekStart: lastMonday,     // 但覆盖的是上周
+      weekStart: lastMonday, // 但覆盖的是上周
       weekEnd: lastMonday.add(const Duration(days: 6, hours: 20)),
     );
     final repository = _FakeSarahLetterRepository(syncedLetters: [backfilled]);
@@ -142,9 +261,7 @@ void main() {
       createdAt: DateTime(2026, 5, 18),
       isRead: false,
     );
-    // 模拟真实 repo 行为：
-    // ensureWelcomeLetter 内部调用 upsertLocalLetter，信件写入本地缓存，
-    // 步骤5再次 syncRemoteLetters 时即可读到。
+    // 欢迎信直接合入收件箱，无需再次拉取。
     final repository = _FakeSarahLetterRepository(
       syncedLetters: const [],
       welcomeLetter: welcome,
@@ -173,6 +290,7 @@ SarahBloc _makeBloc(
   final refresh = legacyRefresh ?? _FakeLegacyRefreshUseCase();
   final migrate = migration ?? _FakeMigrationUseCase();
   return SarahBloc(
+    isSignedIn: () async => repository.signedIn,
     getLettersUseCase: GetSarahLettersUseCase(repository: repository),
     ensureWelcomeLetterUseCase:
         EnsureWelcomeLetterUseCase(repository: repository),
@@ -207,10 +325,12 @@ SarahLetter _letter({
 
 class _FakeLegacyRefreshUseCase {
   bool didRun = false;
+  Completer<void>? pending;
   bool completedBeforeMigration = false;
 
   Future<void> call() async {
     didRun = true;
+    await pending?.future;
     completedBeforeMigration = true;
   }
 }
@@ -240,13 +360,20 @@ class _FakeSarahLetterRepository implements SarahLetterRepository {
   });
 
   List<SarahLetter> syncedLetters;
-  final SarahLetter? welcomeLetter;
+  SarahLetter? welcomeLetter;
   final Object? welcomeError;
+  bool signedIn = true;
   bool didEnsureWelcome = false;
   final List<String> markedReadIds = [];
 
+  Completer<List<SarahLetter>>? pending;
+  int fetchCount = 0;
   @override
-  Future<List<SarahLetter>> syncRemoteLetters() async => syncedLetters;
+  Future<List<SarahLetter>> syncRemoteLetters() async {
+    fetchCount++;
+    if (pending != null) return pending!.future;
+    return syncedLetters;
+  }
 
   @override
   Future<SarahLetter?> ensureWelcomeLetter() async {

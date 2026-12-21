@@ -1,3 +1,5 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates
+        ],
         home: Scaffold(
           body: NVCConfirmationModal(
             initialAnalysis: NVCAnalysis(
@@ -38,6 +45,7 @@ void main() {
       ),
     );
 
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.expand_more_rounded).first);
     await tester.pumpAndSettle();
 
@@ -49,6 +57,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates
+        ],
         home: Scaffold(
           body: NVCConfirmationModal(
             initialAnalysis: NVCAnalysis(
@@ -76,6 +89,7 @@ void main() {
       ),
     );
 
+    await tester.pumpAndSettle();
     expect(find.text('Pro'), findsOneWidget);
     expect(find.text('事实观察'), findsOneWidget);
     expect(find.textContaining('专业分析是 Pro 会员功能'), findsNothing);

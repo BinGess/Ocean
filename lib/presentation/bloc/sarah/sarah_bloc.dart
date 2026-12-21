@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'package:mindflow/core/services/review_prompt_service.dart';
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../domain/entities/sarah_letter.dart';
@@ -15,7 +16,10 @@ typedef RefreshLegacyInsightsRunner = Future<void> Function();
 // 周报由服务端 cron 任务（每周日 20:00 CST）自动生成，
 // 客户端只负责拉取展示，不再主动触发生成。
 class SarahBloc extends Bloc<SarahEvent, SarahState> {
+  final ReviewPromptService? reviews;
   SarahBloc({
+    this.reviews,
+    this.isSignedIn,
     required this.getLettersUseCase,
     required this.ensureWelcomeLetterUseCase,
     required this.refreshLegacyInsightsUseCase,
@@ -28,6 +32,7 @@ class SarahBloc extends Bloc<SarahEvent, SarahState> {
     on<SarahLetterDeleteRequested>(_onLetterDeleteRequested);
   }
 
+  final Future<bool> Function()? isSignedIn;
   final GetSarahLettersUseCase getLettersUseCase;
   final EnsureWelcomeLetterUseCase ensureWelcomeLetterUseCase;
   final RefreshLegacyInsightsRunner refreshLegacyInsightsUseCase;
@@ -35,52 +40,100 @@ class SarahBloc extends Bloc<SarahEvent, SarahState> {
   final MarkSarahLetterReadUseCase markReadUseCase;
   final DeleteSarahLetterUseCase deleteLetterUseCase;
 
+  int _generation = 0;
+  static const _loadTimeout = Duration(seconds: 8);
+
   Future<void> _onLoadRequested(
     SarahLoadRequested event,
     Emitter<SarahState> emit,
   ) async {
-    // Only show the loading spinner on the very first load.
-    // Subsequent visits silently refresh while keeping the cached letters visible.
-    if (state.letters.isEmpty) {
-      emit(state.copyWith(status: SarahStatus.loading));
+    if (!event.accountChanged && state.status == SarahStatus.loading) return;
+    final generation = ++_generation;
+    bool current() => generation == _generation && !emit.isDone;
+    emit(SarahState(
+      status: SarahStatus.loading,
+      letters: event.accountChanged ? const [] : state.letters,
+    ));
+
+    // Always finish a refresh, even if the server returns unchanged letters.
+    // Keep the existing list readable while refreshing.
+    Future<bool> loadInbox() async {
+      // Guest sessions have no authenticated inbox.
+      if (isSignedIn != null && !await isSignedIn!()) {
+        if (current()) {
+          emit(const SarahState(status: SarahStatus.success, letters: []));
+        }
+        return false;
+      }
+      if (!current()) return false;
+      if (state.letters.isEmpty) {
+        final cached = await getLettersUseCase.cached();
+        if (!current()) return false;
+        if (cached.isNotEmpty) emit(state.copyWith(letters: _sorted(cached)));
+      }
+      final synced = await getLettersUseCase();
+      if (!current()) return false;
+      if (synced.isNotEmpty) emit(state.copyWith(letters: _sorted(synced)));
+
+      final welcome = await ensureWelcomeLetterUseCase();
+      if (!current()) return false;
+      if (welcome != null) {
+        emit(state.copyWith(
+            letters: _sorted([
+          welcome,
+          ...state.letters.where((letter) => letter.id != welcome.id),
+        ])));
+      }
+      return true;
     }
 
-    final errors = <Object>[];
-    // 1. 拉取服务端最新信件（包含服务端 cron 已生成的最新周报）
-    final initialLetters =
-        await _tryRun(getLettersUseCase.call, errors) ?? state.letters;
-    debugPrint('[SarahBloc] step1 initialLetters=${initialLetters.length}');
-    // 2. 刷新旧版洞察数据（历史兼容）
-    await _tryRun(refreshLegacyInsightsUseCase, errors);
-    // 3. 确保欢迎信存在（仅首次，本地已有则跳过）；结果写入本地缓存，步骤5会读到
-    await _tryRun(ensureWelcomeLetterUseCase.call, errors);
-    // 4. 迁移旧版洞察为 Sarah 信件（历史兼容）；服务端接受的信件写入本地缓存，步骤5会读到
-    final migratedLetters =
-        await _tryRun(migrateLegacyInsightsUseCase, errors) ?? const [];
-    debugPrint('[SarahBloc] step4 migratedLetters=${migratedLetters.length}');
-    // 5. 再次拉取——欢迎信和迁移信已在上面各步骤中 upsert 到本地缓存，
-    //    因此这次拉取的结果已经包含它们，无需额外 merge。
-    //    直接信任这次拉取的结果；若拉取失败则退回步骤1的快照。
-    final letters =
-        await _tryRun(getLettersUseCase.call, errors) ?? initialLetters;
-    debugPrint('[SarahBloc] step5 letters=${letters.length}, errors=${errors.length}');
-    emit(state.copyWith(
-      status: SarahStatus.success,
-      letters: _sorted(letters),
-      errorMessage: errors.isEmpty ? null : '来信暂时无法加载，请稍后重试',
-    ));
+    try {
+      if (!await loadInbox().timeout(_loadTimeout)) return;
+    } catch (_) {
+      if (!current()) return;
+      emit(state.copyWith(
+          status:
+              state.letters.isEmpty ? SarahStatus.error : SarahStatus.success));
+      return;
+    }
+    if (!current()) return;
+    emit(state.copyWith(status: SarahStatus.success));
+
+    // Legacy snapshot and migration are best-effort. It must never gate the inbox.
+    try {
+      await refreshLegacyInsightsUseCase();
+      if (!current()) return;
+      final migrated = await migrateLegacyInsightsUseCase();
+      if (!current() || migrated.isEmpty) return;
+      final letters = await getLettersUseCase.cached();
+      if (current()) emit(state.copyWith(letters: _sorted(letters)));
+    } catch (_) {
+      // Keep the inbox available. A later refresh will retry migration.
+    }
   }
 
   Future<void> _onLetterRead(
     SarahLetterRead event,
     Emitter<SarahState> emit,
   ) async {
-    await markReadUseCase(event.letterId);
-    final letters = await getLettersUseCase();
-    emit(state.copyWith(
-      status: SarahStatus.success,
-      letters: _sorted(letters),
-    ));
+    final weekly = state.letters.any((l) =>
+        l.id == event.letterId && !l.isRead && l.type == LetterType.weekly);
+    final generation = _generation;
+    try {
+      await markReadUseCase(event.letterId);
+    } catch (_) {
+      // Failed read receipts must not disrupt the list or its refresh.
+      return;
+    }
+    if (generation != _generation || emit.isDone) return;
+    if (weekly) reviews?.readWeekly();
+    emit(state.copyWith(letters: [
+      for (final letter in state.letters)
+        if (letter.id == event.letterId)
+          letter.copyWith(isRead: true)
+        else
+          letter,
+    ]));
   }
 
   Future<void> _onLetterDeleteRequested(
@@ -88,27 +141,18 @@ class SarahBloc extends Bloc<SarahEvent, SarahState> {
     Emitter<SarahState> emit,
   ) async {
     // Optimistic removal — UI reflects the change immediately
-    final updated =
-        state.letters.where((l) => l.id != event.letterId).toList();
-    emit(state.copyWith(status: SarahStatus.success, letters: updated));
+    final updated = state.letters.where((l) => l.id != event.letterId).toList();
+    emit(state.copyWith(letters: updated));
 
     // Persist: local is synchronous, remote is best-effort
-    await _tryRun(() => deleteLetterUseCase(event.letterId), []);
+    try {
+      await deleteLetterUseCase(event.letterId);
+    } catch (_) {
+      // A later sync reconciles failed deletions.
+    }
   }
 
   List<SarahLetter> _sorted(List<SarahLetter> letters) {
     return [...letters]..sort(SarahLetter.newestFirst);
-  }
-
-  Future<T?> _tryRun<T>(
-    Future<T> Function() action,
-    List<Object> errors,
-  ) async {
-    try {
-      return await action();
-    } catch (error) {
-      errors.add(error);
-      return null;
-    }
   }
 }

@@ -21,13 +21,12 @@ class AuraGradientPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lightScheme = PosterColors.getSchemeForEmotions(data.emotions);
-    final colorScheme = isDarkMode
-        ? PosterColors.getDarkScheme(lightScheme)
-        : lightScheme;
+    final colorScheme =
+        isDarkMode ? PosterColors.getDarkScheme(lightScheme) : lightScheme;
 
     return Container(
       width: 340,
-      height: 520,
+      constraints: const BoxConstraints(minHeight: 520),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
@@ -43,44 +42,47 @@ class AuraGradientPoster extends StatelessWidget {
         child: Stack(
           children: [
             // 背景渐变层
-            _buildGradientBackground(colorScheme),
+            Positioned.fill(child: _buildGradientBackground(colorScheme)),
 
             // 光斑装饰
-            _buildAuraOrbs(colorScheme),
+            Positioned.fill(child: _buildAuraOrbs(colorScheme)),
 
             // 内容层
-            Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 日期时间
-                  _buildDateTime(colorScheme),
+            ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 520),
+                child: IntrinsicHeight(
+                    child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 日期时间
+                      _buildDateTime(colorScheme),
 
-                  const Spacer(flex: 2),
+                      const Spacer(flex: 2),
 
-                  // 主要情绪词（磨砂玻璃卡片）
-                  _buildMainEmotionCard(colorScheme),
+                      // 主要情绪词（磨砂玻璃卡片）
+                      _buildMainEmotionCard(colorScheme),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                  // NVC 连接桥梁
-                  if (data.mainFeeling != null && data.mainNeed != null)
-                    _buildBridge(colorScheme),
+                      // NVC 连接桥梁
+                      if (data.mainFeeling != null && data.mainNeed != null)
+                        _buildBridge(colorScheme),
 
-                  const Spacer(flex: 3),
+                      const Spacer(flex: 3),
 
-                  // AI 洞察（底部）
-                  if (data.insight != null)
-                    _buildInsightCapsule(colorScheme),
+                      // AI 洞察（底部）
+                      if (data.insight != null)
+                        _buildInsightCapsule(colorScheme),
 
-                  const SizedBox(height: 16),
+                      const SizedBox(height: 16),
 
-                  // 品牌信息
-                  _buildBranding(colorScheme),
-                ],
-              ),
-            ),
+                      // 品牌信息
+                      _buildBranding(colorScheme),
+                    ],
+                  ),
+                ))),
           ],
         ),
       ),
@@ -239,20 +241,26 @@ class AuraGradientPoster extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   alignment: WrapAlignment.center,
-                  children: data.emotions.skip(1).take(3).map((e) => Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: colorScheme.accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      e,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colorScheme.textPrimary.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  )).toList(),
+                  children: data.emotions
+                      .skip(1)
+                      .take(3)
+                      .map((e) => Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: colorScheme.accent.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              e,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colorScheme.textPrimary
+                                    .withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ))
+                      .toList(),
                 ),
               ],
             ],
@@ -290,21 +298,24 @@ class AuraGradientPoster extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: colorScheme.accent.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              '渴望${data.mainNeed}',
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.textPrimary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
+          Flexible(
+              flex: 4,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: colorScheme.accent.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  '渴望${data.mainNeed}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colorScheme.textPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              )),
         ],
       ),
     );

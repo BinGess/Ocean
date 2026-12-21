@@ -1,10 +1,12 @@
-import 'package:mindflow/presentation/widgets/ai_notice.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
+import 'package:mindflow/presentation/screens/records/local_history.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../core/di/injection.dart';
 import '../../core/services/deep_analysis_local_service.dart';
 import '../../core/services/pro_subscription_service.dart';
+import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_typography.dart';
 import '../../domain/entities/deep_analysis_result.dart';
 import '../../domain/entities/nvc_analysis.dart';
@@ -46,7 +48,7 @@ class NVCConfirmationModal extends StatefulWidget {
     DateTime? initialDateTime,
   }) {
     return Navigator.of(context).push<NVCModalResult>(
-      MaterialPageRoute(
+      journalPageRoute(
         builder: (_) => NVCConfirmationModal(
           initialAnalysis: initialAnalysis,
           transcription: transcription,
@@ -150,6 +152,16 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
     return result;
   }
 
+  Record get _draftRecord => QuickNoteFactory.quickNote(
+      id: widget.record?.id ?? '',
+      createdAt: _selectedDateTime,
+      transcription: widget.transcription,
+      nvc: widget.initialAnalysis.copyWith(
+          observation: _observation,
+          feelings: _feelings,
+          needs: _needs,
+          request: _insight));
+
   void _handleConfirm() {
     final updatedAnalysis = widget.initialAnalysis.copyWith(
       observation: _observation,
@@ -242,7 +254,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
 
   void _editInsight() async {
     final result = await _showEditDialog(
-      title: '编辑行动 Tips',
+      title: '编辑行动建议',
       initialValue: _insight,
       iconColor: const Color(0xFFFFB300),
       iconBgColor: const Color(0xFFFFF8E1),
@@ -361,7 +373,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                     border: InputBorder.none,
                     hintText: '请输入内容...',
                     hintStyle: TextStyle(
-                      color: Color(0xFFB8B8B8),
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ),
@@ -381,7 +393,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                         ),
                       ),
                       child: Text(
-                        '取消',
+                        AppLocalizations.resolve(context).cancel,
                         style: TextStyle(
                           fontSize: 15,
                           color: Colors.grey[700],
@@ -395,15 +407,15 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                     child: TextButton(
                       onPressed: () => Navigator.pop(context, controller.text),
                       style: TextButton.styleFrom(
-                        backgroundColor: AppColors.accent,
+                        backgroundColor: AppColors.primary,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        '完成',
-                        style: TextStyle(
+                      child: Text(
+                        AppLocalizations.resolve(context).actionDone,
+                        style: const TextStyle(
                           fontSize: 15,
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -509,7 +521,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                     ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
-                  GestureDetector(
+                  Expanded(
+                      child: GestureDetector(
                     onTap: _pickRecordDateTime,
                     behavior: HitTestBehavior.opaque,
                     child: Padding(
@@ -520,28 +533,29 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          Flexible(
+                              child: Text(
                             formatRecordDateTime(
                               _selectedDateTime,
                               languageCode:
                                   Localizations.localeOf(context).languageCode,
                             ),
                             style: const TextStyle(
-                              color: Color(0xFF8B8B8B),
+                              color: AppColors.textTertiary,
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
-                          ),
+                          )),
                           const SizedBox(width: 2),
                           const Icon(
                             Icons.expand_more_rounded,
                             size: 18,
-                            color: Color(0xFFB8B8B8),
+                            color: AppColors.textTertiary,
                           ),
                         ],
                       ),
                     ),
-                  ),
+                  )),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -558,7 +572,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                             size: 22,
                             color: AppColors.accent,
                           ),
-                          tooltip: '分享',
+                          tooltip: AppLocalizations.resolve(context)
+                              .exportActionShare,
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -569,7 +584,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                           size: 22,
                           color: Color(0xFFFF3B30),
                         ),
-                        tooltip: '删除',
+                        tooltip: AppLocalizations.resolve(context).actionDelete,
                       ),
                     ],
                   ),
@@ -601,8 +616,6 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                           recommendedType: recommendedType,
                           hasProAccess: hasProAccess,
                         ),
-                      const AiNotice(),
-                      const SizedBox(height: 28),
                     ],
                   ),
                 ),
@@ -637,9 +650,9 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
-                          '取消',
-                          style: TextStyle(
+                        child: Text(
+                          AppLocalizations.resolve(context).cancel,
+                          style: const TextStyle(
                             fontSize: 17,
                             color: AppColors.textSecondary,
                             fontWeight: FontWeight.w500,
@@ -653,15 +666,15 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                         key: const ValueKey('nvc-confirm-complete-button'),
                         onPressed: _handleConfirm,
                         style: TextButton.styleFrom(
-                          backgroundColor: AppColors.accent,
+                          backgroundColor: AppColors.primary,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
-                          '完成',
-                          style: TextStyle(
+                        child: Text(
+                          AppLocalizations.resolve(context).actionDone,
+                          style: const TextStyle(
                             fontSize: 17,
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -687,14 +700,10 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
           icon: Icons.remove_red_eye_outlined,
           iconColor: const Color(0xFF4CAF50),
           iconBgColor: const Color(0xFFE8F5E9),
-          title: '事实观察',
+          title: AppLocalizations.resolve(context).observationTitle,
           content: Text(
             _observation,
-            style: const TextStyle(
-              color: Color(0xFF4A4A4A),
-              fontSize: 14,
-              height: 1.5,
-            ),
+            style: AppTypography.detailBody,
           ),
           onEdit: _editObservation,
         ),
@@ -703,7 +712,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
           icon: Icons.favorite,
           iconColor: const Color(0xFFFF9500),
           iconBgColor: const Color(0xFFFFF4E6),
-          title: '我现在的感受',
+          title: AppLocalizations.resolve(context).feelingsTitle,
           content: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -738,14 +747,10 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
           icon: Icons.spa_outlined,
           iconColor: const Color(0xFF34C759),
           iconBgColor: const Color(0xFFE8F5E9),
-          title: '我需要',
+          title: AppLocalizations.resolve(context).needsTitle,
           content: Text(
             _needs.map((n) => n.need).join('、'),
-            style: const TextStyle(
-              color: Color(0xFF4A4A4A),
-              fontSize: 14,
-              height: 1.5,
-            ),
+            style: AppTypography.detailBody,
           ),
           onEdit: _editNeeds,
         ),
@@ -754,18 +759,16 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
           icon: Icons.lightbulb_outline,
           iconColor: const Color(0xFFFFB300),
           iconBgColor: const Color(0xFFFFF8E1),
-          title: '行动 Tips',
-          showPrompt: false,
+          title: (AppLocalizations.of(context) ??
+                  AppLocalizations(Localizations.localeOf(context)))
+              .actionIdeas,
           content: NVCActionTipsContent(
             text: _insight,
-            style: const TextStyle(
-              color: Color(0xFF4A4A4A),
-              fontSize: 14,
-              height: 1.5,
-            ),
+            style: AppTypography.detailBody,
           ),
           onEdit: _editInsight,
         ),
+        PatternChips(current: _draftRecord),
       ],
     );
   }
@@ -803,15 +806,6 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
           ),
           const SizedBox(height: 4),
         ],
-        Text(
-          _professionalHint(
-              hasProAccess: hasProAccess, hasMore: ordered.isNotEmpty),
-          style: AppTypography.sectionSubtle.copyWith(
-            color: AppColors.textMuted,
-            height: 1.45,
-          ),
-        ),
-        if (ordered.isNotEmpty) const SizedBox(height: 12),
         ...ordered.map(
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -825,17 +819,6 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
         ),
       ],
     );
-  }
-
-  String _professionalHint(
-      {required bool hasProAccess, required bool hasMore}) {
-    if (!hasProAccess) {
-      return '专业分析是 Pro 会员功能，解锁后可获得 5 种更深一层的帮助。';
-    }
-    if (!hasMore) {
-      return '这条记录适合的方向，你都走过一遍了。需要时随时回看上面的结果。';
-    }
-    return '选一个更贴近此刻的方向，我们再往下走一点。';
   }
 
   Future<void> _reviewDeepAnalysis(DeepAnalysisResult analysis) async {
@@ -1169,7 +1152,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                       ),
                     ),
                     child: Text(
-                      '取消',
+                      AppLocalizations.resolve(context).cancel,
                       style: TextStyle(
                         fontSize: 15,
                         color: Colors.grey[700],
@@ -1183,15 +1166,15 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                   child: TextButton(
                     onPressed: () => Navigator.pop(context, _selectedTags),
                     style: TextButton.styleFrom(
-                      backgroundColor: AppColors.accent,
+                      backgroundColor: AppColors.primary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text(
-                      '完成',
-                      style: TextStyle(
+                    child: Text(
+                      AppLocalizations.resolve(context).actionDone,
+                      style: const TextStyle(
                         fontSize: 15,
                         color: Colors.white,
                         fontWeight: FontWeight.w600,

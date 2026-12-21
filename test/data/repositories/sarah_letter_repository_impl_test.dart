@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,31 @@ void main() {
   tearDown(() async {
     await box.close();
     await tempDir.delete(recursive: true);
+  });
+
+  test('a late response after retry or sign-out cannot replace the Hive inbox',
+      () async {
+    final remote = _DelayedRemote();
+    var revision = 0;
+    repository = SarahLetterRepositoryImpl(
+        database: database,
+        remoteDataSource: remote,
+        accountRevision: () => revision);
+    final old = _letter(id: 'old', createdAt: DateTime(2026, 5, 1));
+    final fresh = _letter(id: 'fresh', createdAt: DateTime(2026, 5, 2));
+    final first = repository.syncRemoteLetters();
+    final retry = repository.syncRemoteLetters();
+    remote.requests[1].complete([fresh]);
+    await retry;
+    remote.requests[0].complete([old]);
+    await first;
+    expect((await repository.getLocalLetters()).single.id, 'fresh');
+    final last = repository.syncRemoteLetters();
+    revision++;
+    await box.clear();
+    remote.requests.last.complete([fresh]);
+    await last;
+    expect(await repository.getLocalLetters(), isEmpty);
   });
 
   test('saves letters locally and returns newest first', () async {
@@ -202,6 +228,16 @@ class _TestHiveDatabase extends HiveDatabase {
 
   @override
   Box<SarahLetterModel> get sarahLettersBox => _sarahLettersBox;
+}
+
+class _DelayedRemote extends SarahLetterRemoteDataSource {
+  _DelayedRemote() : super(api: _NoopSarahLettersApi());
+  final requests = <Completer<List<SarahLetter>>>[];
+  @override
+  Future<List<SarahLetter>> fetchLetters() {
+    requests.add(Completer<List<SarahLetter>>());
+    return requests.last.future;
+  }
 }
 
 class _FakeRemoteDataSource extends SarahLetterRemoteDataSource {

@@ -1,3 +1,6 @@
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
+import 'package:mindflow/presentation/screens/insights/insights_screen.dart';
+import 'package:mindflow/presentation/screens/insights/history_reports_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'dart:async';
@@ -6,13 +9,13 @@ import '../../../core/di/injection.dart';
 import '../../../core/network/ocean_api_client.dart';
 import '../../../core/services/ocean_account_service.dart';
 import '../../../core/services/ocean_record_ownership_service.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../data/datasources/local/hive_database.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../bloc/insight/insight_bloc.dart';
 import '../../bloc/insight/insight_event.dart';
 import '../../bloc/insight/insight_state.dart';
-import '../../widgets/insights/weekly_analysis_section.dart';
 import '../account/account_entry_screen.dart';
 import '../pro/pro_purchase_screen.dart';
 import '../settings/settings_screen.dart';
@@ -100,7 +103,14 @@ class _MyScreenState extends State<MyScreen> {
   }
 
   Future<void> _onRefresh() async {
-    context.read<InsightBloc>().add(const InsightLoadCurrentWeek());
+    final bloc = context.read<InsightBloc>();
+    final done = bloc.stream
+        .firstWhere((s) =>
+            s.status == InsightStatus.success ||
+            s.status == InsightStatus.error)
+        .timeout(const Duration(seconds: 6), onTimeout: () => bloc.state);
+    bloc.add(const InsightLoadCurrentWeek());
+    await done;
   }
 
   Future<void> _saveProfile({
@@ -174,7 +184,7 @@ class _MyScreenState extends State<MyScreen> {
   }
 
   Future<void> _showEditProfileDialog(AppLocalizations l10n) async {
-    await showDialog<void>(
+    await showJournalBottomSheet<void>(
       context: context,
       builder: (_) {
         return _EditProfileDialog(
@@ -200,7 +210,7 @@ class _MyScreenState extends State<MyScreen> {
 
   String _profileSignature(AppLocalizations l10n) {
     final value = _signature?.trim();
-    return value == null || value.isEmpty ? l10n.profileSubtitle : value;
+    return value ?? '';
   }
 
   void _openProScreen() {
@@ -270,28 +280,44 @@ class _MyScreenState extends State<MyScreen> {
                         onLogin: _openAccountScreen,
                       ),
                     ),
-                    if (state.weeklyAnalysis != null)
-                      SliverToBoxAdapter(
-                        child: WeeklyAnalysisSection(
-                          analysis: state.weeklyAnalysis!,
-                          compact: true,
-                        ),
-                      )
-                    else
-                      SliverToBoxAdapter(
-                        child: _WeeklyAnalysisPlaceholder(
-                          isLoading: state.status == InsightStatus.loading ||
-                              state.status == InsightStatus.generating,
-                          l10n: l10n,
-                        ),
-                      ),
-                    SliverToBoxAdapter(
-                      child: _SettingsEntrySection(
-                        l10n: l10n,
-                        onManageSubscription: _openProScreen,
-                        onMoreSettings: _openSettingsScreen,
-                      ),
-                    ),
+                    SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                            child: JournalGroup(children: [
+                          JournalRow(
+                              icon: Icons.insights_rounded,
+                              title: l10n.weekReview,
+                              subtitle: state.weeklyAnalysis != null &&
+                                      state.weeklyAnalysis!.totalRecords > 0
+                                  ? l10n.recordsCount(
+                                      state.weeklyAnalysis!.totalRecords)
+                                  : null,
+                              onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const InsightsScreen()))),
+                          JournalRow(
+                              icon: Icons.history_rounded,
+                              title: l10n.pastReports,
+                              onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const HistoryReportsScreen()))),
+                        ]))),
+                    SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                            child: JournalGroup(children: [
+                          JournalRow(
+                              title: l10n.manageSubscription,
+                              icon: Icons.workspace_premium_outlined,
+                              onTap: _openProScreen),
+                          JournalRow(
+                              title: l10n.moreSettings,
+                              icon: Icons.settings_outlined,
+                              onTap: _openSettingsScreen),
+                        ]))),
                     const SliverToBoxAdapter(
                       child: SizedBox(height: 32),
                     ),
@@ -361,48 +387,37 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     }
   }
 
+  static const List<String> _presetAvatars = [
+    '🌊',
+    '🌿',
+    '☁️',
+    '🌙',
+    '🐚',
+    '🍃',
+    '✨',
+    '🫧',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final l10n = widget.l10n;
 
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-      backgroundColor: Colors.transparent,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-        decoration: BoxDecoration(
-          color: AppColors.bgCard,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.textSecondary.withValues(alpha: 0.14),
-              blurRadius: 26,
-              offset: const Offset(0, 12),
-            ),
-          ],
-        ),
+    return JournalSheetSurface(
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.borderLight,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            const SizedBox(height: 18),
             Text(
               l10n.editProfile,
               style: AppTypography.modalTitle.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.primaryDark,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Container(
-              width: 66,
-              height: 66,
+              width: 64,
+              height: 64,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: AppColors.accentLight,
@@ -430,7 +445,37 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                 },
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final emoji in _presetAvatars)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      AppHaptics.selection();
+                      _avatarController.text = emoji;
+                    },
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.bgPrimary,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.borderLight,
+                          width: 0.7,
+                        ),
+                      ),
+                      child: Text(emoji, style: const TextStyle(fontSize: 18)),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
             _ProfileTextField(
               controller: _avatarController,
               label: l10n.profileAvatar,
@@ -456,28 +501,21 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   child: TextButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
                       foregroundColor: AppColors.textMuted,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
+                      shape: const StadiumBorder(),
                     ),
                     child: Text(l10n.cancel),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
-                    onPressed: _save,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
-                    child: Text(l10n.save),
+                  child: JournalAction(
+                    l10n.save,
+                    onPressed: () {
+                      AppHaptics.light();
+                      _save();
+                    },
                   ),
                 ),
               ],
@@ -557,6 +595,9 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(16) > 19;
+    final avatarSize = compact ? 52.0 : 72.0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
       child: Row(
@@ -573,8 +614,8 @@ class _ProfileHeader extends StatelessWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: 72,
-                        height: 72,
+                        width: avatarSize,
+                        height: avatarSize,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
@@ -609,30 +650,30 @@ class _ProfileHeader extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      SizedBox(width: compact ? 10 : 16),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               nickname,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.pageTitle.copyWith(
-                                color: AppColors.textSecondary,
+                                fontSize: compact
+                                    ? 20
+                                    : AppTypography.pageTitle.fontSize,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              signature,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySecondary.copyWith(
-                                color: AppColors.textMuted,
-                                height: 1.35,
+                            if (signature.isNotEmpty) const SizedBox(height: 6),
+                            if (signature.isNotEmpty)
+                              Text(
+                                signature,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.menuSubtitle,
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -646,300 +687,22 @@ class _ProfileHeader extends StatelessWidget {
             const SizedBox(width: 12),
             TextButton.icon(
               onPressed: onLogin,
-              icon: const Icon(Icons.login_rounded, size: 18),
-              label: const Text('登录'),
+              icon: compact ? null : const Icon(Icons.login_rounded, size: 18),
+              label: Text(l10n.signIn),
               style: TextButton.styleFrom(
-                minimumSize: const Size(76, 44),
-                foregroundColor: AppColors.textSecondary,
-                backgroundColor: AppColors.accentLight,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                side: const BorderSide(color: AppColors.borderLight),
+                minimumSize: Size(compact ? 60 : 76, 44),
+                foregroundColor: AppColors.primaryDark,
+                backgroundColor: AppColors.navPill,
+                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
+                side: BorderSide(
+                  color: AppColors.primary.withValues(alpha: 0.18),
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
                 ),
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SettingsEntrySection extends StatelessWidget {
-  const _SettingsEntrySection({
-    required this.l10n,
-    required this.onManageSubscription,
-    required this.onMoreSettings,
-  });
-
-  final AppLocalizations l10n;
-  final VoidCallback onManageSubscription;
-  final VoidCallback onMoreSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      decoration: BoxDecoration(
-        color: AppColors.bgCard,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _SettingsEntryTile(
-            title: l10n.manageSubscription,
-            icon: Icons.workspace_premium_outlined,
-            iconColor: AppColors.accent,
-            iconBgColor: AppColors.accentWarm,
-            onTap: onManageSubscription,
-          ),
-          const Divider(
-            height: 1,
-            indent: 64,
-            color: AppColors.borderLight,
-          ),
-          _SettingsEntryTile(
-            title: l10n.moreSettings,
-            icon: Icons.settings_outlined,
-            iconColor: AppColors.primary,
-            iconBgColor: const Color(0xFFEAF1F4),
-            onTap: onMoreSettings,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SettingsEntryTile extends StatelessWidget {
-  const _SettingsEntryTile({
-    required this.title,
-    required this.icon,
-    required this.iconColor,
-    required this.iconBgColor,
-    required this.onTap,
-  });
-
-  final String title;
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBgColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: iconBgColor,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                  size: 19,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  title,
-                  style: AppTypography.bodyPrimary.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textTertiary,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WeeklyAnalysisPlaceholder extends StatelessWidget {
-  const _WeeklyAnalysisPlaceholder({
-    required this.isLoading,
-    required this.l10n,
-  });
-
-  final bool isLoading;
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    final message =
-        isLoading ? l10n.generatingInsight : l10n.myWeeklyUnavailable;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.bgCard,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.accentWarm,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: isLoading
-                    ? const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.accent,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.insights_outlined,
-                        size: 18,
-                        color: AppColors.accent,
-                      ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                '本周概览',
-                style: AppTypography.sectionTitle.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Row(
-            children: [
-              Expanded(
-                child: _WeeklyPlaceholderMetricTile(
-                  label: '记录数',
-                  value: '--',
-                ),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: _WeeklyPlaceholderMetricTile(
-                  label: '活跃天数',
-                  value: '--',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Row(
-            children: [
-              Expanded(
-                child: _WeeklyPlaceholderMetricTile(
-                  label: '高峰时段',
-                  value: '暂无',
-                ),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: _WeeklyPlaceholderMetricTile(
-                  label: '最密集日',
-                  value: '暂无',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            style: AppTypography.sectionSubtle.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.45,
-            ),
-          ),
-          if (!isLoading) ...[
-            const SizedBox(height: 6),
-            Text(
-              l10n.myWeeklyEmptyHint,
-              style: AppTypography.sectionSubtle.copyWith(
-                color: AppColors.textMuted,
-                height: 1.45,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _WeeklyPlaceholderMetricTile extends StatelessWidget {
-  const _WeeklyPlaceholderMetricTile({
-    required this.label,
-    required this.value,
-  });
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSecondary.withValues(alpha: 0.74),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.borderLight.withValues(alpha: 0.72),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTypography.sectionSubtle.copyWith(
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: AppTypography.pageTitle.copyWith(
-              fontSize: 18,
-              color: AppColors.textTertiary.withValues(alpha: 0.64),
-            ),
-          ),
         ],
       ),
     );

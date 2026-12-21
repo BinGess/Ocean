@@ -1,9 +1,11 @@
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_typography.dart';
+import 'journal_ui.dart';
 
-/// NVC分析错误对话框
-/// 当AI分析失败时显示友好的错误提示
+/// NVC分析错误面板
+/// 当 AI 分析失败时，以统一暖纸底部面板给出清晰的恢复路径
 class NVCErrorDialog extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onSaveText;
@@ -17,9 +19,10 @@ class NVCErrorDialog extends StatelessWidget {
   static Future<NVCErrorAction?> show({
     required BuildContext context,
   }) {
-    return showDialog<NVCErrorAction>(
+    return showJournalBottomSheet<NVCErrorAction>(
       context: context,
-      barrierDismissible: false,
+      isDismissible: false,
+      enableDrag: false,
       builder: (context) => NVCErrorDialog(
         onRetry: () => Navigator.of(context).pop(NVCErrorAction.retry),
         onSaveText: () => Navigator.of(context).pop(NVCErrorAction.saveText),
@@ -29,104 +32,67 @@ class NVCErrorDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF5F5F5),
-          borderRadius: BorderRadius.circular(20),
-        ),
+    final l10n =
+        AppLocalizations.of(context) ?? AppLocalizations(const Locale('zh'));
+    return JournalSheetSurface(
+      showHandle: false,
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 错误图标
+            const SizedBox(height: 6),
             Container(
-              width: 80,
-              height: 80,
+              width: 64,
+              height: 64,
               decoration: const BoxDecoration(
-                color: Color(0xFFFFF4E6),
+                color: AppColors.accentLight,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
+              child: const Icon(
                 Icons.psychology_outlined,
-                size: 40,
-                color: Colors.grey[400],
+                size: 32,
+                color: AppColors.primary,
               ),
             ),
-
-            const SizedBox(height: 24),
-
-            // 标题
+            const SizedBox(height: 20),
             Text(
-              (AppLocalizations.of(context) ??
-                      AppLocalizations(const Locale("zh")))
-                  .aiUnavailable,
-              style: AppTypography.modalTitle,
-            ),
-
-            const SizedBox(height: 12),
-
-            // 提示文字
-            Text(
-              '可以先保存文本\n稍后再进行NVC分析',
+              l10n.aiUnavailable,
               textAlign: TextAlign.center,
-              style: AppTypography.modalBody.copyWith(color: Colors.grey[700]),
+              style: AppTypography.modalTitle.copyWith(
+                color: AppColors.primaryDark,
+              ),
             ),
-
-            const SizedBox(height: 32),
-
-            // 按钮组
-            Column(
-              children: [
-                // 立即重试按钮
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: onRetry,
-                    style: TextButton.styleFrom(
-                      backgroundColor: const Color(0xFF007AFF),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      '立即重试',
-                      style: AppTypography.modalButtonPrimary,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                // 保存文本按钮
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: onSaveText,
-                    style: TextButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(
-                          color: Color(0xFFE0E0E0),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      '先保存文本',
-                      style: AppTypography.modalButtonSecondary.copyWith(
-                        color: Colors.grey[700],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 10),
+            Text(
+              '可以先保存文本\n稍后再进行 NVC 分析',
+              textAlign: TextAlign.center,
+              style: AppTypography.modalBody.copyWith(
+                fontSize: 15,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 26),
+            SizedBox(
+              width: double.infinity,
+              child: JournalAction(
+                '立即重试',
+                onPressed: () {
+                  AppHaptics.light();
+                  onRetry();
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: JournalAction(
+                '先保存文本',
+                secondary: true,
+                onPressed: () {
+                  AppHaptics.selection();
+                  onSaveText();
+                },
+              ),
             ),
           ],
         ),

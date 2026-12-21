@@ -1,3 +1,5 @@
+import 'package:mindflow/domain/entities/insight_report.dart';
+import 'package:mindflow/presentation/screens/insights/history_report_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -27,6 +29,46 @@ void main() {
     }
   });
 
+  testWidgets('本周和历史共用正文和分享入口，只有本周支持刷新', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    final report = InsightReport(
+        id: 'a',
+        reportType: '每周洞察报告',
+        weekRange: '2026-05-11 ~ 2026-05-17',
+        createdAt: DateTime(2026, 5, 17),
+        emotionOverview: const EmotionOverview(summary: '本周状态平稳'),
+        highFrequencyEmotions: const [
+          HighFrequencyEmotion(content: '下班途中', time: '周四')
+        ],
+        patternHypothesis: const PatternHypothesis(
+            text: '想要{need}',
+            highlightTags: [HighlightTag(key: 'need', value: '休息')]),
+        actionSuggestions: const [
+          ActionSuggestion(title: '放松', content: '散步')
+        ]);
+    await tester.pumpWidget(_buildTestable(
+        insightBloc: _FakeInsightBloc(InsightState.initial()
+            .copyWith(status: InsightStatus.success, currentReport: report))));
+    await tester.pumpAndSettle();
+    for (final archived in [false, true]) {
+      if (archived) {
+        Navigator.of(tester.element(find.byType(InsightsScreen))).push(
+            MaterialPageRoute<void>(
+                builder: (_) => HistoryReportDetailScreen(report: report)));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byTooltip('分享周报'), findsOneWidget);
+      expect(find.byTooltip('刷新周报'), archived ? findsNothing : findsOneWidget);
+      expect(find.text('本周状态平稳'), findsOneWidget);
+      expect(find.text('下班途中'), findsOneWidget);
+      expect(find.text('想要休息', findRichText: true), findsOneWidget);
+      expect(find.text('散步'), findsOneWidget);
+      expect(find.textContaining('仅供参考'), findsNothing);
+    }
+  });
+
   testWidgets('empty insights state shows only week range and report title',
       (tester) async {
     await tester.pumpWidget(
@@ -41,10 +83,15 @@ void main() {
     );
     await tester.pump();
 
+    expect(find.text('近 7 天'), findsOneWidget);
+    await tester.tap(find.text('近 30 天'));
+    await tester.pumpAndSettle();
     expect(find.text('洞察'), findsNothing);
     expect(find.text('5月11日 - 5月17日'), findsOneWidget);
-    expect(find.text('每周洞察报告'), findsOneWidget);
-    expect(find.text('本周洞察报告将于周日晚自动生成'), findsOneWidget);
+    expect(find.text('本周回顾'), findsOneWidget);
+    expect(find.byTooltip('历史周报'), findsOneWidget);
+    expect(find.text('每周洞察报告'), findsNothing);
+    expect(find.text('周日 20:00 生成本周报告'), findsOneWidget);
   });
 }
 

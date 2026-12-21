@@ -74,6 +74,29 @@ void main() {
     expect(summary.recordCount, 1);
   });
 
+  test('daily summary unwraps data and choices with numeric record_count',
+      () async {
+    final summary = await _service('ai/daily-summary', {
+      'data': {
+        'choices': [
+          {
+            'message': {
+              'content': {
+                'date': '2026-04-11',
+                'score': 7.0,
+                'record_count': 3.0,
+                'mood_word': '轻松',
+                'one_sentence': '今天休息得很好',
+              }
+            }
+          }
+        ]
+      }
+    }).generateDailySummary(const [], DateTime(2026, 4, 11));
+    expect(summary.score, 7);
+    expect(summary.recordCount, 3);
+  });
+
   test(
       'Ocean deep analysis accepts nested and flattened responses and checks method',
       () async {

@@ -1,3 +1,4 @@
+import '../../../l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
@@ -53,7 +54,8 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
 
   Future<void> _sendSmsCode() async {
     if (_localMigrationRetryAvailable) {
-      setState(() => _message = '验证码已经通过，请直接重试上传本机数据。');
+      setState(
+          () => _message = AppLocalizations.resolve(context).loginCodeVerified);
       return;
     }
     if (!_ensureAgreementsAccepted()) return;
@@ -65,13 +67,13 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
     if (_sendingSms || _smsCooldown > 0) return;
     setState(() {
       _sendingSms = true;
-      _message = '正在发送验证码...';
+      _message = AppLocalizations.resolve(context).loginSending;
     });
     try {
       await _accountService.sendSmsCode(phone: _normalizedPhone());
       if (!mounted) return;
       setState(() {
-        _message = '验证码已发送，5 分钟内有效';
+        _message = AppLocalizations.resolve(context).loginSent;
         _smsCooldown = 60;
       });
       _smsTimer?.cancel();
@@ -89,7 +91,8 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _message = '发送失败：${_formatError(error)}');
+      setState(() => _message =
+          '${AppLocalizations.resolve(context).smsFailed}${_formatError(error)}');
     } finally {
       if (mounted) setState(() => _sendingSms = false);
     }
@@ -108,10 +111,11 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
     }
     final code = _smsCodeController.text.trim();
     if (!RegExp(r'^\d{4,8}$').hasMatch(code)) {
-      setState(() => _message = '请输入正确的验证码');
+      setState(
+          () => _message = AppLocalizations.resolve(context).loginCodeError);
       return;
     }
-    await _run('正在登录并恢复数据...', () async {
+    await _run(AppLocalizations.resolve(context).loginBusy, () async {
       await _accountService.loginWithSms(
         phone: _normalizedPhone(),
         code: code,
@@ -134,7 +138,8 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
         if (error is OceanLocalMigrationException) {
           _localMigrationRetryAvailable = true;
         }
-        _message = '操作失败：${_formatError(error)}';
+        _message =
+            '${AppLocalizations.resolve(context).accountFailed}${_formatError(error)}';
       });
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -142,7 +147,7 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
   }
 
   Future<void> _retryLocalMigration() async {
-    await _run('正在重新上传本机数据...', () async {
+    await _run(AppLocalizations.resolve(context).loginRetryBusy, () async {
       await _accountService.retryLocalMigration();
       if (!mounted) return;
       setState(() => _localMigrationRetryAvailable = false);
@@ -152,7 +157,7 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
 
   String? _validatePhone() {
     if (!RegExp(r'^(\+?86)?1[3-9]\d{9}$').hasMatch(_normalizedPhone())) {
-      return '请输入正确的手机号';
+      return AppLocalizations.resolve(context).loginPhoneError;
     }
     return null;
   }
@@ -169,7 +174,8 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
 
   bool _ensureAgreementsAccepted() {
     if (_agreementsAccepted) return true;
-    setState(() => _message = '请先阅读并同意用户协议和隐私政策');
+    setState(
+        () => _message = AppLocalizations.resolve(context).loginConsentNeeded);
     return false;
   }
 
@@ -245,10 +251,10 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
-                          '登录后可以将记录同步到云端，安全可靠',
+                        Text(
+                          AppLocalizations.resolve(context).loginIntro,
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 14,
                             height: 1.55,
                             color: AppColors.textSecondary,
@@ -274,7 +280,9 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
                                   setState(() {
                                     _agreementsAccepted = value ?? false;
                                     if (_agreementsAccepted &&
-                                        _message == '请先阅读并同意用户协议和隐私政策') {
+                                        _message ==
+                                            AppLocalizations.resolve(context)
+                                                .loginConsentNeeded) {
                                       _message = null;
                                     }
                                   });
@@ -295,7 +303,8 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          child: const Text('先跳过，使用本地模式'),
+                          child:
+                              Text(AppLocalizations.resolve(context).loginSkip),
                         ),
                         if (_message != null) ...[
                           const SizedBox(height: 14),
@@ -343,7 +352,7 @@ class _AgreementConsentRow extends StatelessWidget {
           child: Checkbox(
             value: accepted,
             onChanged: onChanged,
-            activeColor: AppColors.accent,
+            activeColor: AppColors.primary,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(4),
             ),
@@ -356,28 +365,28 @@ class _AgreementConsentRow extends StatelessWidget {
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
-                  '我已阅读并同意',
-                  style: TextStyle(
+                Text(
+                  AppLocalizations.resolve(context).consentPrefix,
+                  style: const TextStyle(
                     fontSize: 13,
                     height: 1.4,
                     color: AppColors.textSecondary,
                   ),
                 ),
                 _LegalLink(
-                  label: '《用户协议》',
+                  label: AppLocalizations.resolve(context).termsLink,
                   onTap: onUserAgreementTap,
                 ),
-                const Text(
-                  '和',
-                  style: TextStyle(
+                Text(
+                  AppLocalizations.resolve(context).consentAnd,
+                  style: const TextStyle(
                     fontSize: 13,
                     height: 1.4,
                     color: AppColors.textSecondary,
                   ),
                 ),
                 _LegalLink(
-                  label: '《隐私政策》',
+                  label: AppLocalizations.resolve(context).privacyLink,
                   onTap: onPrivacyPolicyTap,
                 ),
               ],
@@ -410,7 +419,8 @@ class _LegalLink extends StatelessWidget {
           style: const TextStyle(
             fontSize: 13,
             height: 1.4,
-            color: AppColors.accent,
+            color: AppColors.primaryDark,
+            decoration: TextDecoration.underline,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -427,12 +437,16 @@ class _LegalDocumentScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = switch (document) {
-      _LegalDocument.userAgreement => '用户协议',
-      _LegalDocument.privacyPolicy => '隐私政策',
+      _LegalDocument.userAgreement =>
+        AppLocalizations.resolve(context).termsTitle,
+      _LegalDocument.privacyPolicy =>
+        AppLocalizations.resolve(context).privacyTitle,
     };
     final sections = switch (document) {
-      _LegalDocument.userAgreement => _userAgreementSections,
-      _LegalDocument.privacyPolicy => _privacyPolicySections,
+      _LegalDocument.userAgreement =>
+        _userAgreementSections(AppLocalizations.resolve(context)),
+      _LegalDocument.privacyPolicy =>
+        _privacyPolicySections(AppLocalizations.resolve(context)),
     };
 
     return Scaffold(
@@ -504,67 +518,25 @@ class _LegalSectionView extends StatelessWidget {
   }
 }
 
-const _userAgreementSections = [
-  _LegalSection(
-    '生效与适用',
-    '本协议适用于您使用 Ocean（瞬记）提供的账号、记录、语音转写、AI 分析、数据同步等服务。您点击同意、注册、登录或继续使用相关服务，即表示您已阅读并同意本协议。',
-  ),
-  _LegalSection(
-    '账号使用',
-    '您可以使用手机号验证码登录。请妥善保管账号信息，不得将账号用于违法违规用途。因您主动泄露验证码或设备管理不当导致的损失，由您自行承担。',
-  ),
-  _LegalSection(
-    '服务内容',
-    'Ocean 用于个人记录、情绪觉察和自我回顾。AI 生成内容仅供参考，不构成医疗诊断、心理咨询、法律或其他专业建议。如您处于紧急或严重心理困扰状态，请及时联系专业机构或当地紧急救助服务。',
-  ),
-  _LegalSection(
-    '用户内容',
-    '您对自己主动输入、录音转写和上传同步的内容负责。请勿发布或保存违法违规、侵犯他人权益或泄露他人隐私的内容。您可以在 App 内删除记录，也可以联系我们处理账号数据删除或注销请求。',
-  ),
-  _LegalSection(
-    '协议变更',
-    '我们可能因法律法规或产品功能变化更新本协议。涉及您重大权益的变更，我们会在 App 内以显著方式提示。',
-  ),
-];
+List<_LegalSection> _userAgreementSections(AppLocalizations t) => [
+      _LegalSection(t.legalTitle0, t.legalBody0),
+      _LegalSection(t.legalTitle1, t.legalBody1),
+      _LegalSection(t.legalTitle2, t.legalBody2),
+      _LegalSection(t.legalTitle3, t.legalBody3),
+      _LegalSection(t.legalTitle4, t.legalBody4),
+    ];
 
-const _privacyPolicySections = [
-  _LegalSection(
-    '版本信息',
-    '版本号：V1.5\n生效日期：2026年2月15日\n更新日期：2026年5月27日',
-  ),
-  _LegalSection(
-    '我们收集的信息',
-    '为提供账号登录、数据同步、记录、语音转写和 AI 洞察功能，我们可能处理您的手机号、邮箱、登录状态、昵称、头像文本、签名、文字记录、语音转写文本、情绪/感受/需要分析、每日心情、每日总结、周报/月报、设备型号、系统版本、App 版本、错误日志、IP 地址和 User-Agent。',
-  ),
-  _LegalSection(
-    '使用目的',
-    '我们使用上述信息用于账号识别与安全验证、保存和恢复记录、跨设备同步、生成情绪洞察和报告、排查故障、保障服务安全。我们遵循最小必要原则，不会将您的个人信息用于与本服务无关的广告追踪或用户画像。',
-  ),
-  _LegalSection(
-    '权限说明',
-    '麦克风权限仅在您使用语音记录或语音转文字功能时使用；网络权限用于登录、同步、短信验证码、语音识别和 AI 服务；本地存储用于保存本地记录、缓存和设置。您可以在系统设置中关闭相关权限。',
-  ),
-  _LegalSection(
-    '第三方服务',
-    '我们可能使用阿里云短信服务发送验证码，使用火山引擎/豆包等服务完成语音识别和 AI 分析，使用 Ocean 服务端及云基础设施保存账号与同步数据。我们不会出售您的个人信息，并会要求第三方仅在实现对应功能所必需的范围内处理数据。',
-  ),
-  _LegalSection(
-    '存储与安全',
-    '您的账号和同步数据原则上存储于中华人民共和国境内。我们会通过 HTTPS 加密传输、密码哈希、刷新令牌哈希、访问控制和日志脱敏等方式保护数据安全。服务端不以备份目的保存原始音频文件。',
-  ),
-  _LegalSection(
-    '您的权利',
-    '您可以访问、更正、删除 App 内的记录和个人资料；可以关闭 AI 功能、撤回麦克风权限、退出登录；也可以通过联系方式申请注销账号或删除服务端数据。我们通常会在完成身份核验后 15 个工作日内回复。',
-  ),
-  _LegalSection(
-    '未成年人保护',
-    '本应用主要面向成年人。未满 14 周岁的未成年人应在监护人同意和陪同下使用。监护人如发现未成年人未经同意提交个人信息，可以联系我们处理。',
-  ),
-  _LegalSection(
-    '联系我们',
-    '如您对隐私政策或个人信息处理有疑问，请通过电子邮件联系我们：baibin1989@foxmail.com。',
-  ),
-];
+List<_LegalSection> _privacyPolicySections(AppLocalizations t) => [
+      _LegalSection(t.legalTitle5, t.legalBody5),
+      _LegalSection(t.legalTitle6, t.legalBody6),
+      _LegalSection(t.legalTitle7, t.legalBody7),
+      _LegalSection(t.legalTitle8, t.legalBody8),
+      _LegalSection(t.legalTitle9, t.legalBody9),
+      _LegalSection(t.legalTitle10, t.legalBody10),
+      _LegalSection(t.legalTitle11, t.legalBody11),
+      _LegalSection(t.legalTitle12, t.legalBody12),
+      _LegalSection(t.legalTitle13, t.legalBody13),
+    ];
 
 class _Input extends StatelessWidget {
   const _Input({
@@ -655,12 +627,20 @@ class _PhoneLoginForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final codeAction = _SmsCodeButton(
+        loading: loading,
+        sendingSms: sendingSms,
+        cooldown: cooldown,
+        onPressed: onSendCode);
+    final stacked = MediaQuery.sizeOf(context).width < 365 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17 ||
+        Localizations.localeOf(context).languageCode == 'en';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Input(
           controller: phoneController,
-          label: '手机号',
+          label: AppLocalizations.resolve(context).phoneLabel,
           keyboardType: TextInputType.phone,
           enabled: !loading && !retryMigration,
         ),
@@ -668,26 +648,25 @@ class _PhoneLoginForm extends StatelessWidget {
         if (retryMigration)
           _Input(
             controller: codeController,
-            label: '验证码',
+            label: AppLocalizations.resolve(context).smsCode,
             keyboardType: TextInputType.number,
             enabled: false,
           )
         else
           _Input(
             controller: codeController,
-            label: '验证码',
+            label: AppLocalizations.resolve(context).smsCode,
             keyboardType: TextInputType.number,
             enabled: !loading,
-            suffix: _SmsCodeButton(
-              loading: loading,
-              sendingSms: sendingSms,
-              cooldown: cooldown,
-              onPressed: onSendCode,
-            ),
+            suffix: stacked ? null : codeAction,
           ),
+        if (stacked && !retryMigration)
+          Align(alignment: AlignmentDirectional.centerEnd, child: codeAction),
         const SizedBox(height: 20),
         _PrimaryButton(
-          label: retryMigration ? '重试上传本机数据' : '登录',
+          label: retryMigration
+              ? AppLocalizations.resolve(context).retryUpload
+              : AppLocalizations.resolve(context).signIn,
           loading: loading,
           onPressed: onLogin,
         ),
@@ -712,19 +691,27 @@ class _SmsCodeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final disabled = loading || sendingSms || cooldown > 0;
-    final label = cooldown > 0 ? '$cooldown秒' : '获取验证码';
+    final label = cooldown > 0
+        ? AppLocalizations.resolve(context)
+            .smsWait
+            .replaceAll('{value}', cooldown.toString())
+        : AppLocalizations.resolve(context).sendCode;
 
     return Semantics(
       button: true,
       enabled: !disabled,
-      label: cooldown > 0 ? '$label后可重新获取验证码' : label,
+      label: cooldown > 0
+          ? AppLocalizations.resolve(context)
+              .smsAgain
+              .replaceAll('{value}', label)
+          : label,
       child: TextButton(
         onPressed: disabled ? null : onPressed,
         style: TextButton.styleFrom(
           minimumSize: const Size(0, 34),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          foregroundColor: AppColors.accent,
+          foregroundColor: AppColors.primaryDark,
           disabledForegroundColor: AppColors.textMuted,
           textStyle: const TextStyle(
             fontSize: 13,
@@ -760,7 +747,7 @@ class _PrimaryButton extends StatelessWidget {
       onPressed: loading ? null : onPressed,
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(54),
-        backgroundColor: AppColors.accent,
+        backgroundColor: AppColors.primary,
         disabledBackgroundColor: AppColors.accent.withValues(alpha: 0.55),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         textStyle: const TextStyle(

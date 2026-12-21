@@ -113,19 +113,7 @@ class _ExportScreenState extends State<ExportScreen>
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
       appBar: AppBar(
-        backgroundColor: AppColors.bgCard,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios,
-              size: 20, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          l10n.export,
-          style: AppTypography.modalTitle,
-        ),
-        centerTitle: true,
+        title: Text(l10n.export),
       ),
       body: _loadingCounts ? _buildLoadingState() : _buildContent(l10n),
     );
@@ -173,7 +161,12 @@ class _ExportScreenState extends State<ExportScreen>
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageHorizontal,
+              AppSpacing.pageTop,
+              AppSpacing.pageHorizontal,
+              AppSpacing.xxxl,
+            ),
             children: [
               // ── 1. 选择导出内容 ───────────
               _buildSectionHeader(l10n.exportSelectContent),
@@ -267,11 +260,7 @@ class _ExportScreenState extends State<ExportScreen>
       padding: const EdgeInsets.only(left: 4),
       child: Text(
         title,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textTertiary,
-        ),
+        style: AppTypography.menuSection,
       ),
     );
   }
@@ -349,9 +338,7 @@ class _ExportScreenState extends State<ExportScreen>
                     subtitle,
                     style: AppTypography.chipLabel.copyWith(
                       fontSize: 12,
-                      color: enabled
-                          ? AppColors.textMuted
-                          : AppColors.border,
+                      color: enabled ? AppColors.textMuted : AppColors.border,
                     ),
                   ),
                 ],
@@ -363,7 +350,7 @@ class _ExportScreenState extends State<ExportScreen>
               child: Checkbox(
                 value: value && enabled,
                 onChanged: enabled ? (v) => onChanged(v ?? false) : null,
-                activeColor: AppColors.accent,
+                activeColor: AppColors.primary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -425,10 +412,11 @@ class _ExportScreenState extends State<ExportScreen>
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: selected ? AppColors.accent : AppColors.bgInput,
+            color: selected ? AppColors.navPill : AppColors.bgCardSecondary,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? AppColors.accent : const Color(0xFFE8E4DF),
+              color: selected ? AppColors.primary : AppColors.borderLight,
+              width: selected ? 1.2 : 0.8,
             ),
           ),
           child: Column(
@@ -436,24 +424,24 @@ class _ExportScreenState extends State<ExportScreen>
               Icon(
                 icon,
                 size: 22,
-                color: selected ? Colors.white : AppColors.textTertiary,
+                color: selected ? AppColors.primaryDark : AppColors.textTertiary,
               ),
               const SizedBox(height: 6),
               Text(
                 label,
                 style: AppTypography.sectionSubtle.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : AppColors.textSubtle,
+                  color: selected ? AppColors.primaryDark : AppColors.warmInk,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 _formatDescription(format),
                 style: AppTypography.chipLabel.copyWith(
-                  fontSize: 10,
+                  fontSize: 12,
                   color: selected
-                      ? Colors.white.withValues(alpha: 0.8)
-                      : AppColors.textMuted,
+                      ? AppColors.primaryDark
+                      : AppColors.textTertiary,
                 ),
               ),
             ],
@@ -523,7 +511,7 @@ class _ExportScreenState extends State<ExportScreen>
               label,
               style: AppTypography.sectionSubtle.copyWith(
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? Colors.white : AppColors.textSubtle,
+                color: selected ? AppColors.warmInk : AppColors.textSubtle,
               ),
             ),
           ),
@@ -552,7 +540,7 @@ class _ExportScreenState extends State<ExportScreen>
             Icon(
               Icons.date_range,
               size: 16,
-              color: isCustom ? Colors.white : AppColors.textTertiary,
+              color: isCustom ? AppColors.warmInk : AppColors.textTertiary,
             ),
             const SizedBox(width: 6),
             Text(
@@ -561,7 +549,7 @@ class _ExportScreenState extends State<ExportScreen>
                   : l10n.exportCustomRange,
               style: AppTypography.sectionSubtle.copyWith(
                 fontWeight: isCustom ? FontWeight.w600 : FontWeight.w500,
-                color: isCustom ? Colors.white : AppColors.textSubtle,
+                color: isCustom ? AppColors.warmInk : AppColors.textSubtle,
               ),
             ),
           ],
@@ -584,7 +572,7 @@ class _ExportScreenState extends State<ExportScreen>
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: AppColors.accent,
+              primary: AppColors.primary,
               onPrimary: Colors.white,
               surface: Colors.white,
               onSurface: AppColors.textPrimary,
@@ -663,7 +651,8 @@ class _ExportScreenState extends State<ExportScreen>
           width: 72,
           child: Text(
             label,
-            style: AppTypography.sectionSubtle.copyWith(color: AppColors.textMuted),
+            style: AppTypography.sectionSubtle
+                .copyWith(color: AppColors.textMuted),
           ),
         ),
         Expanded(
@@ -771,15 +760,15 @@ class _ExportScreenState extends State<ExportScreen>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.15),
+                    color: AppColors.navPill,
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
                     _format.name.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 10,
+                    style: AppTypography.chipLabel.copyWith(
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.accent,
+                      color: AppColors.primaryDark,
                     ),
                   ),
                 ),
@@ -794,10 +783,11 @@ class _ExportScreenState extends State<ExportScreen>
               child: Text(
                 sampleText,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   height: 1.6,
+                  letterSpacing: 0,
                   fontFamily: _format == ExportFormat.json ? 'monospace' : null,
-                  color: const Color(0xFF4A4A4A),
+                  color: AppColors.textSecondary,
                 ),
               ),
             ),
@@ -813,7 +803,7 @@ class _ExportScreenState extends State<ExportScreen>
 
   Widget _buildExportButton(AppLocalizations l10n) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       decoration: const BoxDecoration(
         color: AppColors.bgCard,
         border: Border(
@@ -830,7 +820,7 @@ class _ExportScreenState extends State<ExportScreen>
               : ElevatedButton(
                   onPressed: _hasSelection ? _doExport : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
+                    backgroundColor: AppColors.primary,
                     disabledBackgroundColor: const Color(0xFFE0D8CD),
                     foregroundColor: Colors.white,
                     disabledForegroundColor:
@@ -855,7 +845,7 @@ class _ExportScreenState extends State<ExportScreen>
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: AppColors.accent,
+        color: AppColors.primary,
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -868,7 +858,7 @@ class _ExportScreenState extends State<ExportScreen>
                 widthFactor: _exportProgress,
                 alignment: Alignment.centerLeft,
                 child: Container(
-                  color: const Color(0xFFB8955F),
+                  color: const Color(0xFF365160),
                 ),
               );
             },
@@ -1002,8 +992,8 @@ class _ExportScreenState extends State<ExportScreen>
                       Text(
                         _fileSizeString(file),
                         style: AppTypography.chipLabel.copyWith(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
+                          fontSize: 12,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                     ],
@@ -1029,7 +1019,7 @@ class _ExportScreenState extends State<ExportScreen>
                             icon: const Icon(Icons.share_outlined, size: 18),
                             label: Text(l10n.exportActionShare),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.accent,
+                              foregroundColor: AppColors.primaryDark,
                               side: const BorderSide(
                                   color: AppColors.accent, width: 1.5),
                               shape: RoundedRectangleBorder(
@@ -1047,7 +1037,7 @@ class _ExportScreenState extends State<ExportScreen>
                           child: ElevatedButton(
                             onPressed: () => Navigator.pop(ctx),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.accent,
+                              backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                               elevation: 0,
                               shape: RoundedRectangleBorder(

@@ -1,3 +1,5 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindflow/core/di/injection.dart';
@@ -24,6 +26,7 @@ void main() {
 
   testWidgets('未同意用户协议和隐私政策时不能获取短信验证码', (tester) async {
     await tester.pumpWidget(_buildTestable());
+    await tester.pumpAndSettle();
 
     await tester.enterText(
         find.widgetWithText(TextField, '手机号'), '13800138000');
@@ -36,6 +39,7 @@ void main() {
 
   testWidgets('同意用户协议和隐私政策后可以获取短信验证码', (tester) async {
     await tester.pumpWidget(_buildTestable());
+    await tester.pumpAndSettle();
 
     await tester.enterText(
         find.widgetWithText(TextField, '手机号'), '13800138000');
@@ -51,6 +55,7 @@ void main() {
 
   testWidgets('登录页隐藏邮箱登录入口', (tester) async {
     await tester.pumpWidget(_buildTestable());
+    await tester.pumpAndSettle();
 
     expect(find.text('邮箱登录'), findsNothing);
     expect(find.widgetWithText(TextField, '邮箱'), findsNothing);
@@ -60,6 +65,7 @@ void main() {
 
   testWidgets('登录页不展示多余标题并将验证码按钮收进验证码输入框', (tester) async {
     await tester.pumpWidget(_buildTestable());
+    await tester.pumpAndSettle();
 
     expect(find.text('登录 Ocean 账号'), findsNothing);
 
@@ -76,6 +82,7 @@ void main() {
 
   testWidgets('获取验证码后进入60秒倒计时并禁止重复点击', (tester) async {
     await tester.pumpWidget(_buildTestable());
+    await tester.pumpAndSettle();
 
     await tester.enterText(
         find.widgetWithText(TextField, '手机号'), '13800138000');
@@ -95,6 +102,7 @@ void main() {
 
   testWidgets('用户协议和隐私政策链接打开内置文档页', (tester) async {
     await tester.pumpWidget(_buildTestable());
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('《用户协议》'));
     await tester.pumpAndSettle();
@@ -114,6 +122,7 @@ void main() {
     accountService.loginWithSmsError =
         const OceanLocalMigrationException('本机数据上传失败');
     await tester.pumpWidget(_buildTestable());
+    await tester.pumpAndSettle();
 
     await tester.enterText(
         find.widgetWithText(TextField, '手机号'), '13800138000');
@@ -137,6 +146,12 @@ void main() {
 
 Widget _buildTestable() {
   return MaterialApp(
+    locale: const Locale("zh"),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates
+    ],
     home: AccountEntryScreen(
       onComplete: () {},
       onSkip: () {},

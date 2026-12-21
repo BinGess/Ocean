@@ -12,14 +12,7 @@ import UserNotifications
 
     // ── 推送通知权限 ────────────────────────────────────────────────────────
     UNUserNotificationCenter.current().delegate = self
-    UNUserNotificationCenter.current().requestAuthorization(
-      options: [.alert, .badge, .sound]
-    ) { granted, _ in
-      guard granted else { return }
-      DispatchQueue.main.async {
-        application.registerForRemoteNotifications()
-      }
-    }
+    PushNotificationChannel.registerIfAuthorized()
 
     // 冷启动（App 未运行时点击通知）
     if let notification = launchOptions?[.remoteNotification] as? [String: Any] {
@@ -85,11 +78,29 @@ import UserNotifications
     options connectionOptions: UIScene.ConnectionOptions
   ) {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
+    if let response = connectionOptions.notificationResponse,
+       let payload = response.notification.request.content.userInfo as? [String: Any] {
+      PushNotificationChannel.sendNotificationTap(payload)
+    }
+    handle(connectionOptions.urlContexts)
 
     if let controller = window?.rootViewController as? FlutterViewController {
       ICloudSyncChannel.configure(messenger: controller.binaryMessenger)
       PushNotificationChannel.configure(messenger: controller.binaryMessenger)
     }
+  }
+
+  override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    if !handle(URLContexts) { super.scene(scene, openURLContexts: URLContexts) }
+  }
+
+  @discardableResult
+  private func handle(_ urls: Set<UIOpenURLContext>) -> Bool {
+    guard urls.contains(where: { $0.url.absoluteString == "shunji://record/voice" }) else {
+      return false
+    }
+    PushNotificationChannel.sendNotificationTap(["type": "voice_widget"])
+    return true
   }
 }
 
@@ -148,6 +159,38 @@ enum PushNotificationChannel {
   /// Flutter 引擎就绪前收到的点击事件，在配置时补发
   private static var pendingTapPayload: [String: Any]?
   private static var channel: FlutterMethodChannel?
+  private static var ready = false
+  private static let reminderID = "daily_record_reminder"
+
+  static func registerIfAuthorized() {
+    UNUserNotificationCenter.current().getNotificationSettings { settings in
+      if settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional {
+        DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
+      }
+    }
+  }
+
+  private static func schedule(_ args: [String: Any], result: @escaping FlutterResult) {
+    let center = UNUserNotificationCenter.current()
+    guard args["enabled"] as? Bool == true else {
+      center.removePendingNotificationRequests(withIdentifiers: [reminderID])
+      result(true)
+      return
+    }
+    guard let hour = args["hour"] as? Int, let minute = args["minute"] as? Int,
+          (0...23).contains(hour), (0...59).contains(minute),
+          let body = args["body"] as? String else { result(false); return }
+    let content = UNMutableNotificationContent()
+    content.title = "Sarah"
+    content.body = body
+    content.sound = .default
+    content.userInfo = ["type": reminderID]
+    let trigger = UNCalendarNotificationTrigger(
+      dateMatching: DateComponents(hour: hour, minute: minute), repeats: true)
+    center.add(UNNotificationRequest(identifier: reminderID, content: content, trigger: trigger)) { error in
+      DispatchQueue.main.async { result(error == nil) }
+    }
+  }
 
   static func configure(messenger: FlutterBinaryMessenger) {
     let ch = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
@@ -155,8 +198,27 @@ enum PushNotificationChannel {
 
     ch.setMethodCallHandler { call, result in
       switch call.method {
-      case "getDeviceToken":
-        result(latestToken)
+      case "ready":
+        ready = true
+        result(pendingTapPayload)
+        pendingTapPayload = nil
+      case "getDeviceToken", "notificationsEnabled":
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+          let allowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+          DispatchQueue.main.async {
+            if call.method == "notificationsEnabled" { result(allowed) }
+            else { result(allowed ? latestToken : nil) }
+          }
+        }
+      case "authorize":
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+          DispatchQueue.main.async {
+            if granted { UIApplication.shared.registerForRemoteNotifications() }
+            result(granted)
+          }
+        }
+      case "schedule":
+        schedule(call.arguments as? [String: Any] ?? [:], result: result)
       case "clearBadge":
         DispatchQueue.main.async {
           UIApplication.shared.applicationIconBadgeNumber = 0
@@ -167,11 +229,7 @@ enum PushNotificationChannel {
       }
     }
 
-    // 引擎就绪后，补发冷启动点击事件
-    if let payload = pendingTapPayload {
-      ch.invokeMethod("onNotificationTap", arguments: payload)
-      pendingTapPayload = nil
-    }
+
   }
 
   /// APNs 注册成功后调用，将 Token 同步给 Flutter
@@ -182,8 +240,8 @@ enum PushNotificationChannel {
 
   /// 用户点击通知后调用，将 payload 同步给 Flutter
   static func sendNotificationTap(_ payload: [String: Any]) {
-    guard let ch = channel else {
-      // Flutter 引擎尚未就绪（冷启动场景），暂存并在 configure 时补发
+    guard ready, let ch = channel else {
+      // Flutter 引擎尚未就绪（冷启动场景），暂存到 Dart 主动拉取
       pendingTapPayload = payload
       return
     }

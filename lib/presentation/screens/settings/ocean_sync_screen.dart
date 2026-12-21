@@ -6,7 +6,7 @@ import '../../../core/network/ocean_api_client.dart';
 import '../../../core/services/ocean_account_input_validator.dart';
 import '../../../core/services/ocean_account_service.dart';
 import '../../../core/services/ocean_sync_service.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 
 class OceanSyncScreen extends StatefulWidget {
   const OceanSyncScreen({super.key});
@@ -155,29 +155,15 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
       appBar: AppBar(
-        backgroundColor: AppColors.bgCard,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios,
-            size: 20,
-            color: AppColors.textPrimary,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text(
-          '账号同步',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
+        title: const Text('账号同步'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageHorizontal,
+          AppSpacing.pageTop,
+          AppSpacing.pageHorizontal,
+          AppSpacing.xxxl,
+        ),
         children: [
           _buildAccountCard(),
           const SizedBox(height: 16),
@@ -333,15 +319,9 @@ class _Card extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.bgCard,
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLg),
+        border: Border.all(color: AppColors.borderLight, width: 0.6),
       ),
       child: child,
     );

@@ -53,6 +53,7 @@ dependencies:
   shimmer: ^3.0.0
   cached_network_image: ^3.3.1
   bloc_concurrency: ^0.2.5
+  package_info_plus: ^9.0.1
   url_launcher: ^6.3.0
   share_plus: ^10.0.2
   screenshot: ^3.0.0
@@ -62,7 +63,9 @@ dependencies:
   local_auth: ^2.2.0
 
   # 内购
+  in_app_review: ^2.0.10
   in_app_purchase: ^3.2.0
+  in_app_purchase_storekit: 0.4.8+1
 
 dev_dependencies:
   flutter_test:

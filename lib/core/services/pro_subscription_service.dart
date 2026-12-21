@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import '../constants/app_constants.dart';
@@ -36,6 +39,9 @@ class ProSubscriptionService {
       StreamController<void>.broadcast();
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
 
+  Future<void> _updates = Future.value();
+  Completer<void>? _restoreEvent;
+
   Stream<bool> get statusStream => _statusController.stream;
 
   /// 价格信息更新时广播（加载成功或失败后触发，UI 可监听此 stream 刷新）
@@ -49,6 +55,47 @@ class ProSubscriptionService {
         for (final id in [yearlySubscriptionId, monthlySubscriptionId])
           if (_products.containsKey(id)) _products[id]!
       ];
+
+  final _trials = <String, SK2SubscriptionPeriod>{};
+  SK2SubscriptionPeriod? trialFor(String id) => _trials[id];
+
+  static Future<SK2SubscriptionPeriod?> eligibleTrial(
+    ProductDetails product, {
+    Future<bool> Function(String) eligible =
+        SK2Product.isIntroductoryOfferEligible,
+  }) async {
+    if (product is! AppStoreProduct2Details) return null;
+    final offers = product.sk2Product.subscription?.promotionalOffers;
+    final trial = offers
+        ?.where((offer) =>
+            offer.type == SK2SubscriptionOfferType.introductory &&
+            offer.paymentMode == SK2SubscriptionOfferPaymentMode.freeTrial &&
+            offer.period.value > 0 &&
+            offer.periodCount > 0)
+        .firstOrNull;
+    if (trial == null) return null;
+    try {
+      if (await eligible(product.id).timeout(const Duration(seconds: 5))) {
+        return SK2SubscriptionPeriod(
+          value: trial.period.value * trial.periodCount,
+          unit: trial.period.unit,
+        );
+      }
+    } catch (_) {
+      // Eligibility is optional. Never promise an unconfirmed trial.
+    }
+    return null;
+  }
+
+  Future<void> _loadTrial(ProductDetails product) async {
+    final trial = await eligibleTrial(product);
+    if (trial != null &&
+        identical(_products[product.id], product) &&
+        !_priceController.isClosed) {
+      _trials[product.id] = trial;
+      _priceController.add(null);
+    }
+  }
 
   /// IAP 是否可用
   bool _storeAvailable = false;
@@ -70,10 +117,19 @@ class ProSubscriptionService {
   Future<void> init() async {
     // 监听购买更新流
     _purchaseSubscription = _iap.purchaseStream.listen(
-      _onPurchaseUpdate,
-      onError: (error) {
-        debugPrint('[ProSubscription] Purchase stream error: $error');
+      (batch) {
+        // StoreKit can deliver one callback per entitlement. Serialize Hive writes.
+        _updates = _updates
+            .then((_) => _onPurchaseUpdate(batch))
+            .catchError(_purchaseError);
+        if (batch.isEmpty ||
+            batch.any((p) =>
+                p.status == PurchaseStatus.restored ||
+                p.status == PurchaseStatus.error)) {
+          _signalRestore();
+        }
       },
+      onError: _purchaseError,
     );
 
     // 加载商品信息
@@ -86,6 +142,7 @@ class ProSubscriptionService {
     _loading = true;
     try {
       _products.clear();
+      _trials.clear();
       _storeAvailable =
           await _iap.isAvailable().timeout(const Duration(seconds: 8));
       if (!_storeAvailable) return;
@@ -104,6 +161,7 @@ class ProSubscriptionService {
       for (final product in response.productDetails) {
         if (period(product.id) != null && product.price.trim().isNotEmpty) {
           _products[product.id] = product;
+          unawaited(_loadTrial(product));
         }
       }
     } catch (e) {
@@ -187,14 +245,33 @@ class ProSubscriptionService {
     }
   }
 
-  /// 恢复购买
+  void _signalRestore() {
+    final event = _restoreEvent;
+    if (event != null && !event.isCompleted) event.complete();
+  }
+
+  void _purchaseError(Object error) {
+    _errorMessage = 'purchase_update_failed';
+    _signalRestore();
+    if (!_statusController.isClosed) _statusController.add(false);
+    debugPrint(
+        '[ProSubscription] Purchase update failed: ${error.runtimeType}');
+  }
+
+  /// StoreKit 2 dispatches callbacks asynchronously and sends no batch for
+  /// empty entitlements. Bound only the wait for a callback, never Hive writes.
   Future<void> restorePurchases() async {
+    if (_restoreEvent != null) return;
+    final event = _restoreEvent = Completer<void>();
     _errorMessage = null;
     try {
       await _iap.restorePurchases();
+      await event.future.timeout(const Duration(seconds: 2), onTimeout: () {});
     } catch (e) {
-      _errorMessage = e.toString();
-      debugPrint('[ProSubscription] Restore failed: $e');
+      _purchaseError(e);
+    } finally {
+      await _updates;
+      _restoreEvent = null;
     }
   }
 
@@ -232,35 +309,78 @@ class ProSubscriptionService {
     }
   }
 
-  /// 验证并激活订阅
-  Future<void> _verifyAndActivate(PurchaseDetails purchase) async {
-    // 注意：生产环境应该将 receipt 发送到自己的服务器进行验证
-    // 这里采用客户端本地验证（适合小型 App 快速上线）
-    try {
-      final duration = period(purchase.productID);
-      if (duration != null) {
-        final millis = int.tryParse(purchase.transactionDate ?? '');
-        if (millis == null && purchase.status == PurchaseStatus.restored) {
-          return;
-        }
-        final expiry = (millis == null
-                ? DateTime.now()
-                : DateTime.fromMillisecondsSinceEpoch(millis))
-            .add(duration);
-        final old = DateTime.tryParse(
-            _database.settingsBox.get(_proExpiryKey) as String? ?? '');
-        if (!expiry.isAfter(DateTime.now()) ||
-            (isPro && old != null && old.isAfter(expiry))) {
-          return;
-        }
-        await _activateSubscription(
-          productId: purchase.productID,
-          expiry: expiry,
-        );
+  static DateTime? _storeDate(Object? raw) {
+    final value = raw?.toString().trim();
+    if (value == null || value.isEmpty) return null;
+    // StoreKit 1 uses epoch milliseconds. StoreKit 2 uses local
+    // yyyy-MM-dd HH:mm:ss, also accepted by the ISO 8601 parser.
+    final millis = int.tryParse(value);
+    if (millis != null && value.length != 8) {
+      if (millis.abs() > 8640000000000000) return null;
+      return DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
+    }
+    return DateTime.tryParse(value);
+  }
+
+  static Map<String, dynamic> _transaction(PurchaseDetails purchase) {
+    if (purchase is SK2PurchaseDetails) {
+      try {
+        final json =
+            jsonDecode(purchase.verificationData.localVerificationData);
+        if (json is Map<String, dynamic>) return json;
+      } on FormatException {
+        // Older plugin versions may provide only transactionDate.
       }
+    }
+    return const {};
+  }
+
+  /// StoreKit 2 supplies the verified transaction's actual expiry, including
+  /// trials and calendar-month renewals. Estimate only for missing metadata.
+  Future<void> _verifyAndActivate(PurchaseDetails purchase) async {
+    final duration = period(purchase.productID);
+    if (duration == null) return;
+    try {
+      final transaction = _transaction(purchase);
+      if (transaction['revocationDate'] != null ||
+          transaction['isUpgraded'] == true ||
+          (transaction['productId'] ?? purchase.productID) !=
+              purchase.productID) {
+        return;
+      }
+      final purchasedAt = _storeDate(transaction['purchaseDate']) ??
+          _storeDate(purchase.transactionDate);
+      var expiry =
+          _storeDate(transaction['expiresDate']) ?? purchasedAt?.add(duration);
+      if (expiry == null && purchase.status == PurchaseStatus.restored) {
+        // Do not restart the subscription from today when replaying a restore.
+        if (purchase is SK2PurchaseDetails && purchase.purchaseID != null) {
+          final history = await SK2Transaction.transactions();
+          final match = history
+              .where((t) =>
+                  t.id == purchase.purchaseID &&
+                  t.productId == purchase.productID)
+              .firstOrNull;
+          expiry = _storeDate(match?.expirationDate) ??
+              _storeDate(match?.purchaseDate)?.add(duration);
+        }
+        if (expiry == null) {
+          throw const FormatException('Missing subscription dates');
+        }
+      }
+      expiry ??= DateTime.now().add(duration);
+      final old = DateTime.tryParse(
+          _database.settingsBox.get(_proExpiryKey) as String? ?? '');
+      if (!expiry.isAfter(DateTime.now()) ||
+          (isPro && old != null && old.isAfter(expiry))) {
+        return;
+      }
+      await _activateSubscription(
+        productId: purchase.productID,
+        expiry: expiry.toUtc(),
+      );
     } catch (e) {
-      debugPrint('[ProSubscription] Verify/activate failed: $e');
-      _statusController.add(false);
+      _purchaseError(e);
     }
   }
 
@@ -272,7 +392,8 @@ class ProSubscriptionService {
     await _database.settingsBox.put(_proStatusKey, true);
     await _database.settingsBox.put(_proExpiryKey, expiry.toIso8601String());
     await _database.settingsBox.put(_proProductIdKey, productId);
-    _statusController.add(true);
+    _trials.clear();
+    if (!_statusController.isClosed) _statusController.add(true);
     debugPrint('[ProSubscription] Activated until ${expiry.toIso8601String()}');
   }
 

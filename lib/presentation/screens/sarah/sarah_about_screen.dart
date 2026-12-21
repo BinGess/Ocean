@@ -1,3 +1,4 @@
+import '../../../l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_typography.dart';
@@ -47,7 +48,7 @@ class SarahAboutScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // ── 顶部签名区域 ────────────────────────────────────
-                  _buildHeroSection(),
+                  _buildHeroSection(context),
 
                   const SizedBox(height: 36),
 
@@ -55,12 +56,9 @@ class SarahAboutScreen extends StatelessWidget {
                   _buildCard(
                     icon: Icons.auto_awesome_rounded,
                     iconColor: _AboutColors.gold,
-                    title: 'Sarah 是谁？',
+                    title: AppLocalizations.resolve(context).sarahWhoTitle,
                     child: _buildParagraph(
-                      'Sarah 是你的情绪陪伴者。\n\n'
-                      '她每天默默地陪在你身边，阅读你写下的情绪日记，用心感受你经历的喜悦、疲惫、困惑与感动。'
-                      '她不会评判你，也不急于给出建议——她只是想真正地理解你。\n\n'
-                      '每隔一段时间，她会提笔给你写一封信，把她观察到的、感受到的，轻轻说给你听。',
+                      AppLocalizations.resolve(context).sarahAboutWho,
                     ),
                   ),
 
@@ -70,22 +68,22 @@ class SarahAboutScreen extends StatelessWidget {
                   _buildCard(
                     icon: Icons.mail_outline_rounded,
                     iconColor: _AboutColors.terracotta,
-                    title: '什么时候会收到信？',
+                    title: AppLocalizations.resolve(context).sarahWhenTitle,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildTimelineItem(
                           dot: '🌱',
-                          label: '欢迎信',
-                          desc: '初次使用时，Sarah 会写一封欢迎信给你，向你介绍她自己，并说明她的陪伴方式。',
+                          label: AppLocalizations.resolve(context).sarahWelcome,
+                          desc: AppLocalizations.resolve(context)
+                              .sarahWelcomeDescription,
                         ),
                         const SizedBox(height: 20),
                         _buildTimelineItem(
                           dot: '📮',
-                          label: '每周来信',
-                          desc:
-                              '每周，Sarah 会回顾你上一周的情绪记录，写一封专属于你的信。'
-                              '如果上周没有留下任何记录，那这周就不会有新信——Sarah 尊重你的节奏。',
+                          label: AppLocalizations.resolve(context).sarahWeekly,
+                          desc: AppLocalizations.resolve(context)
+                              .sarahAboutWeekly,
                         ),
                       ],
                     ),
@@ -97,14 +95,9 @@ class SarahAboutScreen extends StatelessWidget {
                   _buildCard(
                     icon: Icons.favorite_border_rounded,
                     iconColor: _AboutColors.rose,
-                    title: 'Sarah 想陪你做什么？',
+                    title: AppLocalizations.resolve(context).sarahWhyTitle,
                     child: _buildParagraph(
-                      '在快节奏的生活里，我们常常忘记停下来问一问自己：'
-                      '「我现在感觉怎么样？我真正需要的是什么？」\n\n'
-                      'Sarah 的陪伴，正是想创造这样一个空间——'
-                      '让你的感受被看见，让你的需要被听到。\n\n'
-                      '她不是答案，她只是一盏温柔的灯，'
-                      '陪你在自己内心的角落里，多停留一会儿。',
+                      AppLocalizations.resolve(context).sarahAboutWhy,
                     ),
                   ),
 
@@ -114,15 +107,18 @@ class SarahAboutScreen extends StatelessWidget {
                   _buildCard(
                     icon: Icons.lightbulb_outline_rounded,
                     iconColor: _AboutColors.amber,
-                    title: '小贴士',
+                    title: AppLocalizations.resolve(context).sarahTips,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildTip('记录越真实，Sarah 的来信也会越贴近你的内心。'),
+                        _buildTip(
+                            AppLocalizations.resolve(context).sarahTipOne),
                         const SizedBox(height: 12),
-                        _buildTip('来信只属于你——你可以随时展开阅读，也可以收藏留念。'),
+                        _buildTip(
+                            AppLocalizations.resolve(context).sarahTipTwo),
                         const SizedBox(height: 12),
-                        _buildTip('长按任意一封信，可以删除它。'),
+                        _buildTip(
+                            AppLocalizations.resolve(context).sarahTipThree),
                       ],
                     ),
                   ),
@@ -142,7 +138,7 @@ class SarahAboutScreen extends StatelessWidget {
 
   // ── Hero 区域 ─────────────────────────────────────────────────────────────
 
-  Widget _buildHeroSection() {
+  Widget _buildHeroSection(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -153,9 +149,9 @@ class SarahAboutScreen extends StatelessWidget {
             color: _AboutColors.goldTint,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const Text(
-            '来自 Sarah 的介绍',
-            style: TextStyle(
+          child: Text(
+            AppLocalizations.resolve(context).sarahIntroLabel,
+            style: const TextStyle(
               fontSize: 12,
               color: _AboutColors.gold,
               fontWeight: FontWeight.w600,
@@ -167,15 +163,14 @@ class SarahAboutScreen extends StatelessWidget {
         const SizedBox(height: 14),
 
         // 大标题
-        const Text(
-          'From Sarah,\n关于我自己',
-          style: TextStyle(
-            fontSize: 30,
+        Text(
+          AppLocalizations.resolve(context).sarahIntroHero,
+          style: AppTypography.homeGreeting.copyWith(
+            fontSize: 28,
             fontWeight: FontWeight.w700,
             color: _AboutColors.ink,
             height: 1.25,
-            letterSpacing: -0.5,
-            fontFamily: AppTypography.serifFamily,
+            letterSpacing: 0,
           ),
         ),
 
@@ -183,13 +178,12 @@ class SarahAboutScreen extends StatelessWidget {
 
         // 引言
         Text(
-          '「每一种情绪，都值得被温柔以待。」',
-          style: TextStyle(
-            fontSize: 15,
-            color: _AboutColors.gold.withValues(alpha: 0.85),
+          AppLocalizations.resolve(context).sarahQuote,
+          style: AppTypography.detailBody.copyWith(
+            fontSize: 16,
+            color: AppColors.textSecondary,
             fontStyle: FontStyle.italic,
-            height: 1.5,
-            fontFamily: AppTypography.serifFamily,
+            height: 1.55,
           ),
         ),
 
@@ -264,15 +258,11 @@ class SarahAboutScreen extends StatelessWidget {
                 child: Icon(icon, size: 17, color: iconColor),
               ),
               const SizedBox(width: 10),
-              Text(
+              Expanded(
+                  child: Text(
                 title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: _AboutColors.ink,
-                  height: 1.3,
-                ),
-              ),
+                style: AppTypography.sectionTitle,
+              )),
             ],
           ),
 
@@ -296,12 +286,10 @@ class SarahAboutScreen extends StatelessWidget {
   Widget _buildParagraph(String text) {
     return Text(
       text,
-      style: const TextStyle(
-        fontSize: 14.5,
+      style: AppTypography.bodySecondary.copyWith(
+        fontSize: 16,
         color: _AboutColors.body,
         height: 1.75,
-        fontFamily: AppTypography.sansFamily,
-        fontFamilyFallback: ['PingFang SC', 'Roboto'],
       ),
     );
   }
@@ -329,18 +317,15 @@ class SarahAboutScreen extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: AppTypography.menuTitle.copyWith(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: _AboutColors.ink,
-                  height: 1.4,
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 4),
               Text(
                 desc,
-                style: const TextStyle(
-                  fontSize: 13.5,
+                style: AppTypography.menuSubtitle.copyWith(
                   color: _AboutColors.body,
                   height: 1.65,
                 ),
@@ -370,8 +355,7 @@ class SarahAboutScreen extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
-              fontSize: 13.5,
+            style: AppTypography.menuSubtitle.copyWith(
               color: _AboutColors.body,
               height: 1.6,
             ),
@@ -445,12 +429,12 @@ class SarahAboutScreen extends StatelessWidget {
 // ── 颜色系统（继承自 Sarah 主页的暖色调）─────────────────────────────────────
 
 class _AboutColors {
-  static const page = Color(0xFFF5F0E8);
-  static const paper = Color(0xFFFFFDF8);
-  static const ink = Color(0xFF2E2A22);
-  static const body = Color(0xFF4A4440);
-  static const gold = Color(0xFF8A7655);
-  static const goldTint = Color(0xFFF2E8D8);
+  static const page = AppColors.bgPrimary;
+  static const paper = AppColors.bgCard;
+  static const ink = AppColors.warmInk;
+  static const body = AppColors.textSecondary;
+  static const gold = AppColors.proTextStrong;
+  static const goldTint = AppColors.proBg;
   static const muted = Color(0xFFA18E6B);
   static const divider = Color(0xFFD9CDBB);
   static const terracotta = Color(0xFFB85C45);

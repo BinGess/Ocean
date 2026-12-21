@@ -1,3 +1,4 @@
+import 'package:mindflow/core/services/review_prompt_service.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -29,7 +30,9 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
   final OceanAccountService? accountService;
   final OceanAccountDataRefreshService? refreshService;
 
+  final ReviewPromptService? reviews;
   RecordBloc({
+    this.reviews,
     required this.createQuickNoteUseCase,
     required this.getRecordsUseCase,
     required this.updateRecordUseCase,
@@ -220,6 +223,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
         clearTranscriptionError: true,
       ));
 
+      if (record.nvc != null) unawaited(reviews?.savedNvc());
       unawaited(_refreshDailySummaryAfterSave(record.createdAt));
       unawaited(_syncAccountDataAfterRecordMutation());
     } catch (e) {
@@ -423,6 +427,11 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
         clearTranscriptionError: true,
       ));
 
+      if (previousRecord != null &&
+          previousRecord.nvc == null &&
+          updatedRecord.nvc != null) {
+        unawaited(reviews?.savedNvc());
+      }
       unawaited(_refreshDailySummaryAfterUpdate(previousRecord, updatedRecord));
       unawaited(_syncAccountDataAfterRecordMutation());
     } catch (e) {

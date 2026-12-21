@@ -2,6 +2,7 @@
 /// 管理本地数据存储
 library;
 
+import 'package:mindflow/core/audio/voice_wav.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../models/record_model.dart';
 import '../../models/sarah_letter_model.dart';
@@ -22,7 +23,7 @@ class HiveDatabase {
   late Box<SarahLetterModel> sarahLettersBox;
   late Box<dynamic> settingsBox;
   late Box<String> insightReportsBox;
-  late Box<String> quotesBox;  // 存储Quote为JSON字符串
+  late Box<String> quotesBox; // 存储Quote为JSON字符串
 
   /// 初始化数据库
   Future<void> init() async {
@@ -36,8 +37,7 @@ class HiveDatabase {
     recordsBox = await Hive.openBox<RecordModel>(recordsBoxName);
     weeklyInsightsBox =
         await Hive.openBox<WeeklyInsightModel>(weeklyInsightsBoxName);
-    sarahLettersBox =
-        await Hive.openBox<SarahLetterModel>(sarahLettersBoxName);
+    sarahLettersBox = await Hive.openBox<SarahLetterModel>(sarahLettersBoxName);
     settingsBox = await Hive.openBox(settingsBoxName);
     insightReportsBox = await Hive.openBox<String>(insightReportsBoxName);
     quotesBox = await Hive.openBox<String>(quotesBoxName);
@@ -62,6 +62,9 @@ class HiveDatabase {
 
   /// 清空所有数据（用于测试）
   Future<void> clearAll() async {
+    for (final record in recordsBox.values.toList()) {
+      await VoiceWav.removeLocal(record.audioUrl);
+    }
     await recordsBox.clear();
     await weeklyInsightsBox.clear();
     await sarahLettersBox.clear();

@@ -1,6 +1,7 @@
 // 创建快速笔记用例
 // 负责音频录制、转写、分析和保存的完整流程
 
+import 'package:mindflow/core/audio/voice_wav.dart';
 import 'dart:io';
 import '../entities/deep_analysis_result.dart';
 import '../entities/record.dart';
@@ -56,8 +57,8 @@ class CreateQuickNoteUseCase extends UseCase<Record, CreateQuickNoteParams> {
     if (params.audioPath != null) {
       final audioFile = File(params.audioPath!);
       if (await audioFile.exists()) {
-        final audioBytes = await audioFile.readAsBytes();
-        duration = audioBytes.length / (16000 * 2); // 假设 16kHz 16bit
+        duration = ((await audioFile.length()) - 44).clamp(0, double.infinity) /
+            VoiceWav.bytesPerSecond;
       }
     }
 

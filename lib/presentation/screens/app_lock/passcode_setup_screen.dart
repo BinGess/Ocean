@@ -2,6 +2,7 @@
 /// 用于首次设置密码或更改密码
 library;
 
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/theme/app_colors.dart';
@@ -83,24 +84,28 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
   String get _title {
     switch (_currentStep) {
       case _SetupStep.verifyOld:
-        return '验证当前密码';
+        return AppLocalizations.resolve(context).lockVerifyCurrent;
       case _SetupStep.enterNew:
-        return widget.mode == PasscodeSetupMode.change ? '输入新密码' : '设置密码';
+        return widget.mode == PasscodeSetupMode.change
+            ? AppLocalizations.resolve(context).lockNew
+            : AppLocalizations.resolve(context).lockCreate;
       case _SetupStep.confirmNew:
-        return '确认密码';
+        return AppLocalizations.resolve(context).lockConfirm;
       case _SetupStep.askBiometric:
-        return '启用生物识别';
+        return AppLocalizations.resolve(context).lockBiometrics;
     }
   }
 
   String get _subtitle {
     switch (_currentStep) {
       case _SetupStep.verifyOld:
-        return '请输入当前密码以继续';
+        return AppLocalizations.resolve(context).lockContinue;
       case _SetupStep.enterNew:
-        return '请输入 $_passcodeLength 位数字密码';
+        return Localizations.localeOf(context).languageCode == 'en'
+            ? 'Enter a $_passcodeLength-digit passcode.'
+            : '请输入 $_passcodeLength 位数字密码';
       case _SetupStep.confirmNew:
-        return '请再次输入密码以确认';
+        return AppLocalizations.resolve(context).lockRepeat;
       case _SetupStep.askBiometric:
         return '';
     }
@@ -135,13 +140,14 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
       case _SetupStep.verifyOld:
         // 验证旧密码
         final isValid = await _appLockService.verifyPasscode(_passcode);
+        if (!mounted) return;
         if (isValid) {
           setState(() {
             _passcode = '';
             _currentStep = _SetupStep.enterNew;
           });
         } else {
-          _showError('密码错误，请重试');
+          _showError(AppLocalizations.resolve(context).lockRetry);
         }
         break;
 
@@ -159,9 +165,12 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
         if (_passcode == _newPasscode) {
           // 设置密码
           final success = await _appLockService.setPasscode(_newPasscode);
+          if (!mounted) return;
           if (success) {
             // 检查是否支持生物识别
-            if (await _appLockService.canUseBiometrics) {
+            final canUse = await _appLockService.canUseBiometrics;
+            if (!mounted) return;
+            if (canUse) {
               setState(() {
                 _currentStep = _SetupStep.askBiometric;
               });
@@ -172,10 +181,10 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
               }
             }
           } else {
-            _showError('设置失败，请重试');
+            _showError(AppLocalizations.resolve(context).lockFailed);
           }
         } else {
-          _showError('密码不匹配，请重试');
+          _showError(AppLocalizations.resolve(context).lockMismatch);
           setState(() {
             _passcode = '';
             _newPasscode = '';
@@ -227,7 +236,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
       body: SafeArea(
         child: _currentStep == _SetupStep.askBiometric
             ? _buildBiometricPrompt()
-            : _buildPasscodeInput(),
+            : PasscodeViewport(child: _buildPasscodeInput()),
       ),
     );
   }
@@ -269,14 +278,14 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
         // 错误提示
         AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          height: 40,
+          constraints: const BoxConstraints(minHeight: 40),
           child: _errorMessage.isNotEmpty
               ? Center(
                   child: Text(
                     _errorMessage,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Color(0xFFE57373),
+                      color: AppColors.danger,
                     ),
                   ),
                 )
@@ -303,11 +312,17 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
     return FutureBuilder<String>(
       future: _appLockService.biometricName,
       builder: (context, snapshot) {
-        final biometricName = snapshot.data ?? '生物识别';
+        final english = Localizations.localeOf(context).languageCode == 'en';
+        final name = snapshot.data;
+        final biometricName =
+            english && (name == null || name.contains(RegExp(r'[一-龥]')))
+                ? 'biometrics'
+                : name ?? '生物识别';
         final icon =
             biometricName.contains('Face') ? Icons.face : Icons.fingerprint;
 
-        return Padding(
+        return PasscodeViewport(
+            child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(
             children: [
@@ -331,7 +346,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
 
               // 标题
               Text(
-                '启用 $biometricName？',
+                english ? 'Enable $biometricName?' : '启用 $biometricName？',
                 style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w600,
@@ -342,7 +357,9 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
 
               // 说明
               Text(
-                '使用 $biometricName 可以更快速地解锁瞬记，\n同时保持高度安全性。',
+                english
+                    ? 'Unlock the app quickly and securely with $biometricName.'
+                    : '使用 $biometricName 可以更快速地解锁瞬记，\n同时保持高度安全性。',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 15,
@@ -360,7 +377,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
                 child: ElevatedButton(
                   onPressed: _enableBiometric,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -368,7 +385,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
                     ),
                   ),
                   child: Text(
-                    '启用 $biometricName',
+                    english ? 'Enable $biometricName' : '启用 $biometricName',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -381,9 +398,9 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
               // 跳过按钮
               TextButton(
                 onPressed: _skipBiometric,
-                child: const Text(
-                  '稍后设置',
-                  style: TextStyle(
+                child: Text(
+                  AppLocalizations.resolve(context).lockLater,
+                  style: const TextStyle(
                     fontSize: 15,
                     color: AppColors.textTertiary,
                   ),
@@ -393,7 +410,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
               const SizedBox(height: 32),
             ],
           ),
-        );
+        ));
       },
     );
   }

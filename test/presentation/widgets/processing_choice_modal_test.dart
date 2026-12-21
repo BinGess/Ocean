@@ -23,7 +23,9 @@ void main() {
 
     expect(find.text('保存日期'), findsOneWidget);
 
-    await tester.tap(find.text('仅记录文本'));
+    expect(tester.getTopLeft(find.text('保存')).dx,
+        lessThan(tester.getTopLeft(find.text('AI 分析')).dx));
+    await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
     expect(selectedResult?.mode, ProcessingMode.onlyRecord);
@@ -64,8 +66,9 @@ void main() {
 
     expect(find.text('Recording Complete'), findsOneWidget);
     expect(find.text('Save Date'), findsOneWidget);
-    expect(find.text('Choose how to save'), findsOneWidget);
-    expect(find.text('Save Text Only'), findsOneWidget);
+    expect(find.text('Choose how to save'), findsNothing);
+    expect(find.text('Analyze'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
     expect(find.text('录音完成'), findsNothing);
     expect(find.text('仅记录文本'), findsNothing);
   });

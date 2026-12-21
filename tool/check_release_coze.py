@@ -10,8 +10,13 @@ parser.add_argument('artifact', type=Path)
 parser.add_argument('--env', type=Path, default=Path('.env'))
 args = parser.parse_args()
 
-needles = {b'.coze.site', b'COZE_API_TOKEN', b'COZE_DEEP_', b'COZE_DAILY_SUMMARY_API_TOKEN',
-           b'COZE_INSIGHT_API_TOKEN', b'COZE_NVC_API_TOKEN', b'SARAH_COZE_TOKEN'}
+# Dart snapshots may retain EnvConfig keys and a suffix used for URL checks.
+# Only flag concrete hosts or populated assignments, not standalone constants.
+host = re.compile(rb'(?i)\b[a-z0-9][a-z0-9-]{0,62}\.coze\.site\b')
+assignment = re.compile(
+    rb'''(?:COZE_(?:[A-Z0-9]+_)*TOKEN|SARAH_COZE_TOKEN)["']?\s*[:=]\s*["']?[A-Za-z0-9_+/-]{8,}'''
+)
+needles = set()
 tokens = set()
 if args.env.is_file():
     for line in args.env.read_text().splitlines():
@@ -32,7 +37,9 @@ def scan(name, data):
     count += 1
     if Path(name).name == '.env' or Path(name).name.startswith('.env.'):
         hits.add(name)
-    if any(needle in data for needle in needles):
+    if (any(needle in data for needle in needles)
+            or (b'COZE_' in data and assignment.search(data))
+            or (b'.coze.site' in data.lower() and host.search(data))):
         hits.add(name)
     for payload in jwt.findall(data):
         if len(payload) % 4 != 1 and b'coze.' in base64.urlsafe_b64decode(payload + b'==='):

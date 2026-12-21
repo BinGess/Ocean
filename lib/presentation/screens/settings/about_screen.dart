@@ -1,11 +1,12 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_typography.dart';
+import '../../widgets/journal_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/network/ocean_api_client.dart';
@@ -21,6 +22,7 @@ class AboutScreen extends StatefulWidget {
 
 class _AboutScreenState extends State<AboutScreen> {
   late final ProSubscriptionService _proService;
+  late final Future<String> _version;
   int _logoTapCount = 0;
   Timer? _tapResetTimer;
   late bool _showDebugSection;
@@ -31,6 +33,7 @@ class _AboutScreenState extends State<AboutScreen> {
   @override
   void initState() {
     super.initState();
+    _version = PackageInfo.fromPlatform().then((info) => info.version);
     _proService = getIt<ProSubscriptionService>();
     _showDebugSection = _proService.debugMenuUnlocked;
     _debugModeEnabled = _proService.isDebugModeEnabled;
@@ -76,27 +79,14 @@ class _AboutScreenState extends State<AboutScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios,
-              size: 20, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text(
-          '关于',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: journalBar(l10n.about),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageHorizontal,
+          AppSpacing.pageTop,
+          AppSpacing.pageHorizontal,
+          AppSpacing.xxxl,
+        ),
         child: _buildAboutCard(context, l10n),
       ),
     );
@@ -107,14 +97,8 @@ class _AboutScreenState extends State<AboutScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLg),
+        border: Border.all(color: AppColors.borderLight, width: 0.6),
       ),
       child: Column(
         children: [
@@ -134,31 +118,38 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            '情绪觉察日记 · 基于非暴力沟通（NVC）',
-            style: AppTypography.sectionSubtle.copyWith(
-              color: AppColors.textMuted,
-            ),
+            AppLocalizations.resolve(context).aboutTagline,
+            style: AppTypography.menuSubtitle,
           ),
           const SizedBox(height: 12),
-          Text(
-            '版本号 ${AppConstants.appVersion}',
-            style: AppTypography.chipLabel.copyWith(
-              fontSize: 12,
-              color: AppColors.textMuted,
-            ),
-          ),
+          FutureBuilder<String>(
+              future: _version,
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) return const SizedBox.shrink();
+                return Text('${l10n.versionLabel} ${snapshot.data}',
+                    style: AppTypography.menuFootnote);
+              }),
           const SizedBox(height: 16),
           const Divider(height: 1),
           const SizedBox(height: 8),
           _infoRow(
-            label: '隐私协议',
-            value: '查看',
+            label: l10n.ageNoticeTitle,
+            value: l10n.viewNotice,
+            onTap: () => showJournalInfoSheet(
+              context: context,
+              title: l10n.ageNoticeTitle,
+              message: l10n.ageNotice,
+            ),
+          ),
+          _infoRow(
+            label: l10n.proPrivacyPolicy,
+            value: l10n.viewNotice,
             onTap: () {
               _openPrivacyPolicy(context);
             },
           ),
           _infoRow(
-            label: '联系邮箱',
+            label: AppLocalizations.resolve(context).contactEmail,
             value: 'baibin1989@foxmail.com',
           ),
           if (_showDebugSection) ...[
@@ -195,9 +186,9 @@ class _AboutScreenState extends State<AboutScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                CupertinoSwitch(
+                Switch.adaptive(
                   value: _debugModeEnabled,
-                  activeTrackColor: AppColors.accent,
+                  activeTrackColor: AppColors.primary,
                   onChanged: _onDebugModeChanged,
                 ),
               ],
@@ -231,7 +222,9 @@ class _AboutScreenState extends State<AboutScreen> {
             )
           else
             Text(
-              isEmpty ? '未登录' : uid,
+              isEmpty
+                  ? AppLocalizations.resolve(context).accountSignedOut
+                  : uid,
               style: AppTypography.pageMeta.copyWith(
                 color: isEmpty ? AppColors.textMuted : AppColors.textPrimary,
                 fontFamily: isEmpty ? null : 'Courier',
@@ -244,9 +237,9 @@ class _AboutScreenState extends State<AboutScreen> {
               onTap: () {
                 Clipboard.setData(ClipboardData(text: uid));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('UID 已复制'),
-                    duration: Duration(seconds: 1),
+                  SnackBar(
+                    content: Text(AppLocalizations.resolve(context).uidCopied),
+                    duration: const Duration(seconds: 1),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -273,27 +266,29 @@ class _AboutScreenState extends State<AboutScreen> {
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Text(
-              label,
-              style: AppTypography.pageMeta.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              value,
-              style: AppTypography.pageMeta.copyWith(
-                color: onTap == null ? AppColors.textMuted : AppColors.primary,
-              ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: 6),
-              const Icon(Icons.chevron_right, size: 18, color: AppColors.border),
-            ],
-          ],
-        ),
+        child: LayoutBuilder(builder: (context, box) {
+          final labelText = Text(label, style: AppTypography.menuTitle);
+          final detail = onTap == null
+              ? SelectableText(value, style: AppTypography.menuSubtitle)
+              : Text(value,
+                  style: AppTypography.menuSubtitle
+                      .copyWith(color: AppColors.primaryDark));
+          if (box.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 22) {
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [labelText, const SizedBox(height: 4), detail]);
+          }
+          return Row(children: [
+            labelText,
+            const SizedBox(width: 8),
+            Expanded(
+                child: Align(
+                    alignment: AlignmentDirectional.centerEnd, child: detail)),
+            if (onTap != null)
+              const Icon(Icons.chevron_right,
+                  size: 18, color: AppColors.textSubtle)
+          ]);
+        }),
       ),
     );
   }
@@ -306,7 +301,8 @@ class _AboutScreenState extends State<AboutScreen> {
     if (!ok) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('无法打开隐私协议链接')),
+        SnackBar(
+            content: Text(AppLocalizations.resolve(context).privacyOpenFailed)),
       );
     }
   }

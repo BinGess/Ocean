@@ -42,7 +42,8 @@ void main() {
     expect(api.createdRecords.single['audioUrl'], isNull);
     expect(record.id, 'server-record');
     expect(record.transcription, 'created on server');
-    expect(database.recordsBox.get('server-record')?.audioUrl, isNull);
+    expect(database.recordsBox.get('server-record')?.audioUrl,
+        '/private/local/audio.wav');
   });
 
   test('createQuickNote remains local only when signed out', () async {

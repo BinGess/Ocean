@@ -20,7 +20,12 @@ class OceanAccountDataRefreshService {
       StreamController<void>.broadcast();
   Stream<void> get sessionExpired => _sessionExpiredController.stream;
 
+  // In-flight local cache writes can check whether their data is still current.
+  int _revision = 0;
+  int get revision => _revision;
+
   void notifyChanged() {
+    _revision++;
     if (!_controller.isClosed) {
       _controller.add(null);
     }

@@ -43,12 +43,12 @@ void main() {
     );
 
     expect(find.text('本周概览'), findsOneWidget);
-    expect(find.text('情绪与需求'), findsOneWidget);
+    expect(find.text('心情与需要'), findsNothing);
     expect(find.text('节律与变化'), findsNothing);
-    expect(find.byType(PageView), findsOneWidget);
-    expect(find.text('左右滑动查看'), findsOneWidget);
-    expect(find.text('高频心情'), findsOneWidget);
-    expect(find.text('高频需求'), findsOneWidget);
+    expect(find.byType(PageView), findsNothing);
+    expect(find.text('左右滑动查看'), findsNothing);
+    expect(find.text('常见心情'), findsOneWidget);
+    expect(find.text('常见需要'), findsOneWidget);
     expect(find.text('记录数'), findsOneWidget);
     expect(find.text('8'), findsOneWidget);
     expect(find.text('高峰时段'), findsOneWidget);
@@ -60,22 +60,20 @@ void main() {
     expect(find.text('晚上'), findsOneWidget);
     expect(find.text('周三'), findsOneWidget);
     expect(find.text('6/8 条记录包含心情，4/8 条记录包含需求'), findsNothing);
-    expect(
-      find.text('本周记录数较上周增加 2 条 · “焦虑”比上周多出现 1 次'),
-      findsOneWidget,
-    );
+    expect(find.text('本周记录数较上周增加 2 条'), findsOneWidget);
+    expect(find.text('“焦虑”比上周多出现 1 次'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(find.text('4 次 · 50.0%'), findsOneWidget);
-    expect(find.text('01'), findsWidgets);
+    expect(find.text('4 次 · 50%'), findsOneWidget);
+    expect(find.text('01'), findsNothing);
 
-    await tester.tap(find.text('高频需求'));
+    await tester.tap(find.text('常见需要'));
     await tester.pumpAndSettle();
 
     expect(find.text('被理解与稳定支持'), findsOneWidget);
     expect(find.text('3 次 · 37.5%'), findsOneWidget);
   });
 
-  testWidgets('compact emotion and needs card keeps tag rows visible',
+  testWidgets('long mood labels remain visible without a fixed carousel height',
       (tester) async {
     const analysis = WeeklyAnalysis(
       weekRange: '2026-03-16 ~ 2026-03-22',
@@ -107,8 +105,6 @@ void main() {
           body: SingleChildScrollView(
             child: WeeklyAnalysisSection(
               analysis: analysis,
-              showOverview: false,
-              compact: true,
             ),
           ),
         ),

@@ -375,23 +375,19 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
             animation: _typingAnimation,
             builder: (context, _) {
               final displayed = _entryText.substring(0, _typingAnimation.value);
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    displayed,
-                    style: const TextStyle(
+              return Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: displayed),
+                    if (_typingAnimation.value < _entryText.length)
+                      WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: _TypingCursor()),
+                  ]),
+                  style: const TextStyle(
                       fontSize: 17,
                       color: AppColors.textPrimary,
                       height: 1.6,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  // 光标闪烁
-                  if (_typingAnimation.value < _entryText.length)
-                    _TypingCursor(),
-                ],
-              );
+                      fontWeight: FontWeight.w500));
             },
           ),
         ],
@@ -437,13 +433,13 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           ),
         ],
       ),
-      child: SizedBox(
+      child: Container(
         width: double.infinity,
-        height: 52,
+        constraints: const BoxConstraints(minHeight: 52),
         child: ElevatedButton(
           onPressed: _complete,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accent,
+            backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -453,14 +449,16 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           child: const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
+              Flexible(
+                  child: Text(
                 '现在换你来试试',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.3,
                 ),
-              ),
+              )),
               SizedBox(width: 6),
               Icon(Icons.arrow_forward, size: 18),
             ],
@@ -517,7 +515,6 @@ class _TypingCursorState extends State<_TypingCursor>
 // ── 示范内容 ──────────────────────────────────────────────────────────────────
 
 class _DemoData {
-
   static const observationText = '在今天下午的项目会议中，我正在发言时被另一位同事打断，我没有机会说完自己的想法。';
 
   static const feelingsText = '烦躁、沮丧、有些委屈';

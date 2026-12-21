@@ -1,5 +1,7 @@
-
 import 'package:flutter/material.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_typography.dart';
+import 'journal_ui.dart';
 
 class MoodSelectionModal extends StatefulWidget {
   final List<String> initialSelectedMoods;
@@ -18,10 +20,8 @@ class MoodSelectionModal extends StatefulWidget {
     required BuildContext context,
     List<String> initialSelectedMoods = const [],
   }) {
-    return showModalBottomSheet<List<String>>(
+    return showJournalBottomSheet<List<String>>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => MoodSelectionModal(
         initialSelectedMoods: initialSelectedMoods,
         onConfirm: (moods) => Navigator.of(context).pop(moods),
@@ -50,14 +50,15 @@ class _MoodSelectionModalState extends State<MoodSelectionModal> {
   void _toggleMood(String mood) {
     setState(() {
       if (_selectedMoods.contains(mood)) {
+        AppHaptics.selection();
         _selectedMoods.remove(mood);
       } else {
         if (_selectedMoods.length < 3) {
+          AppHaptics.selection();
           _selectedMoods.add(mood);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('最多选择3个情绪')),
-          );
+          AppHaptics.light();
+          showJournalSnackBar(context, '最多选择 3 个情绪');
         }
       }
     });
@@ -65,60 +66,79 @@ class _MoodSelectionModalState extends State<MoodSelectionModal> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.7,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.72,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('选择情绪', style: theme.textTheme.titleLarge),
-              TextButton(
-                onPressed: () => widget.onConfirm(_selectedMoods),
-                child: const Text('确定'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            '你现在的感受是什么？(最多选3个)',
-            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
-          ),
-          const SizedBox(height: 16),
-          Flexible(
-            child: SingleChildScrollView(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _moods.map((mood) {
-                  final isSelected = _selectedMoods.contains(mood);
-                  return FilterChip(
-                    label: Text(mood),
-                    selected: isSelected,
-                    onSelected: (_) => _toggleMood(mood),
-                    selectedColor: theme.primaryColor.withValues(alpha: 0.2),
-                    checkmarkColor: theme.primaryColor,
-                    labelStyle: TextStyle(
-                      color: isSelected ? theme.primaryColor : Colors.black87,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    ),
-                  );
-                }).toList(),
+      child: JournalSheetSurface(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '选择情绪',
+                  style: AppTypography.modalTitle.copyWith(
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    AppHaptics.light();
+                    widget.onConfirm(_selectedMoods);
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    textStyle: AppTypography.actionLabel,
+                  ),
+                  child: const Text('确定'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              '你现在的感受是什么？（最多选 3 个）',
+              style: AppTypography.sectionSubtle,
+            ),
+            const SizedBox(height: 16),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _moods.map((mood) {
+                    final isSelected = _selectedMoods.contains(mood);
+                    return FilterChip(
+                      label: Text(mood),
+                      selected: isSelected,
+                      onSelected: (_) => _toggleMood(mood),
+                      backgroundColor: AppColors.bgPrimary,
+                      selectedColor: AppColors.navPill,
+                      checkmarkColor: AppColors.primaryDark,
+                      side: BorderSide(
+                        color: isSelected
+                            ? AppColors.primary.withValues(alpha: 0.4)
+                            : AppColors.borderLight,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      labelStyle: AppTypography.tagLabel.copyWith(
+                        color: isSelected
+                            ? AppColors.primaryDark
+                            : AppColors.textSecondary,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

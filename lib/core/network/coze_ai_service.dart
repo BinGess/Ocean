@@ -769,13 +769,14 @@ class CozeAIService {
     await _checkConsent();
     if (!EnvConfig.useClientCoze) {
       final day = date.toIso8601String().split('T').first;
-      final data = await _proxy('daily-summary', {
+      final response = await _proxy('daily-summary', {
         'date': day,
         'records': [
           for (final r in records)
             {'recordTime': r.recordTime, 'content': r.content}
         ]
       });
+      final data = _unwrapAgentResponse(response);
       if (data['date'] != day || data['score'] is! num) {
         throw const FormatException('Invalid daily summary');
       }
@@ -1335,6 +1336,8 @@ class CozeAIService {
   }
 
   Map<String, dynamic> _unwrapAgentResponse(Map<String, dynamic> outer) {
+    final payload = outer['data'];
+    if (payload is Map<String, dynamic>) outer = payload;
     final assistantContent = _extractAssistantContent(outer);
     if (assistantContent == null) return outer;
     if (assistantContent is Map) {

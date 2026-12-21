@@ -8,6 +8,8 @@ class GetSarahLettersUseCase {
 
   final SarahLetterRepository repository;
 
+  Future<List<SarahLetter>> cached() => repository.getLocalLetters();
+
   Future<List<SarahLetter>> call() {
     return repository.syncRemoteLetters();
   }

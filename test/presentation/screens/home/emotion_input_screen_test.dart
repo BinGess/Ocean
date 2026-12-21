@@ -177,13 +177,13 @@ void main() {
     await tester.tap(find.text('open input'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '今天发布流程卡住了');
-    await tester.tap(find.text('NVC分析'));
+    await tester.tap(find.text('AI 分析'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('内容由 AI 生成'), findsOneWidget);
-    expect(find.text('行动 Tips'), findsOneWidget);
+    expect(find.textContaining('仅供参考'), findsNothing);
+    expect(find.text('行动建议'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const ValueKey('nvc-confirm-complete-button')),

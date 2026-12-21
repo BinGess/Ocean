@@ -2,6 +2,7 @@
 /// 使用 record 包进行音频录制
 library;
 
+import 'package:mindflow/core/audio/voice_wav.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -79,6 +80,7 @@ class AudioRepositoryImpl implements AudioRepository {
       }
 
       // 标记为流式模式
+      _streamAudioPath = null;
       _isStreamMode = true;
 
       // 创建广播流控制器
@@ -91,7 +93,7 @@ class AudioRepositoryImpl implements AudioRepository {
 
       // 创建文件写入流
       final file = File(_streamAudioPath!);
-      _audioFileSink = file.openWrite();
+      _audioFileSink = file.openWrite()..add(VoiceWav.header(0));
 
       // 配置录音参数（PCM 16kHz 16bit mono）
       const config = RecordConfig(
@@ -111,8 +113,10 @@ class AudioRepositoryImpl implements AudioRepository {
       // 监听音频流并转发
       _audioStreamSubscription = stream.listen(
         (audioChunk) {
+          _audioFileSink?.add(audioChunk);
           // 转发音频数据到流控制器
-          if (_audioStreamController != null && !_audioStreamController!.isClosed) {
+          if (_audioStreamController != null &&
+              !_audioStreamController!.isClosed) {
             _audioStreamController!.add(audioChunk);
           }
         },
@@ -130,6 +134,9 @@ class AudioRepositoryImpl implements AudioRepository {
     } catch (e) {
       debugPrint('AudioRepository: 开始流式录音失败: $e');
       _isStreamMode = false;
+      await _audioFileSink?.close();
+      _audioFileSink = null;
+      if (_streamAudioPath != null) await deleteAudioFile(_streamAudioPath!);
       _audioStreamController?.close();
       _audioStreamController = null;
       return false;
@@ -150,16 +157,14 @@ class AudioRepositoryImpl implements AudioRepository {
         // 注意：如果是 startStream 启动的，stop() 可能返回 null
         await _recorder.stop();
 
-        // 关键修复：确保文件写入流被刷新并关闭
+        await _audioStreamSubscription?.cancel();
+        _audioStreamSubscription = null;
         if (_audioFileSink != null) {
           await _audioFileSink!.flush();
           await _audioFileSink!.close();
           _audioFileSink = null;
+          await VoiceWav.finish(File(_streamAudioPath!));
         }
-
-        // 取消音频流订阅
-        await _audioStreamSubscription?.cancel();
-        _audioStreamSubscription = null;
 
         // 关闭流控制器
         await _audioStreamController?.close();
@@ -219,7 +224,7 @@ class AudioRepositoryImpl implements AudioRepository {
 
       await _audioFileSink?.close();
       _audioFileSink = null;
-      
+
       // 删除可能生成的临时文件
       if (_streamAudioPath != null) {
         deleteAudioFile(_streamAudioPath!);
@@ -242,7 +247,8 @@ class AudioRepositoryImpl implements AudioRepository {
     if (_recordingStartTime == null) {
       return 0.0;
     }
-    return DateTime.now().difference(_recordingStartTime!).inMilliseconds / 1000.0;
+    return DateTime.now().difference(_recordingStartTime!).inMilliseconds /
+        1000.0;
   }
 
   @override

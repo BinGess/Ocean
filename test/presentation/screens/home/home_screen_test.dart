@@ -14,6 +14,7 @@ import 'package:mindflow/presentation/bloc/record/record_bloc.dart';
 import 'package:mindflow/presentation/bloc/record/record_event.dart';
 import 'package:mindflow/presentation/bloc/record/record_state.dart';
 import 'package:mindflow/presentation/screens/home/home_screen.dart';
+import 'package:mindflow/presentation/screens/records/mood_calendar_screen.dart';
 import 'package:mindflow/presentation/widgets/quote_card.dart';
 import 'package:mindflow/presentation/widgets/quote_display.dart';
 
@@ -53,7 +54,36 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('One line down'), findsWidgets);
+    tester.view.physicalSize = const Size(375, 667);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
     expect(find.textContaining('先写一行'), findsNothing);
+  });
+
+  testWidgets(
+      'compact home keeps voice entry visible and respects reduced motion',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    getIt.registerSingleton<QuotePreloader>(_FakeQuotePreloader([
+      _quote(content: '先写一行。', contentEn: 'Start here.'),
+      _quote(content: '慢慢来。', contentEn: 'Take your time.'),
+    ]));
+    await tester.pumpWidget(
+        _buildHomeTestable(locale: const Locale('zh'), compactReader: true));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 8));
+    expect(find.text('先写一行。'), findsOneWidget);
+    expect(find.byIcon(Icons.mic_rounded).hitTestable(), findsOneWidget);
+    await tester.ensureVisible(find.text('先写一行。'));
+    await tester.pump();
+    await tester.tap(find.text('先写一行。'));
+    await tester.pumpAndSettle();
+    expect(find.text('慢慢来。'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('quote card follows the selected English locale', (tester) async {
@@ -96,9 +126,36 @@ void main() {
     expect(find.text('No quote data yet'), findsOneWidget);
     expect(find.text('暂无文案数据'), findsNothing);
   });
+
+  testWidgets('tapping today in home week strip opens MoodCalendarScreen',
+      (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    getIt.registerSingleton<QuotePreloader>(
+      _FakeQuotePreloader([
+        _quote(
+          content: '先写一行。',
+          contentEn: 'Start here.',
+        ),
+      ]),
+    );
+
+    await tester.pumpWidget(_buildHomeTestable(locale: const Locale('zh')));
+    await tester.pump(); // The visible lake keeps animating.
+
+    final todayDay = DateTime.now().day.toString();
+    await tester.tap(find.text(todayDay).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MoodCalendarScreen), findsOneWidget);
+  });
 }
 
-Widget _buildHomeTestable({required Locale locale}) {
+Widget _buildHomeTestable(
+    {required Locale locale, bool compactReader = false}) {
   return MaterialApp(
     locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -113,7 +170,12 @@ Widget _buildHomeTestable({required Locale locale}) {
         BlocProvider<AudioBloc>.value(value: _FakeAudioBloc()),
         BlocProvider<RecordBloc>.value(value: _FakeRecordBloc()),
       ],
-      child: const HomeScreen(),
+      child: compactReader
+          ? const MediaQuery(
+              data: MediaQueryData(
+                  disableAnimations: true, textScaler: TextScaler.linear(1.6)),
+              child: HomeScreen())
+          : const HomeScreen(),
     ),
   );
 }

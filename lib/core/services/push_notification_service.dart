@@ -8,6 +8,7 @@ import '../network/ocean_api_client.dart';
 /// 推送通知类型
 enum PushNotificationType {
   sarahLetter,
+  voice,
   unknown,
 }
 
@@ -37,11 +38,58 @@ class PushNotificationService {
       StreamController.broadcast();
 
   /// 通知点击事件流，UI 层可 listen 以响应跳转
-  Stream<PushNotificationTapEvent> get onNotificationTap => _tapController.stream;
+  Stream<PushNotificationTapEvent> get onNotificationTap =>
+      _tapController.stream;
 
   /// 初始化：向原生层注册 MethodCall 处理器并尝试获取当前 Token
+  PushNotificationTapEvent? pending;
+  void resumePending() {
+    if (pending != null) _tapController.add(pending!);
+  }
+
+  Future<bool> enabled() async {
+    try {
+      return await _channel.invokeMethod<bool>('notificationsEnabled') == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> authorize() async {
+    try {
+      if (await _channel.invokeMethod<bool>('authorize') != true) return false;
+      unawaited(retryTokenRegistration());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> schedule(
+      {required bool enabled,
+      required int hour,
+      required int minute,
+      required String body}) async {
+    try {
+      if (enabled && !await authorize()) return false;
+      return await _channel.invokeMethod<bool>('schedule', {
+            'enabled': enabled,
+            'hour': hour,
+            'minute': minute,
+            'body': body
+          }) ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> init() async {
     _channel.setMethodCallHandler(_handleNativeCall);
+    try {
+      final payload = await _channel.invokeMethod("ready");
+      if (payload != null) _handleTap(payload);
+    } catch (_) {}
 
     // 应用启动时，尝试获取已有 Token（如 iOS 已批准权限并已注册）
     try {
@@ -69,15 +117,18 @@ class PushNotificationService {
   }
 
   void _handleTap(dynamic arguments) {
-    final payload = arguments is Map
-        ? Map<String, dynamic>.from(arguments)
-        : null;
+    final payload =
+        arguments is Map ? Map<String, dynamic>.from(arguments) : null;
     final typeStr = payload?['type'] as String?;
     final type = switch (typeStr) {
+      'daily_record_reminder' || 'voice_widget' => PushNotificationType.voice,
       'sarah_letter' => PushNotificationType.sarahLetter,
       _ => PushNotificationType.unknown,
     };
-    _tapController.add(PushNotificationTapEvent(type: type, payload: payload));
+    if (type == PushNotificationType.unknown) return;
+    final event = PushNotificationTapEvent(type: type, payload: payload);
+    pending = event;
+    _tapController.add(event);
   }
 
   /// 用户登录成功后调用，重试 Token 注册。
@@ -113,6 +164,7 @@ class PushNotificationService {
   }
 
   void dispose() {
+    _channel.setMethodCallHandler(null);
     _tapController.close();
   }
 }

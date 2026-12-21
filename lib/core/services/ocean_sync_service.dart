@@ -1,3 +1,4 @@
+import 'package:mindflow/core/audio/voice_wav.dart';
 import 'dart:convert';
 
 import '../../data/datasources/local/hive_database.dart';
@@ -355,8 +356,15 @@ class HiveOceanSyncDataStore implements OceanSyncDataStore {
 
   @override
   Future<void> upsertRecord(Record record) async {
-    await _database.recordsBox.put(record.id, RecordModel.fromEntity(record));
     final accountKey = await _accountApi?.currentAccountKey;
+    if (_ownershipService?.isVisible(
+            recordId: record.id, accountKey: accountKey) ??
+        true) {
+      record = record.copyWith(
+          audioUrl:
+              _database.recordsBox.get(record.id)?.audioUrl ?? record.audioUrl);
+    }
+    await _database.recordsBox.put(record.id, RecordModel.fromEntity(record));
     if (accountKey != null && accountKey.isNotEmpty) {
       await _ownershipService?.markAccount(record.id, accountKey);
     }
@@ -368,6 +376,7 @@ class HiveOceanSyncDataStore implements OceanSyncDataStore {
     if (ownership != null && ownership.isLocal(id)) {
       return;
     }
+    await VoiceWav.removeLocal(_database.recordsBox.get(id)?.audioUrl);
     await _database.recordsBox.delete(id);
     await _database.settingsBox.delete('$_deletedRecordPrefix$id');
     await _ownershipService?.clearOwner(id);

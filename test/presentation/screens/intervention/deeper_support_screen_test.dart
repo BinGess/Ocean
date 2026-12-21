@@ -96,7 +96,7 @@ void main() {
 
     await tester.tap(find.text('打开'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('内容由 AI 生成'), findsOneWidget);
+    expect(find.textContaining('仅供参考'), findsNothing);
     await tester.tap(find.text('完成'));
     await tester.pumpAndSettle();
 

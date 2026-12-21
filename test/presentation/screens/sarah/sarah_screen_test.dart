@@ -43,11 +43,12 @@ void main() {
     await tester.pumpWidget(_buildTestable(bloc));
     await tester.pump();
 
+    await tester.pumpAndSettle();
     expect(find.text('From Sarah'), findsOneWidget);
-    expect(find.text('Stay with you'), findsOneWidget);
-    expect(find.text('共 2 封信'), findsOneWidget);
-    expect(find.text('本周来信'), findsOneWidget);
-    expect(find.text('往期信件'), findsOneWidget);
+    expect(find.text('Stay with you'), findsNothing);
+    expect(find.byTooltip('关于 Sarah'), findsOneWidget);
+    expect(find.byTooltip('收起信件'), findsOneWidget);
+    expect(find.text('往期来信'), findsOneWidget);
     expect(
         find.byKey(const ValueKey('sarah-unread-dot-weekly')), findsOneWidget);
   });
@@ -78,8 +79,29 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.textContaining('内容由 AI 生成'), findsOneWidget);
+    expect(find.textContaining('仅供参考'), findsNothing);
     expect(bloc.events.whereType<SarahLetterRead>().single.letterId, 'weekly');
+  });
+
+  testWidgets(
+      'reduced motion opens an unread letter and permits immediate toggles',
+      (tester) async {
+    final bloc =
+        _FakeSarahBloc(SarahState(status: SarahStatus.success, letters: [
+      _letter(
+          id: 'unread',
+          type: LetterType.welcome,
+          createdAt: DateTime.now(),
+          content: '亲爱的朋友，\n\n欢迎来信。\n\nSarah'),
+    ]));
+    await tester.pumpWidget(_buildTestable(bloc, reduceMotion: true));
+    await tester.pumpAndSettle();
+    for (final tip in ['收起信件', '展开信件']) {
+      await tester.tap(find.byTooltip(tip));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    }
+    expect(find.byTooltip('收起信件'), findsOneWidget);
   });
 
   testWidgets('fits a compact mobile viewport without layout exceptions',
@@ -118,7 +140,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('From Sarah'), findsOneWidget);
-    expect(find.text('共 2 封信'), findsOneWidget);
+    expect(find.byTooltip('关于 Sarah'), findsOneWidget);
   });
 
   testWidgets('letter papers avoid hard drop shadows', (tester) async {
@@ -144,7 +166,7 @@ void main() {
     final letterPaperContainers = tester.widgetList<Container>(
       find.byWidgetPredicate((widget) {
         if (widget is! Container) return false;
-        if (widget.margin != const EdgeInsets.fromLTRB(28, 0, 28, 0)) {
+        if (widget.margin != const EdgeInsets.symmetric(horizontal: 20)) {
           return false;
         }
         final decoration = widget.decoration;
@@ -260,8 +282,12 @@ void main() {
   });
 }
 
-Widget _buildTestable(SarahBloc bloc) {
+Widget _buildTestable(SarahBloc bloc, {bool reduceMotion = false}) {
   return MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+      child: child!,
+    ),
     locale: const Locale('zh'),
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: const [

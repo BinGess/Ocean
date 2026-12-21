@@ -1,3 +1,5 @@
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
+import 'package:mindflow/core/services/review_prompt_service.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -30,11 +32,14 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
   @override
   void initState() {
     super.initState();
+    if (getIt.isRegistered<ReviewPromptService>()) {
+      getIt<ReviewPromptService>().paywalls++;
+    }
     _proService = getIt<ProSubscriptionService>();
 
     // 监听订阅状态变化（购买成功/失败/取消后自动更新 UI）
     _statusSubscription = _proService.statusStream.listen((isPro) {
-      if (!mounted) return;
+      if (!mounted || _restoring) return;
       final l10n = AppLocalizations.of(context)!;
       if (isPro) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -49,7 +54,6 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
       }
       setState(() {
         _purchasing = false;
-        _restoring = false;
       });
     });
 
@@ -71,6 +75,9 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
   void dispose() {
     _statusSubscription?.cancel();
     _priceSubscription?.cancel();
+    if (getIt.isRegistered<ReviewPromptService>()) {
+      getIt<ReviewPromptService>().paywalls--;
+    }
     super.dispose();
   }
 
@@ -80,246 +87,89 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
     final isPro = _proService.isPro;
 
     return Scaffold(
-      backgroundColor: AppColors.bgPrimary,
-      appBar: AppBar(
-        backgroundColor: AppColors.bgCard,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios,
-              size: 20, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          l10n.proMembership,
-          style: AppTypography.modalTitle,
-        ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            const SizedBox(height: 24),
-            _buildProBadge(l10n),
-            const SizedBox(height: 32),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: [
-                  _buildFeatureCard(
-                    icon: Icons.psychology_outlined,
-                    title: l10n.proFeatureDeepAnalysis,
-                    description: l10n.proFeatureDeepAnalysisDesc,
-                    color: AppColors.accent,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildFeatureCard(
-                    icon: Icons.upload_file,
-                    title: l10n.proFeatureExport,
-                    description: l10n.proFeatureExportDesc,
-                    color: const Color(0xFF9A7A52),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 40),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: isPro
-                  ? _buildAlreadyProBanner(l10n)
-                  : _buildSubscribeButton(l10n),
-            ),
-            const SizedBox(height: 16),
-            if (!isPro)
-              _restoring
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                              AppColors.textMuted),
-                        ),
-                      ),
-                    )
-                  : TextButton(
-                      onPressed: _handleRestore,
-                      child: Text(
-                        l10n.proRestorePurchase,
-                        style: AppTypography.pageMeta.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-            // 订阅说明（仅对未订阅用户展示自动续费说明）
-            if (!isPro)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                child: Text(
-                  l10n.proSubscriptionNote,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.chipLabel.copyWith(
-                    color: AppColors.textMuted,
-                    height: 1.6,
-                  ),
-                ),
-              ),
-            // 隐私政策 · 使用条款（所有用户始终可见）
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  GestureDetector(
-                    onTap: () => _openUrl(_privacyPolicyUrl),
-                    child: Text(
-                      l10n.proPrivacyPolicy,
-                      style: AppTypography.sectionSubtle.copyWith(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
+        backgroundColor: AppColors.bgPrimary,
+        appBar: journalBar(l10n.proMembership),
+        body: SingleChildScrollView(
+            child: SafeArea(
+                top: false,
+                child: Column(children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      '·',
-                      style: AppTypography.sectionSubtle.copyWith(
-                        fontSize: 12,
-                        color: AppColors.border,
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                      child: JournalGroup(children: [
+                        _benefit(
+                            Icons.psychology_outlined,
+                            l10n.proFeatureDeepAnalysis,
+                            l10n.proFeatureDeepAnalysisDesc),
+                        _benefit(Icons.mark_email_read_outlined, l10n.proReview,
+                            l10n.proReviewDesc),
+                        _benefit(Icons.upload_file, l10n.proFeatureExport,
+                            l10n.proFeatureExportDesc),
+                      ])),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: isPro
+                        ? _buildAlreadyProBanner(l10n)
+                        : _buildSubscribeButton(l10n),
+                  ),
+                  const SizedBox(height: 16),
+                  if (!isPro)
+                    _restoring
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                    AppColors.textMuted),
+                              ),
+                            ),
+                          )
+                        : TextButton(
+                            onPressed: _purchasing ? null : _handleRestore,
+                            child: Text(
+                              l10n.proRestorePurchase,
+                              style: AppTypography.pageMeta.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ),
+                  // 订阅说明（仅对未订阅用户展示自动续费说明）
+                  if (!isPro)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 32, vertical: 16),
+                      child: Text(
+                        l10n.proSubscriptionNote,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.menuFootnote,
                       ),
                     ),
-                  ),
-                  GestureDetector(
-                    onTap: () => _openUrl(_termsOfUseUrl),
-                    child: Text(
-                      l10n.proTermsOfUse,
-                      style: AppTypography.sectionSubtle.copyWith(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
+                  Wrap(alignment: WrapAlignment.center, children: [
+                    TextButton(
+                        onPressed: () => _openUrl(_privacyPolicyUrl),
+                        child: Text(l10n.proPrivacyPolicy)),
+                    TextButton(
+                        onPressed: () => _openUrl(_termsOfUseUrl),
+                        child: Text(l10n.proTermsOfUse)),
+                  ]),
+                  const SizedBox(height: 12),
+                ]))));
   }
 
-  Widget _buildProBadge(AppLocalizations l10n) {
-    return Column(
-      children: [
-        Container(
-          width: 88,
-          height: 88,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFD4B896), AppColors.accent],
-            ),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.accent.withValues(alpha: 0.3),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.workspace_premium,
-              color: Colors.white,
-              size: 44,
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          l10n.proPurchaseTitle,
-          style: AppTypography.pageTitle,
-        ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Text(
-            l10n.proPurchaseSubtitle,
-            textAlign: TextAlign.center,
-            style: AppTypography.bodySecondary.copyWith(
-              color: AppColors.textMuted,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _benefit(IconData icon, String title, String description) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        horizontalTitleGap: 14,
+        minLeadingWidth: 22,
+        leading: Icon(icon, size: 22, color: AppColors.primary),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: AppTypography.menuTitle),
+          const SizedBox(height: 4),
+          Text(description, style: AppTypography.menuSubtitle)
+        ]),
+      );
 
-  Widget _buildFeatureCard({
-    required IconData icon,
-    required String title,
-    required String description,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.bgCard,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: color, size: 26),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTypography.detailTitle,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  description,
-                  style: AppTypography.sectionSubtle.copyWith(
-                    color: AppColors.textMuted,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 订阅按钮 - 优先使用 App Store 返回的真实价格
   Widget _buildSubscribeButton(AppLocalizations l10n) {
     final plans = _proService.products;
     final selected = plans.where((p) => p.id == _selectedId).firstOrNull ??
@@ -345,34 +195,69 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
         : '${l10n.proSubscribeNow} — ${selected.price}/$unit';
     return Column(
       children: [
-        for (final plan in plans)
+        for (int i = 0; i < plans.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
           ListTile(
-            selected: plan == selected,
-            selectedColor: AppColors.accent,
-            leading: Icon(plan == selected
+            selected: plans[i] == selected,
+            selectedColor: AppColors.primaryDark,
+            selectedTileColor: AppColors.navPill.withValues(alpha: 0.65),
+            tileColor: AppColors.bgCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: plans[i] == selected
+                    ? AppColors.primary.withValues(alpha: 0.45)
+                    : AppColors.borderLight,
+                width: plans[i] == selected ? 1.2 : 0.6,
+              ),
+            ),
+            leading: Icon(plans[i] == selected
                 ? Icons.radio_button_checked
                 : Icons.radio_button_off),
-            title: Text(plan.id == ProSubscriptionService.yearlySubscriptionId
-                ? l10n.proYear
-                : l10n.proMonth),
-            trailing: Text(plan.price),
+            title: Text(
+              plans[i].id == ProSubscriptionService.yearlySubscriptionId
+                  ? l10n.proYear
+                  : l10n.proMonth,
+              style: AppTypography.menuTitle.copyWith(
+                color: plans[i] == selected
+                    ? AppColors.primaryDark
+                    : AppColors.warmInk,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: switch (_proService.trialFor(plans[i].id)) {
+              final trial? => Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    l10n.proTrial(trial.value, trial.unit.name),
+                    style: AppTypography.menuSubtitle,
+                  ),
+                ),
+              null => null,
+            },
+            trailing: Text(plans[i].price,
+                style: AppTypography.menuTitle
+                    .copyWith(fontWeight: FontWeight.w600)),
             onTap: _purchasing
                 ? null
-                : () => setState(() => _selectedId = plan.id),
+                : () => setState(() => _selectedId = plans[i].id),
           ),
+        ],
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
-          height: 54,
           child: ElevatedButton(
-            onPressed: (_purchasing || _priceLoading || selected == null)
-                ? null
-                : () => _handleSubscribe(selected.id),
+            onPressed:
+                (_purchasing || _restoring || _priceLoading || selected == null)
+                    ? null
+                    : () => _handleSubscribe(selected.id),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accent,
+              minimumSize: const Size(48, 52),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(28),
               ),
               elevation: 0,
             ),
@@ -411,10 +296,12 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
         children: [
           const Icon(Icons.check_circle, color: AppColors.accent, size: 22),
           const SizedBox(width: 8),
-          Text(
+          Flexible(
+              child: Text(
             l10n.proAlreadySubscribed,
-            style: AppTypography.actionLabel.copyWith(color: AppColors.accent),
-          ),
+            style: AppTypography.actionLabel
+                .copyWith(color: AppColors.proTextStrong),
+          )),
         ],
       ),
     );
@@ -450,9 +337,6 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
 
     await _proService.restorePurchases();
 
-    // 等待一小段时间让 purchaseStream 处理恢复结果
-    await Future.delayed(const Duration(seconds: 2));
-
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
 
@@ -462,7 +346,10 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.proRestoreNone)),
+        SnackBar(
+            content: Text(_proService.errorMessage == null
+                ? l10n.proRestoreNone
+                : l10n.proRestoreFailed)),
       );
     }
     setState(() => _restoring = false);

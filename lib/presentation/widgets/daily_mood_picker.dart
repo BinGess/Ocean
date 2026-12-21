@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_typography.dart';
 import '../../l10n/app_localizations.dart';
+import 'journal_ui.dart';
 
 /// 每日心情数据
 class DailyMood {
@@ -84,10 +86,8 @@ class DailyMoodPicker extends StatelessWidget {
     required BuildContext context,
     String? currentImagePath,
   }) {
-    return showModalBottomSheet<DailyMood>(
+    return showJournalBottomSheet<DailyMood>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => DailyMoodPicker(
         selectedImagePath: currentImagePath,
         onSelect: (mood) => Navigator.of(context).pop(mood),
@@ -121,10 +121,21 @@ class DailyMoodPicker extends StatelessWidget {
           return ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxSheetHeight),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-              decoration: const BoxDecoration(
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
+              decoration: BoxDecoration(
                 color: AppColors.bgCard,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(26)),
+                border: const Border(
+                  top: BorderSide(color: AppColors.borderLight, width: 0.8),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.textSecondary.withValues(alpha: 0.12),
+                    blurRadius: 24,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -222,19 +233,23 @@ class _MoodOptionTile extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
+          onTap: () {
+            AppHaptics.selection();
+            onTap();
+          },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: AppMotion.of(context, const Duration(milliseconds: 180)),
+            curve: AppMotion.curve,
             constraints: BoxConstraints(minHeight: minHeight),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
             decoration: BoxDecoration(
               color: isSelected
-                  ? mood.color.withValues(alpha: 0.15)
-                  : AppColors.bgInput,
+                  ? mood.color.withValues(alpha: 0.16)
+                  : AppColors.bgPrimary,
               borderRadius: BorderRadius.circular(16),
               border: isSelected
-                  ? Border.all(color: mood.color, width: 2)
-                  : Border.all(color: AppColors.borderLight),
+                  ? Border.all(color: AppColors.primary, width: 1.6)
+                  : Border.all(color: AppColors.borderLight, width: 0.8),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -247,9 +262,11 @@ class _MoodOptionTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.tagLabel.copyWith(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected ? mood.color : AppColors.textSecondary,
+                    color: isSelected
+                        ? AppColors.primaryDark
+                        : AppColors.textSecondary,
                   ),
                 ),
               ],

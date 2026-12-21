@@ -116,10 +116,12 @@ void main() {
     await tester.pumpWidget(_buildTestable(insightBloc: fakeInsightBloc));
     await tester.pump();
 
+    expect(find.text('本周回顾'), findsOneWidget);
+    expect(find.text('历史周报'), findsOneWidget);
     expect(find.byTooltip('编辑个人信息'), findsNothing);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(4));
 
-    await tester.tap(find.text('MindFlow 用户'));
+    await tester.tap(find.text('瞬记用户'));
     await tester.pumpAndSettle();
 
     expect(find.text('编辑个人信息'), findsOneWidget);
@@ -198,20 +200,14 @@ void main() {
     expect(find.text('设置测试页'), findsOneWidget);
   });
 
-  testWidgets('我的页本周概览缺省态保留概览骨架和引导信息', (tester) async {
+  testWidgets('我的页空态可进入回顾，不展示空指标', (tester) async {
     await tester.pumpWidget(_buildTestable(insightBloc: fakeInsightBloc));
     await tester.pump();
 
-    expect(find.text('本周概览'), findsOneWidget);
-    expect(find.text('记录数'), findsOneWidget);
-    expect(find.text('活跃天数'), findsOneWidget);
-    expect(find.text('高峰时段'), findsOneWidget);
-    expect(find.text('最密集日'), findsOneWidget);
-    expect(find.text('记录更多内容后，这里会出现本周概览'), findsOneWidget);
-    expect(
-      find.text('继续记录几次情绪后，会自动汇总记录数、活跃天数和高峰时段。'),
-      findsOneWidget,
-    );
+    expect(find.text('本周回顾'), findsOneWidget);
+    expect(find.text('记录数'), findsNothing);
+    expect(find.text('暂无'), findsNothing);
+    expect(find.text('历史周报'), findsOneWidget);
   });
 
   testWidgets('未登录时我的页顶部提供登录入口并跳转账号引导页', (tester) async {
@@ -233,11 +229,11 @@ void main() {
     final loginButton = tester.widget<TextButton>(loginButtonFinder);
     expect(
       loginButton.style?.backgroundColor?.resolve(<WidgetState>{}),
-      AppColors.accentLight,
+      AppColors.navPill,
     );
     expect(
       loginButton.style?.foregroundColor?.resolve(<WidgetState>{}),
-      AppColors.textSecondary,
+      AppColors.primaryDark,
     );
 
     await tester.tap(loginButtonFinder);

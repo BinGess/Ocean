@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindflow/core/constants/app_constants.dart';
+import 'package:mindflow/core/audio/voice_wav.dart';
 import 'package:mindflow/core/network/doubao_asr_client.dart';
 import 'package:mindflow/presentation/bloc/audio/audio_bloc.dart';
 import 'package:mindflow/presentation/bloc/audio/audio_event.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'package:mindflow/domain/repositories/audio_repository.dart';
 import 'package:mindflow/presentation/bloc/audio/audio_state.dart';
+import 'dart:io';
+import 'dart:typed_data';
 
 class _Auth extends Fake implements AIAuthService {
   @override
@@ -48,6 +51,25 @@ class _Asr extends Fake implements DoubaoASRClient {
 }
 
 void main() {
+  test(
+      'empty stream fallback accepts real PCM at 800ms, rejects missing and short files',
+      () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/voice.wav');
+    expect(await VoiceWav.canTranscribe(file.path), isFalse);
+    await file.writeAsBytes(VoiceWav.header(0));
+    expect(await VoiceWav.canTranscribe(file.path), isFalse);
+    final pcm = Uint8List(25600)..[42] = 180;
+    await file.writeAsBytes(pcm, mode: FileMode.append);
+    await VoiceWav.finish(file);
+    final bytes = await file.readAsBytes();
+    expect(bytes.length, 25644);
+    expect(
+        ByteData.sublistView(bytes).getUint32(40, Endian.little), pcm.length);
+    expect(VoiceWav.pcm(bytes), orderedEquals(pcm));
+    expect(await VoiceWav.canTranscribe(file.path), isTrue);
+  });
   test('only connect after consent and disconnect when revoked', () async {
     EnvConfig.initialize();
     final auth = _Auth();

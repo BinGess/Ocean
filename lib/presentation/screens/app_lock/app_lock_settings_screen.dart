@@ -2,10 +2,13 @@
 /// 用于管理应用锁的各项设置
 library;
 
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/services/app_lock_service.dart';
 import '../../../core/di/injection.dart';
+import '../../widgets/journal_ui.dart';
 import 'passcode_setup_screen.dart';
 
 class AppLockSettingsScreen extends StatefulWidget {
@@ -68,7 +71,9 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
         } else {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('密码错误')),
+              SnackBar(
+                  content:
+                      Text(AppLocalizations.resolve(context).lockIncorrect)),
             );
           }
         }
@@ -97,7 +102,7 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
     );
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('密码已更改')),
+        SnackBar(content: Text(AppLocalizations.resolve(context).lockChanged)),
       );
     }
   }
@@ -121,88 +126,83 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
     String passcode = '';
     bool hasError = false;
 
-    return showDialog<String>(
+    return showJournalBottomSheet<String>(
       context: context,
-      barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          backgroundColor: AppColors.bgPrimary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Text(
-            '验证密码',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          content: Column(
+      isDismissible: false,
+      enableDrag: false,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => JournalSheetSurface(
+          showHandle: false,
+          child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                '请输入密码以关闭应用锁',
-                style: TextStyle(
+              Text(
+                AppLocalizations.resolve(context).lockVerify,
+                textAlign: TextAlign.center,
+                style: AppTypography.modalTitle.copyWith(
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                AppLocalizations.resolve(context).lockDisableHint,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
                   fontSize: 14,
                   color: AppColors.textTertiary,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               TextField(
                 obscureText: true,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
                 autofocus: true,
                 decoration: InputDecoration(
-                  hintText: '输入密码',
+                  hintText: AppLocalizations.resolve(context).lockEnter,
                   counterText: '',
-                  errorText: hasError ? '密码错误' : null,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.borderLight),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.accent),
-                  ),
+                  errorText: hasError
+                      ? AppLocalizations.resolve(context).lockIncorrect
+                      : null,
                 ),
                 onChanged: (value) {
                   passcode = value;
                   if (hasError) {
-                    setState(() => hasError = false);
+                    setSheetState(() => hasError = false);
                   }
                 },
               ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(null),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        foregroundColor: AppColors.textMuted,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(AppLocalizations.resolve(context).cancel),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: JournalAction(
+                      AppLocalizations.resolve(context).confirm,
+                      onPressed: () {
+                        if (passcode.length >= 4) {
+                          AppHaptics.light();
+                          Navigator.of(sheetContext).pop(passcode);
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(null),
-              child: const Text(
-                '取消',
-                style: TextStyle(
-                  color: AppColors.textTertiary,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                if (passcode.length >= 4) {
-                  Navigator.of(context).pop(passcode);
-                }
-              },
-              child: const Text(
-                '确认',
-                style: TextStyle(
-                  color: AppColors.accent,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -212,25 +212,7 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
-      appBar: AppBar(
-        backgroundColor: AppColors.bgPrimary,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios,
-              size: 20, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text(
-          '应用锁',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: journalBar(AppLocalizations.resolve(context).appLock),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -257,13 +239,12 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
                   ),
                 ),
                 const SizedBox(width: 16),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    '开启应用锁后，每次打开瞬记都需要验证身份，保护您的隐私安全。',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textPrimary,
-                      height: 1.5,
+                    AppLocalizations.resolve(context).lockDescription,
+                    style: AppTypography.menuSubtitle.copyWith(
+                      color: AppColors.warmInk,
+                      height: 1.55,
                     ),
                   ),
                 ),
@@ -277,8 +258,8 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
             children: [
               _buildSwitchTile(
                 icon: Icons.lock_outline,
-                title: '启用应用锁',
-                subtitle: '使用密码保护应用',
+                title: AppLocalizations.resolve(context).lockEnable,
+                subtitle: AppLocalizations.resolve(context).lockUsePin,
                 value: _isEnabled,
                 onChanged: _toggleAppLock,
               ),
@@ -293,7 +274,7 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
                 // 更改密码
                 _buildTapTile(
                   icon: Icons.password,
-                  title: '更改密码',
+                  title: AppLocalizations.resolve(context).lockChange,
                   onTap: _changePasscode,
                 ),
                 const Divider(height: 1, indent: 56),
@@ -304,8 +285,10 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
                     icon: _biometricName.contains('Face')
                         ? Icons.face
                         : Icons.fingerprint,
-                    title: '使用 $_biometricName',
-                    subtitle: '快速解锁',
+                    title: Localizations.localeOf(context).languageCode == 'en'
+                        ? 'Use ${_biometricName.contains(RegExp(r"[一-龥]")) ? "biometrics" : _biometricName}'
+                        : '使用 $_biometricName',
+                    subtitle: AppLocalizations.resolve(context).lockFast,
                     value: _isBiometricEnabled,
                     onChanged: _toggleBiometric,
                   ),
@@ -314,13 +297,10 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
                 // 自动锁定时间
                 _buildTapTile(
                   icon: Icons.timer_outlined,
-                  title: '自动锁定',
+                  title: AppLocalizations.resolve(context).lockAuto,
                   trailing: Text(
-                    _autoLockDuration.label,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textTertiary,
-                    ),
+                    _durationLabel(context, _autoLockDuration),
+                    style: AppTypography.menuSubtitle,
                   ),
                   onTap: _selectAutoLockDuration,
                 ),
@@ -335,15 +315,9 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
   Widget _buildSettingCard({required List<Widget> children}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: AppColors.bgCard,
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLg),
+        border: Border.all(color: AppColors.borderLight, width: 0.6),
       ),
       child: Column(
         children: children,
@@ -382,27 +356,22 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTypography.menuTitle,
                 ),
-                if (subtitle != null)
+                if (subtitle != null) ...[
+                  const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textTertiary,
-                    ),
+                    style: AppTypography.menuSubtitle,
                   ),
+                ],
               ],
             ),
           ),
           Switch.adaptive(
             value: value,
             onChanged: onChanged,
-            activeThumbColor: AppColors.accent,
-            activeTrackColor: AppColors.accentLight,
+            activeTrackColor: AppColors.primary,
           ),
         ],
       ),
@@ -489,11 +458,11 @@ class _AutoLockDurationPicker extends StatelessWidget {
           ),
 
           // 标题
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Text(
-              '自动锁定时间',
-              style: TextStyle(
+              AppLocalizations.resolve(context).lockTimeout,
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
@@ -514,7 +483,7 @@ class _AutoLockDurationPicker extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        duration.label,
+                        _durationLabel(context, duration),
                         style: TextStyle(
                           fontSize: 16,
                           color: isSelected
@@ -544,3 +513,12 @@ class _AutoLockDurationPicker extends StatelessWidget {
     );
   }
 }
+
+String _durationLabel(BuildContext context, AutoLockDuration d) => Localizations
+                .localeOf(context)
+            .languageCode !=
+        'en'
+    ? d.label
+    : d.seconds == 0
+        ? 'Immediately'
+        : 'After ${d.seconds ~/ 60} ${d.seconds == 60 ? "minute" : "minutes"}';

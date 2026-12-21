@@ -29,71 +29,37 @@ class PasscodeNumpad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // 第一行：1 2 3
-        _buildRow(['1', '2', '3']),
-        const SizedBox(height: 16),
-        // 第二行：4 5 6
-        _buildRow(['4', '5', '6']),
-        const SizedBox(height: 16),
-        // 第三行：7 8 9
-        _buildRow(['7', '8', '9']),
-        const SizedBox(height: 16),
-        // 第四行：生物识别/空 0 删除
-        _buildBottomRow(),
-      ],
-    );
-  }
-
-  Widget _buildRow(List<String> digits) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: digits.map((digit) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _NumpadButton(
-            digit: digit,
-            onPressed: () => onDigitPressed(digit),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildBottomRow() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // 左侧：生物识别或空白
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: onBiometricPressed != null
-              ? _NumpadIconButton(
-                  icon: biometricIcon ?? Icons.fingerprint,
-                  onPressed: onBiometricPressed!,
-                )
-              : const SizedBox(width: 72, height: 72),
-        ),
-        // 中间：0
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _NumpadButton(
-            digit: '0',
-            onPressed: () => onDigitPressed('0'),
-          ),
-        ),
-        // 右侧：删除
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _NumpadIconButton(
-            icon: Icons.backspace_outlined,
-            onPressed: onDeletePressed,
-          ),
-        ),
-      ],
-    );
+    return Center(
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 312),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final row in [
+                ['1', '2', '3'],
+                ['4', '5', '6'],
+                ['7', '8', '9'],
+                ['bio', '0', 'delete']
+              ]) ...[
+                if (row.first != '1') const SizedBox(height: 12),
+                Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      for (final key in row)
+                        Flexible(
+                            child: switch (key) {
+                          'bio' => onBiometricPressed == null
+                              ? const SizedBox.square(dimension: 72)
+                              : _NumpadIconButton(
+                                  icon: biometricIcon ?? Icons.fingerprint,
+                                  onPressed: onBiometricPressed!),
+                          'delete' => _NumpadIconButton(
+                              icon: Icons.backspace_outlined,
+                              onPressed: onDeletePressed),
+                          _ => _NumpadButton(
+                              digit: key, onPressed: () => onDigitPressed(key)),
+                        }),
+                    ]),
+              ],
+            ])));
   }
 }
 
@@ -139,9 +105,7 @@ class _NumpadButtonState extends State<_NumpadButton> {
         width: 72,
         height: 72,
         decoration: BoxDecoration(
-          color: _isPressed
-              ? AppColors.borderLight
-              : AppColors.accentLight,
+          color: _isPressed ? AppColors.borderLight : AppColors.accentLight,
           shape: BoxShape.circle,
           boxShadow: _isPressed
               ? []
@@ -219,12 +183,24 @@ class _NumpadIconButtonState extends State<_NumpadIconButton> {
           child: Icon(
             widget.icon,
             size: 28,
-            color: _isPressed
-                ? AppColors.textSecondary
-                : AppColors.textTertiary,
+            color:
+                _isPressed ? AppColors.textSecondary : AppColors.textTertiary,
           ),
         ),
       ),
     );
   }
+}
+
+/// Preserve vertical spacers when the viewport is tall; allow the complete
+/// keypad and error text to scroll into reach on short screens.
+class PasscodeViewport extends StatelessWidget {
+  const PasscodeViewport({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+      builder: (_, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(child: child))));
 }
