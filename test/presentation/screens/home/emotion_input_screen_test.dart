@@ -182,7 +182,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('仅供参考'), findsNothing);
+    expect(find.textContaining('仅供参考'), findsOneWidget);
     expect(find.text('行动建议'), findsOneWidget);
 
     await tester.tap(

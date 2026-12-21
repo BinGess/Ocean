@@ -22,6 +22,7 @@ import '../../widgets/delete_confirmation_dialog.dart';
 import '../../widgets/ai_auth_dialog.dart';
 import '../../widgets/record_date_time_picker.dart';
 import '../../widgets/nvc_analyzing_modal.dart';
+import '../../widgets/ai_notice.dart';
 import '../../widgets/analysis/analysis_widgets.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/services/ai_auth_service.dart';
@@ -429,6 +430,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       else
         ..._buildProfessionalTab(nvc),
       PatternChips(current: _buildDraftRecord().copyWith(nvc: nvc)),
+      const AiNotice(),
     ];
   }
 

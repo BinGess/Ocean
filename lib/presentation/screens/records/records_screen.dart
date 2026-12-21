@@ -25,6 +25,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../bloc/record/record_bloc.dart';
 import '../../bloc/record/record_state.dart';
 import '../../bloc/record/record_event.dart';
+import '../../widgets/ai_notice.dart';
 import '../../widgets/nvc_confirmation_modal.dart';
 import '../../widgets/daily_mood_picker.dart';
 import '../record_detail/record_detail_screen.dart';
@@ -718,6 +719,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
                         AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
                     child:
                         Text(summaryText, style: AppTypography.recordsSummary)),
+              if (dailySummary != null)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      AppSpacing.lg - AppSpacing.xs, 0, AppSpacing.lg - AppSpacing.xs, AppSpacing.sm),
+                  child: AiNotice(),
+                ),
             ])));
   }
 

@@ -22,6 +22,7 @@ import 'core/services/ocean_record_ownership_service.dart';
 import 'core/services/push_notification_service.dart';
 import 'l10n/app_localizations.dart';
 import 'presentation/bloc/audio/audio_bloc.dart';
+import 'presentation/bloc/audio/audio_state.dart';
 import 'presentation/bloc/record/record_bloc.dart';
 import 'presentation/bloc/insight/insight_bloc.dart';
 import 'presentation/bloc/sarah/sarah_bloc.dart';
@@ -501,6 +502,7 @@ class _MainNavigationState extends State<MainNavigation> {
   // 四个主要页面
   late final List<Widget> _screens;
   StreamSubscription<PushNotificationTapEvent>? _notificationTapSub;
+  StreamSubscription<AudioState>? _audioPendingSub;
 
   @override
   void initState() {
@@ -521,7 +523,16 @@ class _MainNavigationState extends State<MainNavigation> {
     ];
 
     final push = getIt<PushNotificationService>();
+    final audioBloc = context.read<AudioBloc>();
     _notificationTapSub = push.onNotificationTap.listen((_) => _openPending());
+    _audioPendingSub = audioBloc.stream.listen((audio) {
+      if (!audio.isRecording &&
+          !audio.isProcessing &&
+          !audioBloc.isConnecting &&
+          push.pending != null) {
+        _openPending();
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPending());
   }
 
@@ -546,7 +557,6 @@ class _MainNavigationState extends State<MainNavigation> {
     final service = getIt<PushNotificationService>();
     final event = service.pending;
     if (event == null) return;
-    service.pending = null;
     final audio = context.read<AudioBloc>().state;
     if (audio.isRecording ||
         audio.isProcessing ||
@@ -554,6 +564,7 @@ class _MainNavigationState extends State<MainNavigation> {
         _openingVoice) {
       return;
     }
+    service.pending = null;
     if (event.type == PushNotificationType.sarahLetter) {
       Navigator.of(context).popUntil((r) => r.isFirst);
       _openSarah();
@@ -575,6 +586,7 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   void dispose() {
     _notificationTapSub?.cancel();
+    _audioPendingSub?.cancel();
     super.dispose();
   }
 

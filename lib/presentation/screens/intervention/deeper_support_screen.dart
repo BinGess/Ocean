@@ -1,3 +1,4 @@
+import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'package:mindflow/core/services/review_prompt_service.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'package:mindflow/presentation/widgets/ai_auth_dialog.dart';
@@ -724,7 +725,10 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
   Widget _buildAnalysisBody() {
     if (_loadingAgent) return _buildLoadingState();
     if (_agentError != null) return _buildErrorState();
-    return _isStructured ? _buildStructuredBody() : _buildClassicBody();
+    return Column(children: [
+      _isStructured ? _buildStructuredBody() : _buildClassicBody(),
+      const AiNotice(),
+    ]);
   }
 
   Widget _buildLoadingState() {

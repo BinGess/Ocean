@@ -6,8 +6,18 @@ class AiNotice extends StatelessWidget {
   const AiNotice({super.key});
   @override
   Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xs, AppSpacing.sm, AppSpacing.xs, 0),
-      child: Text(AppLocalizations.of(context)!.aiNotice,
-          style: AppTypography.menuFootnote));
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xs, AppSpacing.md, AppSpacing.xs, AppSpacing.xs),
+        child: Text(
+          (AppLocalizations.of(context) ??
+                  AppLocalizations(const Locale('zh')))
+              .aiNotice,
+          style: AppTypography.menuFootnote.copyWith(
+            fontSize: 12,
+            height: 1.45,
+            letterSpacing: 0,
+            color: AppColors.textTertiary.withValues(alpha: 0.78),
+          ),
+        ),
+      );
 }

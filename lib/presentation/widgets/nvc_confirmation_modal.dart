@@ -11,6 +11,7 @@ import '../../core/theme/app_typography.dart';
 import '../../domain/entities/deep_analysis_result.dart';
 import '../../domain/entities/nvc_analysis.dart';
 import '../../domain/entities/record.dart';
+import 'ai_notice.dart';
 import 'analysis/analysis_widgets.dart';
 import 'delete_confirmation_dialog.dart';
 import 'record_date_time_picker.dart';
@@ -609,6 +610,9 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                           recommendedType: recommendedType,
                           hasProAccess: hasProAccess,
                         ),
+                      const SizedBox(height: 8),
+                      const AiNotice(),
+                      const SizedBox(height: 16),
                     ],
                   ),
                 ),

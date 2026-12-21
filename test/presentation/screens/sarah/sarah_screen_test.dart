@@ -79,7 +79,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.textContaining('仅供参考'), findsNothing);
+    expect(find.textContaining('仅供参考'), findsOneWidget);
     expect(bloc.events.whereType<SarahLetterRead>().single.letterId, 'weekly');
   });
 

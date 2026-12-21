@@ -65,7 +65,7 @@ void main() {
       expect(find.text('下班途中'), findsOneWidget);
       expect(find.text('想要休息', findRichText: true), findsOneWidget);
       expect(find.text('散步'), findsOneWidget);
-      expect(find.textContaining('仅供参考'), findsNothing);
+      expect(find.textContaining('仅供参考'), findsOneWidget);
     }
   });
 

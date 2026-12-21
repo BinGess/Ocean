@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ai_notice.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../domain/entities/insight_report.dart';
 import '../../../l10n/app_localizations.dart';
@@ -110,6 +111,8 @@ class ReportBody extends StatelessWidget {
                           Text(suggestion.content, style: body),
                         ],
                       ],
+                      const SizedBox(height: 8),
+                      const AiNotice(),
                     ]))));
   }
 }

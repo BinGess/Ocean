@@ -1,4 +1,5 @@
 import 'package:mindflow/l10n/app_localizations.dart';
+import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'dart:async';
 
@@ -389,7 +390,7 @@ class _LetterBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
+    final text = ShaderMask(
       shaderCallback: (bounds) {
         if (expanded) {
           return const LinearGradient(
@@ -417,6 +418,14 @@ class _LetterBody extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!expanded) return text;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        text,
+        const AiNotice(),
+      ],
     );
   }
 }
