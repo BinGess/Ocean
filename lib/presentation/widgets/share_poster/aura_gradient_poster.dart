@@ -2,6 +2,7 @@
 /// 柔和的弥散光斑渐变，搭配磨砂玻璃效果
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -57,18 +58,18 @@ class AuraGradientPoster extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // 日期时间
-                      _buildDateTime(colorScheme),
+                      _buildDateTime(context, colorScheme),
 
                       const Spacer(flex: 2),
 
                       // 主要情绪词（磨砂玻璃卡片）
-                      _buildMainEmotionCard(colorScheme),
+                      _buildMainEmotionCard(context, colorScheme),
 
                       const SizedBox(height: 20),
 
                       // NVC 连接桥梁
                       if (data.mainFeeling != null && data.mainNeed != null)
-                        _buildBridge(colorScheme),
+                        _buildBridge(context, colorScheme),
 
                       const Spacer(flex: 3),
 
@@ -79,7 +80,7 @@ class AuraGradientPoster extends StatelessWidget {
                       const SizedBox(height: 16),
 
                       // 品牌信息
-                      _buildBranding(colorScheme),
+                      _buildBranding(context, colorScheme),
                     ],
                   ),
                 ))),
@@ -169,9 +170,9 @@ class AuraGradientPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildDateTime(PosterColorScheme colorScheme) {
-    final dateFormat = DateFormat('M月d日');
-    final weekday = _getWeekdayName(data.dateTime.weekday);
+  Widget _buildDateTime(BuildContext context, PosterColorScheme colorScheme) {
+    final dateFormat = DateFormat(JournalCopy.of(context).text("M月d日"));
+    final weekday = _getWeekdayName(context, data.dateTime.weekday);
     final timeFormat = DateFormat('HH:mm');
 
     return Row(
@@ -196,8 +197,9 @@ class AuraGradientPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildMainEmotionCard(PosterColorScheme colorScheme) {
-    final mainFeeling = data.mainFeeling ?? '觉察';
+  Widget _buildMainEmotionCard(
+      BuildContext context, PosterColorScheme colorScheme) {
+    final mainFeeling = data.mainFeeling ?? JournalCopy.of(context).text("觉察");
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
@@ -217,7 +219,7 @@ class AuraGradientPoster extends StatelessWidget {
           child: Column(
             children: [
               Text(
-                '此刻的感受',
+                JournalCopy.of(context).text("此刻的感受"),
                 style: TextStyle(
                   fontSize: 12,
                   color: colorScheme.textSecondary,
@@ -270,13 +272,13 @@ class AuraGradientPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildBridge(PosterColorScheme colorScheme) {
+  Widget _buildBridge(BuildContext context, PosterColorScheme colorScheme) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         children: [
           Text(
-            '因为',
+            JournalCopy.of(context).text("因为"),
             style: TextStyle(
               fontSize: 12,
               color: colorScheme.textSecondary,
@@ -308,7 +310,7 @@ class AuraGradientPoster extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Text(
-                  '渴望${data.mainNeed}',
+                  JournalCopy.of(context).text("渴望{0}", [data.mainNeed]),
                   style: TextStyle(
                     fontSize: 13,
                     color: colorScheme.textPrimary,
@@ -363,7 +365,7 @@ class AuraGradientPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildBranding(PosterColorScheme colorScheme) {
+  Widget _buildBranding(BuildContext context, PosterColorScheme colorScheme) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -378,7 +380,7 @@ class AuraGradientPoster extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  '瞬',
+                  JournalCopy.of(context).text("瞬"),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -389,7 +391,7 @@ class AuraGradientPoster extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '瞬记',
+              JournalCopy.of(context).text("瞬记"),
               style: TextStyle(
                 fontSize: 13,
                 color: colorScheme.textSecondary,
@@ -399,7 +401,7 @@ class AuraGradientPoster extends StatelessWidget {
           ],
         ),
         Text(
-          '看见情绪的纹理',
+          JournalCopy.of(context).text("看见情绪的纹理"),
           style: TextStyle(
             fontSize: 11,
             color: colorScheme.textSecondary.withValues(alpha: 0.7),
@@ -410,8 +412,16 @@ class AuraGradientPoster extends StatelessWidget {
     );
   }
 
-  String _getWeekdayName(int weekday) {
-    const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  String _getWeekdayName(BuildContext context, int weekday) {
+    final days = [
+      JournalCopy.of(context).text("周一"),
+      JournalCopy.of(context).text("周二"),
+      JournalCopy.of(context).text("周三"),
+      JournalCopy.of(context).text("周四"),
+      JournalCopy.of(context).text("周五"),
+      JournalCopy.of(context).text("周六"),
+      JournalCopy.of(context).text("周日")
+    ];
     return days[weekday - 1];
   }
 }

@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_typography.dart';
@@ -35,10 +36,26 @@ class _MoodSelectionModalState extends State<MoodSelectionModal> {
 
   // 预定义情绪列表
   final List<String> _moods = [
-    '开心', '兴奋', '感激', '平静', '放松',
-    '焦虑', '担心', '害怕', '紧张', '压力',
-    '生气', '愤怒', '烦躁', '委屈', '挫败',
-    '悲伤', '失望', '孤独', '疲惫', '无聊',
+    '开心',
+    '兴奋',
+    '感激',
+    '平静',
+    '放松',
+    '焦虑',
+    '担心',
+    '害怕',
+    '紧张',
+    '压力',
+    '生气',
+    '愤怒',
+    '烦躁',
+    '委屈',
+    '挫败',
+    '悲伤',
+    '失望',
+    '孤独',
+    '疲惫',
+    '无聊',
   ];
 
   @override
@@ -58,7 +75,8 @@ class _MoodSelectionModalState extends State<MoodSelectionModal> {
           _selectedMoods.add(mood);
         } else {
           AppHaptics.light();
-          showJournalSnackBar(context, '最多选择 3 个情绪');
+          showJournalSnackBar(
+              context, JournalCopy.of(context).text("最多选择 3 个情绪"));
         }
       }
     });
@@ -79,7 +97,7 @@ class _MoodSelectionModalState extends State<MoodSelectionModal> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '选择情绪',
+                  JournalCopy.of(context).text("选择情绪"),
                   style: AppTypography.modalTitle.copyWith(
                     color: AppColors.primaryDark,
                   ),
@@ -93,13 +111,13 @@ class _MoodSelectionModalState extends State<MoodSelectionModal> {
                     foregroundColor: AppColors.primary,
                     textStyle: AppTypography.actionLabel,
                   ),
-                  child: const Text('确定'),
+                  child: Text(JournalCopy.of(context).text("确定")),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            const Text(
-              '你现在的感受是什么？（最多选 3 个）',
+            Text(
+              JournalCopy.of(context).text("你现在的感受是什么？（最多选 3 个）"),
               style: AppTypography.sectionSubtle,
             ),
             const SizedBox(height: 16),
@@ -111,7 +129,7 @@ class _MoodSelectionModalState extends State<MoodSelectionModal> {
                   children: _moods.map((mood) {
                     final isSelected = _selectedMoods.contains(mood);
                     return FilterChip(
-                      label: Text(mood),
+                      label: Text(JournalCopy.of(context).text(mood)),
                       selected: isSelected,
                       onSelected: (_) => _toggleMood(mood),
                       backgroundColor: AppColors.bgPrimary,

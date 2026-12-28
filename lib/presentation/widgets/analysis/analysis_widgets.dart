@@ -4,6 +4,7 @@
 /// 三处入口的视觉与交互一致。
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -242,7 +243,7 @@ class AnalysisMethodRow extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              '为此刻推荐',
+                              JournalCopy.of(context).text("为此刻推荐"),
                               style: AppTypography.menuBadge.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -421,7 +422,7 @@ class NVCInfoCard extends StatelessWidget {
               if (onEdit != null)
                 Semantics(
                   button: true,
-                  label: '编辑$title',
+                  label: JournalCopy.of(context).text("编辑{0}", [title]),
                   child: InkResponse(
                     onTap: onEdit,
                     radius: 22,

@@ -1,4 +1,5 @@
 import 'dart:ui';
+import '../../l10n/supported_languages.dart';
 import 'package:injectable/injectable.dart';
 import '../../data/datasources/local/hive_database.dart';
 
@@ -11,10 +12,7 @@ class LocaleService {
   static const String _localeKey = 'app_locale';
 
   // 支持的语言列表
-  static const List<Locale> supportedLocales = [
-    Locale('zh'), // 中文
-    Locale('en'), // 英文
-  ];
+  static const supportedLocales = appLocales;
 
   LocaleService(this._database);
 
@@ -25,7 +23,7 @@ class LocaleService {
     if (localeCode == null || localeCode.isEmpty) {
       return null; // 跟随系统
     }
-    return Locale(localeCode);
+    return appLanguageNames.containsKey(localeCode) ? Locale(localeCode) : null;
   }
 
   /// 保存语言设置
@@ -46,18 +44,7 @@ class LocaleService {
       return savedLocale;
     }
 
-    // 获取系统语言
-    final systemLocale = PlatformDispatcher.instance.locale;
-
-    // 检查是否支持系统语言
-    for (final supported in supportedLocales) {
-      if (supported.languageCode == systemLocale.languageCode) {
-        return supported;
-      }
-    }
-
-    // 默认返回中文
-    return const Locale('zh');
+    return resolveAppLocale(PlatformDispatcher.instance.locales);
   }
 
   /// 检查是否为跟随系统设置

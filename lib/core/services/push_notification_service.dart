@@ -84,6 +84,22 @@ class PushNotificationService {
     }
   }
 
+  /// Replaces an existing reminder without requesting notification permission.
+  Future<void> refreshReminderLanguage(
+      int hour, int minute, String body) async {
+    if (!await enabled()) return;
+    try {
+      await _channel.invokeMethod<bool>('schedule', {
+        'enabled': true,
+        'hour': hour,
+        'minute': minute,
+        'body': body,
+      });
+    } on PlatformException catch (error) {
+      debugPrint('Could not refresh the reminder language: ${error.code}');
+    }
+  }
+
   Future<void> init() async {
     _channel.setMethodCallHandler(_handleNativeCall);
     try {

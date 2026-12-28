@@ -21,6 +21,7 @@ import 'core/services/ocean_account_service.dart';
 import 'core/services/ocean_record_ownership_service.dart';
 import 'core/services/push_notification_service.dart';
 import 'l10n/app_localizations.dart';
+import 'l10n/supported_languages.dart';
 import 'presentation/bloc/audio/audio_bloc.dart';
 import 'presentation/bloc/audio/audio_state.dart';
 import 'presentation/bloc/record/record_bloc.dart';
@@ -87,7 +88,8 @@ class MindFlowApp extends StatelessWidget {
             theme: AppTheme.lightTheme,
             themeMode: ThemeMode.light,
             // 本地化配置
-            locale: localeState.effectiveLocale,
+            locale: localeState.savedLocale,
+            localeListResolutionCallback: resolveAppLocale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: const [
               AppLocalizations.delegate,
@@ -113,6 +115,30 @@ class AppEntryPoint extends StatefulWidget {
 
 class _AppEntryPointState extends State<AppEntryPoint>
     with WidgetsBindingObserver {
+  String? _reminderLanguage;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final strings = AppLocalizations.of(context);
+    if (strings == null || _reminderLanguage == strings.locale.languageCode) {
+      return;
+    }
+    _reminderLanguage = strings.locale.languageCode;
+    if (!getIt.isRegistered<PushNotificationService>() ||
+        !getIt.isRegistered<HiveDatabase>()) {
+      return;
+    }
+    final box = getIt<HiveDatabase>().settingsBox;
+    if (box.get('daily_record_reminder_enabled') == true) {
+      unawaited(getIt<PushNotificationService>().refreshReminderLanguage(
+        box.get('daily_record_reminder_hour', defaultValue: 21) as int,
+        box.get('daily_record_reminder_minute', defaultValue: 0) as int,
+        strings.reminderPrompt,
+      ));
+    }
+  }
+
   bool _showSplash = true;
   bool _showAccountEntry = false;
   bool _showOnboarding = false;

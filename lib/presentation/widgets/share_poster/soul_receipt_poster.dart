@@ -2,6 +2,7 @@
 /// 像便利店小票或博物馆门票的复古设计
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/poster_colors.dart';
@@ -20,9 +21,8 @@ class SoulReceiptPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lightScheme = PosterColors.getSchemeForEmotions(data.emotions);
-    final colorScheme = isDarkMode
-        ? PosterColors.getDarkScheme(lightScheme)
-        : lightScheme;
+    final colorScheme =
+        isDarkMode ? PosterColors.getDarkScheme(lightScheme) : lightScheme;
 
     return Container(
       width: 340,
@@ -49,14 +49,14 @@ class SoulReceiptPoster extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 头部：标题和日期
-                _buildHeader(colorScheme),
+                _buildHeader(context, colorScheme),
 
                 const SizedBox(height: 16),
                 _buildDashedDivider(colorScheme),
                 const SizedBox(height: 16),
 
                 // 主体：情绪词（大字号）
-                _buildMainEmotion(colorScheme),
+                _buildMainEmotion(context, colorScheme),
 
                 const SizedBox(height: 20),
                 _buildDashedDivider(colorScheme),
@@ -64,7 +64,7 @@ class SoulReceiptPoster extends StatelessWidget {
 
                 // NVC 分析部分
                 if (data.observation != null || data.feelings != null) ...[
-                  _buildNVCSection(colorScheme),
+                  _buildNVCSection(context, colorScheme),
                   const SizedBox(height: 16),
                   _buildDashedDivider(colorScheme),
                   const SizedBox(height: 16),
@@ -72,7 +72,7 @@ class SoulReceiptPoster extends StatelessWidget {
 
                 // 需要部分
                 if (data.mainNeed != null) ...[
-                  _buildNeedsSection(colorScheme),
+                  _buildNeedsSection(context, colorScheme),
                   const SizedBox(height: 16),
                   _buildDashedDivider(colorScheme),
                   const SizedBox(height: 16),
@@ -80,14 +80,14 @@ class SoulReceiptPoster extends StatelessWidget {
 
                 // AI 洞察
                 if (data.insight != null) ...[
-                  _buildInsightSection(colorScheme),
+                  _buildInsightSection(context, colorScheme),
                   const SizedBox(height: 16),
                   _buildDashedDivider(colorScheme),
                   const SizedBox(height: 16),
                 ],
 
                 // 底部：品牌信息
-                _buildFooter(colorScheme),
+                _buildFooter(context, colorScheme),
               ],
             ),
           ),
@@ -99,7 +99,8 @@ class SoulReceiptPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildZigzagEdge(PosterColorScheme colorScheme, {required bool isTop}) {
+  Widget _buildZigzagEdge(PosterColorScheme colorScheme,
+      {required bool isTop}) {
     return SizedBox(
       height: 12,
       child: CustomPaint(
@@ -112,17 +113,17 @@ class SoulReceiptPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(PosterColorScheme colorScheme) {
+  Widget _buildHeader(BuildContext context, PosterColorScheme colorScheme) {
     final dateFormat = DateFormat('yyyy.MM.dd');
     final timeFormat = DateFormat('HH:mm');
-    final weekday = _getWeekdayName(data.dateTime.weekday);
+    final weekday = _getWeekdayName(context, data.dateTime.weekday);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 标题
         Text(
-          '瞬 记',
+          JournalCopy.of(context).text("瞬 记"),
           style: TextStyle(
             fontFamily: 'serif',
             fontSize: 20,
@@ -176,14 +177,15 @@ class SoulReceiptPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildMainEmotion(PosterColorScheme colorScheme) {
-    final mainFeeling = data.mainFeeling ?? '觉察';
+  Widget _buildMainEmotion(
+      BuildContext context, PosterColorScheme colorScheme) {
+    final mainFeeling = data.mainFeeling ?? JournalCopy.of(context).text("觉察");
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '# 此刻感受',
+          JournalCopy.of(context).text("# 此刻感受"),
           style: TextStyle(
             fontFamily: 'monospace',
             fontSize: 11,
@@ -209,26 +211,30 @@ class SoulReceiptPoster extends StatelessWidget {
             spacing: 12,
             runSpacing: 8,
             alignment: WrapAlignment.center,
-            children: data.emotions.skip(1).take(3).map((e) => Text(
-              e,
-              style: TextStyle(
-                fontFamily: 'serif',
-                fontSize: 14,
-                color: colorScheme.textSecondary,
-              ),
-            )).toList(),
+            children: data.emotions
+                .skip(1)
+                .take(3)
+                .map((e) => Text(
+                      e,
+                      style: TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 14,
+                        color: colorScheme.textSecondary,
+                      ),
+                    ))
+                .toList(),
           ),
         ],
       ],
     );
   }
 
-  Widget _buildNVCSection(PosterColorScheme colorScheme) {
+  Widget _buildNVCSection(BuildContext context, PosterColorScheme colorScheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '# 观察',
+          JournalCopy.of(context).text("# 观察"),
           style: TextStyle(
             fontFamily: 'monospace',
             fontSize: 11,
@@ -251,12 +257,13 @@ class SoulReceiptPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildNeedsSection(PosterColorScheme colorScheme) {
+  Widget _buildNeedsSection(
+      BuildContext context, PosterColorScheme colorScheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '# 内在需要',
+          JournalCopy.of(context).text("# 内在需要"),
           style: TextStyle(
             fontFamily: 'monospace',
             fontSize: 11,
@@ -305,12 +312,13 @@ class SoulReceiptPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildInsightSection(PosterColorScheme colorScheme) {
+  Widget _buildInsightSection(
+      BuildContext context, PosterColorScheme colorScheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '# AI 建议',
+          JournalCopy.of(context).text("# AI 建议"),
           style: TextStyle(
             fontFamily: 'monospace',
             fontSize: 11,
@@ -339,7 +347,7 @@ class SoulReceiptPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildFooter(PosterColorScheme colorScheme) {
+  Widget _buildFooter(BuildContext context, PosterColorScheme colorScheme) {
     return Column(
       children: [
         // 条形码装饰
@@ -347,16 +355,18 @@ class SoulReceiptPoster extends StatelessWidget {
           height: 30,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(30, (i) => Container(
-              width: i % 3 == 0 ? 3 : 2,
-              margin: const EdgeInsets.symmetric(horizontal: 1),
-              color: colorScheme.textSecondary.withValues(alpha: 0.3),
-            )),
+            children: List.generate(
+                30,
+                (i) => Container(
+                      width: i % 3 == 0 ? 3 : 2,
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      color: colorScheme.textSecondary.withValues(alpha: 0.3),
+                    )),
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          '「 瞬记 · 看见情绪的纹理 」',
+          JournalCopy.of(context).text("「 瞬记 · 看见情绪的纹理 」"),
           style: TextStyle(
             fontSize: 10,
             color: colorScheme.textSecondary,
@@ -369,18 +379,29 @@ class SoulReceiptPoster extends StatelessWidget {
 
   Widget _buildDashedDivider(PosterColorScheme colorScheme) {
     return Row(
-      children: List.generate(40, (i) => Expanded(
-        child: Container(
-          height: 1,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          color: i % 2 == 0 ? colorScheme.cardBorder : Colors.transparent,
-        ),
-      )),
+      children: List.generate(
+          40,
+          (i) => Expanded(
+                child: Container(
+                  height: 1,
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  color:
+                      i % 2 == 0 ? colorScheme.cardBorder : Colors.transparent,
+                ),
+              )),
     );
   }
 
-  String _getWeekdayName(int weekday) {
-    const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  String _getWeekdayName(BuildContext context, int weekday) {
+    final days = [
+      JournalCopy.of(context).text("周一"),
+      JournalCopy.of(context).text("周二"),
+      JournalCopy.of(context).text("周三"),
+      JournalCopy.of(context).text("周四"),
+      JournalCopy.of(context).text("周五"),
+      JournalCopy.of(context).text("周六"),
+      JournalCopy.of(context).text("周日")
+    ];
     return days[weekday - 1];
   }
 }

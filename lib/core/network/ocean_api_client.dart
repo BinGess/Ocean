@@ -204,6 +204,7 @@ class OceanApiClient
   OceanApiClient({
     required this.tokenStore,
     this.onSessionExpired,
+    String Function()? preferredLanguage,
     Dio? dio,
     String? baseUrl,
   }) : _dio = dio ??
@@ -214,6 +215,12 @@ class OceanApiClient
                 receiveTimeout: AppConstants.apiTimeout,
               ),
             ) {
+    if (preferredLanguage != null) {
+      _dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+        options.headers['Accept-Language'] = preferredLanguage();
+        handler.next(options);
+      }));
+    }
     final resolvedBaseUrl = baseUrl ?? _dio.options.baseUrl;
     if (_dio.options.baseUrl.isEmpty) {
       _dio.options.baseUrl = resolvedBaseUrl.isNotEmpty

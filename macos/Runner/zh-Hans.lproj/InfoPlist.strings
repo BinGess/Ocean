@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "瞬记";
+"CFBundleName" = "瞬记";
+"NSMicrophoneUsageDescription" = "使用麦克风来记录语音日记。";
+"NSSpeechRecognitionUsageDescription" = "使用语音识别将录音转换为文字。";
+"NSFaceIDUsageDescription" = "使用面容 ID 解锁应用，保护你的日记。";

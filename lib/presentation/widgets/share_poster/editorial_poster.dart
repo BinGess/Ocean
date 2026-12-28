@@ -2,6 +2,7 @@
 /// 极简排版，大字号对比，严格网格系统
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/poster_colors.dart';
@@ -20,9 +21,8 @@ class EditorialPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lightScheme = PosterColors.getSchemeForEmotions(data.emotions);
-    final colorScheme = isDarkMode
-        ? PosterColors.getDarkScheme(lightScheme)
-        : lightScheme;
+    final colorScheme =
+        isDarkMode ? PosterColors.getDarkScheme(lightScheme) : lightScheme;
 
     return Container(
       width: 340,
@@ -49,7 +49,7 @@ class EditorialPoster extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 顶部：期刊风格的头部
-                _buildMagazineHeader(colorScheme),
+                _buildMagazineHeader(context, colorScheme),
 
                 const SizedBox(height: 24),
 
@@ -63,11 +63,11 @@ class EditorialPoster extends StatelessWidget {
 
                 // 主体：超大情绪词
                 Expanded(
-                  child: _buildMainContent(colorScheme),
+                  child: _buildMainContent(context, colorScheme),
                 ),
 
                 // 底部信息
-                _buildFooter(colorScheme),
+                _buildFooter(context, colorScheme),
               ],
             ),
           ),
@@ -86,7 +86,8 @@ class EditorialPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildMagazineHeader(PosterColorScheme colorScheme) {
+  Widget _buildMagazineHeader(
+      BuildContext context, PosterColorScheme colorScheme) {
     final dateFormat = DateFormat('yyyy');
     final monthDay = DateFormat('MM.dd');
 
@@ -98,7 +99,7 @@ class EditorialPoster extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '瞬记',
+              JournalCopy.of(context).text("瞬记"),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -144,8 +145,9 @@ class EditorialPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildMainContent(PosterColorScheme colorScheme) {
-    final mainFeeling = data.mainFeeling ?? '觉察';
+  Widget _buildMainContent(
+      BuildContext context, PosterColorScheme colorScheme) {
+    final mainFeeling = data.mainFeeling ?? JournalCopy.of(context).text("觉察");
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,8 +203,7 @@ class EditorialPoster extends StatelessWidget {
         ],
 
         // AI 洞察
-        if (data.insight != null)
-          _buildInsightBlock(colorScheme),
+        if (data.insight != null) _buildInsightBlock(colorScheme),
 
         const Spacer(),
       ],
@@ -298,8 +299,8 @@ class EditorialPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildFooter(PosterColorScheme colorScheme) {
-    final weekday = _getWeekdayName(data.dateTime.weekday);
+  Widget _buildFooter(BuildContext context, PosterColorScheme colorScheme) {
+    final weekday = _getWeekdayName(context, data.dateTime.weekday);
     final timeFormat = DateFormat('HH:mm');
 
     return Column(
@@ -320,7 +321,7 @@ class EditorialPoster extends StatelessWidget {
               ),
             ),
             Text(
-              '看见情绪的纹理',
+              JournalCopy.of(context).text("看见情绪的纹理"),
               style: TextStyle(
                 fontSize: 10,
                 color: colorScheme.textSecondary,
@@ -333,8 +334,16 @@ class EditorialPoster extends StatelessWidget {
     );
   }
 
-  String _getWeekdayName(int weekday) {
-    const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  String _getWeekdayName(BuildContext context, int weekday) {
+    final days = [
+      JournalCopy.of(context).text("周一"),
+      JournalCopy.of(context).text("周二"),
+      JournalCopy.of(context).text("周三"),
+      JournalCopy.of(context).text("周四"),
+      JournalCopy.of(context).text("周五"),
+      JournalCopy.of(context).text("周六"),
+      JournalCopy.of(context).text("周日")
+    ];
     return days[weekday - 1];
   }
 }

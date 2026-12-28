@@ -2,6 +2,7 @@
 /// 用于验证用户身份后进入应用
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -174,7 +175,9 @@ class _LockScreenState extends State<LockScreen> {
         if (mounted) {
           setState(() {
             _hasError = true;
-            _errorMessage = _isLockedOut ? '尝试次数过多，请稍后重试' : '密码错误';
+            _errorMessage = _isLockedOut
+                ? JournalCopy.of(context).text("尝试次数过多，请稍后重试")
+                : JournalCopy.of(context).text("密码错误");
             _passcode = '';
           });
         }
@@ -188,7 +191,8 @@ class _LockScreenState extends State<LockScreen> {
     if (_isLockedOut || !mounted) return;
 
     try {
-      final success = await _appLockService.authenticateWithBiometrics();
+      final success = await _appLockService.authenticateWithBiometrics(
+          language: Localizations.localeOf(context).languageCode);
       if (success && mounted) {
         _appLockService.clearBackgroundTime();
         widget.onUnlocked();
@@ -206,17 +210,17 @@ class _LockScreenState extends State<LockScreen> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(
+            const Icon(
               Icons.warning_amber_rounded,
               color: AppColors.danger,
               size: 28,
             ),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Text(
-              '忘记密码？',
-              style: TextStyle(
+              JournalCopy.of(context).text("忘记密码？"),
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
@@ -224,11 +228,10 @@ class _LockScreenState extends State<LockScreen> {
             ),
           ],
         ),
-        content: const Text(
-          '为了保障您的隐私安全，瞬记不存储您的密码，因此无法找回。\n\n'
-          '若必须重置，您需要卸载并重新安装 App。\n\n'
-          '⚠️ 警告：此操作将删除所有未备份的本地日记。',
-          style: TextStyle(
+        content: Text(
+          JournalCopy.of(context).text(
+              "为了保障您的隐私安全，瞬记不存储您的密码，因此无法找回。\n\n若必须重置，您需要卸载并重新安装 App。\n\n⚠️ 警告：此操作将删除所有未备份的本地日记。"),
+          style: const TextStyle(
             fontSize: 15,
             color: AppColors.textSecondary,
             height: 1.6,
@@ -237,9 +240,9 @@ class _LockScreenState extends State<LockScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              '取消',
-              style: TextStyle(
+            child: Text(
+              JournalCopy.of(context).text("取消"),
+              style: const TextStyle(
                 color: AppColors.textTertiary,
                 fontSize: 15,
               ),
@@ -247,9 +250,9 @@ class _LockScreenState extends State<LockScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              '我已知晓',
-              style: TextStyle(
+            child: Text(
+              JournalCopy.of(context).text("我已知晓"),
+              style: const TextStyle(
                 color: AppColors.danger,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -294,9 +297,9 @@ class _LockScreenState extends State<LockScreen> {
             const SizedBox(height: 24),
 
             // 标题
-            const Text(
-              '瞬记',
-              style: TextStyle(
+            Text(
+              JournalCopy.of(context).text("瞬记"),
+              style: const TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
@@ -307,13 +310,12 @@ class _LockScreenState extends State<LockScreen> {
             // 副标题
             Text(
               _isLockedOut
-                  ? '请在 ${_formatLockoutTime(_lockoutSeconds)} 后重试'
-                  : '请输入密码解锁',
+                  ? JournalCopy.of(context)
+                      .text("请在 {0} 后重试", [_formatLockoutTime(_lockoutSeconds)])
+                  : JournalCopy.of(context).text("请输入密码解锁"),
               style: TextStyle(
                 fontSize: 15,
-                color: _isLockedOut
-                    ? AppColors.danger
-                    : AppColors.textTertiary,
+                color: _isLockedOut ? AppColors.danger : AppColors.textTertiary,
               ),
             ),
             const SizedBox(height: 40),
@@ -362,9 +364,9 @@ class _LockScreenState extends State<LockScreen> {
             // 忘记密码
             TextButton(
               onPressed: _showForgotPasswordDialog,
-              child: const Text(
-                '忘记密码？',
-                style: TextStyle(
+              child: Text(
+                JournalCopy.of(context).text("忘记密码？"),
+                style: const TextStyle(
                   fontSize: 14,
                   color: AppColors.textTertiary,
                 ),

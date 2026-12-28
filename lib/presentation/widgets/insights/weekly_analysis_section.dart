@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import '../../../domain/usecases/build_recurring_pattern_usecase.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
@@ -23,8 +24,10 @@ class _WeeklyAnalysisSectionState extends State<WeeklyAnalysisSection> {
     final stats = {
       t.entryCount: a.totalRecords.toString(),
       t.daysActive: a.activeDays.toString(),
-      if (a.peakTimeBucket != null) t.peakSlot: a.peakTimeBucket!,
-      if (a.busiestWeekday != null) t.peakDay: a.busiestWeekday!,
+      if (a.peakTimeBucket != null)
+        t.peakSlot: JournalCopy.of(context).text(a.peakTimeBucket!),
+      if (a.busiestWeekday != null)
+        t.peakDay: JournalCopy.of(context).text(a.busiestWeekday!),
     };
     final options = {
       if (a.topMoods.isNotEmpty) TagKind.mood: t.topFeelings,
@@ -60,7 +63,8 @@ class _WeeklyAnalysisSectionState extends State<WeeklyAnalysisSection> {
           if (a.changesSummary.isNotEmpty) ...[
             const SizedBox(height: 12),
             for (final change in a.changesSummary.take(2))
-              Text(change, style: AppTypography.bodySecondary),
+              Text(_localizedChange(JournalCopy.of(context), change),
+                  style: AppTypography.bodySecondary),
           ],
           if (kind != null) ...[
             const Divider(height: 32, color: AppColors.divider),
@@ -88,12 +92,14 @@ class _TagRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh' ||
         AppLocalizations.of(context) == null;
+    final copy = JournalCopy.of(context);
+    final local = zh || copy.language == 'ja' || copy.language == 'ko';
     final delta = item.vsLastWeek;
     final detail = [
       if (item.avgIntensity != null)
-        '${zh ? "强度" : "Intensity"} ${item.avgIntensity!.toStringAsFixed(1)}',
+        '${local ? copy.text("强度") : "Intensity"} ${item.avgIntensity!.toStringAsFixed(1)}',
       if (delta != null && delta != 0)
-        '${zh ? "较上周" : "vs last week"} ${delta > 0 ? "+" : ""}$delta',
+        '${local ? copy.text("较上周") : "vs last week"} ${delta > 0 ? "+" : ""}$delta',
     ].join(' · ');
     final fraction =
         item.percentage.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
@@ -113,7 +119,7 @@ class _TagRow extends StatelessWidget {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                        Text(item.label,
+                        Text(copy.text(item.label),
                             style: AppTypography.bodyPrimary
                                 .copyWith(fontWeight: FontWeight.w600)),
                         if (detail.isNotEmpty) ...[
@@ -122,10 +128,24 @@ class _TagRow extends StatelessWidget {
                         ],
                       ])),
                   const SizedBox(width: 8),
-                  Text('${item.count}${zh ? " 次" : ""} · $fraction%',
+                  Text(
+                      '${item.count}${zh ? " 次" : local ? copy.text("次数") : ""} · $fraction%',
                       style: AppTypography.bodySecondary),
                   const Icon(Icons.chevron_right_rounded,
                       size: 18, color: AppColors.textMuted),
                 ]))));
   }
+}
+
+// Cached summaries keep the language-neutral counts and original tag identity.
+// Translate only sentences emitted by BuildWeeklyAnalysisUseCase.
+String _localizedChange(JournalCopy copy, String source) {
+  if (copy.language != 'ja' && copy.language != 'ko') return source;
+  final count = RegExp(r'^本周记录数较上周(增加|减少) (\d+) 条$').firstMatch(source);
+  if (count != null) return copy.text('本周记录数较上周${count[1]} {0} 条', [count[2]]);
+  final tag = RegExp(r'^“(.+)”比上周(多|少)出现 (\d+) 次$').firstMatch(source);
+  if (tag != null) {
+    return copy.text('“{0}”比上周${tag[2]}出现 {1} 次', [copy.text(tag[1]!), tag[3]]);
+  }
+  return source;
 }

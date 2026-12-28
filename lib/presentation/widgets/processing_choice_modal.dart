@@ -1,5 +1,6 @@
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:mindflow/l10n/journal_copy.dart';
 import '../../domain/entities/record.dart';
 import '../../core/theme/app_typography.dart';
 import '../../l10n/app_localizations.dart';
@@ -92,8 +93,8 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.transcriptionErrorMessage ??
-                l10n.processingManualInputRequired,
+            JournalCopy.of(context).text(widget.transcriptionErrorMessage ??
+                l10n.processingManualInputRequired),
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -187,7 +188,8 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  widget.transcriptionErrorMessage!,
+                                  JournalCopy.of(context)
+                                      .text(widget.transcriptionErrorMessage!),
                                   style: AppTypography.modalCaption.copyWith(
                                     color: AppColors.dangerDeep,
                                     height: 1.4,

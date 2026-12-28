@@ -19,6 +19,10 @@ String formatRecordDateTime(
   final hour = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
   final minute = local.minute.toString().padLeft(2, '0');
 
+  if (languageCode == 'ja') return '$month月$day日 · $hour24:$minute';
+  if (languageCode == 'ko') {
+    return '$month월 $day일 · ${hour24 < 12 ? '오전' : '오후'} $hour:$minute';
+  }
   if (languageCode == 'en') {
     final period = local.hour < 12 ? 'AM' : 'PM';
     return '${_englishMonthName(month)} $day · $hour:$minute $period';

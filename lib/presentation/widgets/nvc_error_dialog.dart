@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_motion.dart';
@@ -64,7 +65,7 @@ class NVCErrorDialog extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              '可以先保存文本\n稍后再进行 NVC 分析',
+              JournalCopy.of(context).text("可以先保存文本\n稍后再进行 NVC 分析"),
               textAlign: TextAlign.center,
               style: AppTypography.modalBody.copyWith(
                 fontSize: 15,
@@ -75,7 +76,7 @@ class NVCErrorDialog extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: JournalAction(
-                '立即重试',
+                JournalCopy.of(context).text("立即重试"),
                 onPressed: () {
                   AppHaptics.light();
                   onRetry();
@@ -86,7 +87,7 @@ class NVCErrorDialog extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: JournalAction(
-                '先保存文本',
+                JournalCopy.of(context).text("先保存文本"),
                 secondary: true,
                 onPressed: () {
                   AppHaptics.selection();

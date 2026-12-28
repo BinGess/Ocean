@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -70,70 +71,88 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
       setState(() => _status = message);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _status = '操作失败：${_formatError(error)}');
+      setState(() => _status =
+          JournalCopy.of(context).text("操作失败：{0}", [_formatError(error)]));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _register() async {
+    final copy = JournalCopy.of(context);
     final validation = _validateCredentials();
     if (validation != null) {
       setState(() => _status = validation);
       return;
     }
-    await _run('正在注册、迁移本地数据并恢复服务端数据...', () async {
+    await _run(copy.text("正在注册、迁移本地数据并恢复服务端数据..."), () async {
       await _accountService.register(
         email: _emailController.text.trim(),
         password: _passwordController.text,
         nickname: _nicknameController.text.trim(),
       );
-      return '注册成功，本地数据已迁移到服务端。';
+      return copy.text("注册成功，本地数据已迁移到服务端。");
     });
   }
 
   Future<void> _login() async {
+    final copy = JournalCopy.of(context);
     final validation = _validateCredentials();
     if (validation != null) {
       setState(() => _status = validation);
       return;
     }
-    await _run('正在登录、迁移本地数据并恢复服务端数据...', () async {
+    await _run(copy.text("正在登录、迁移本地数据并恢复服务端数据..."), () async {
       await _accountService.login(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
-      return '登录成功，本地数据已迁移到服务端。';
+      return copy.text("登录成功，本地数据已迁移到服务端。");
     });
   }
 
   Future<void> _pushAllLocalData() async {
-    await _run('正在上传本地数据...', () async {
+    final copy = JournalCopy.of(context);
+    await _run(copy.text("正在上传本地数据..."), () async {
       final result = await _syncService.pushAllLocalData();
-      return '上传完成：接受 ${result.accepted} 项，忽略 ${result.ignored} 项。';
+      return copy
+          .text("上传完成：接受 {0} 项，忽略 {1} 项。", [result.accepted, result.ignored]);
     });
   }
 
   Future<void> _restoreSnapshot() async {
-    await _run('正在从服务端恢复数据...', () async {
+    final copy = JournalCopy.of(context);
+    await _run(copy.text("正在从服务端恢复数据..."), () async {
       final result = await _syncService.restoreSnapshot();
       _refreshService.notifyChanged();
-      return '恢复完成：写入 ${result.totalChanged} 项，其中记录 ${result.recordsChanged} 条，日总结 ${result.dailySummariesChanged} 条，报告 ${result.insightReportsChanged} 份。';
+      return copy.text("恢复完成：写入 {0} 项，其中记录 {1} 条，日总结 {2} 条，报告 {3} 份。", [
+        result.totalChanged,
+        result.recordsChanged,
+        result.dailySummariesChanged,
+        result.insightReportsChanged
+      ]);
     });
   }
 
   Future<void> _pullChanges() async {
-    await _run('正在拉取增量变更...', () async {
+    final copy = JournalCopy.of(context);
+    await _run(copy.text("正在拉取增量变更..."), () async {
       final result = await _syncService.pullChanges();
       _refreshService.notifyChanged();
-      return '拉取完成：更新 ${result.totalChanged} 项，其中记录 ${result.recordsChanged} 条，日总结 ${result.dailySummariesChanged} 条，报告 ${result.insightReportsChanged} 份。';
+      return copy.text("拉取完成：更新 {0} 项，其中记录 {1} 条，日总结 {2} 条，报告 {3} 份。", [
+        result.totalChanged,
+        result.recordsChanged,
+        result.dailySummariesChanged,
+        result.insightReportsChanged
+      ]);
     });
   }
 
   Future<void> _logout() async {
-    await _run('正在退出登录...', () async {
+    final copy = JournalCopy.of(context);
+    await _run(copy.text("正在退出登录..."), () async {
       await _accountService.logout();
-      return '已退出登录。';
+      return copy.text("已退出登录。");
     });
   }
 
@@ -145,8 +164,12 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
   }
 
   String _formatError(Object error) {
-    if (error is OceanApiException) return error.displayMessage;
-    if (error is OceanAuthException) return error.message;
+    if (error is OceanApiException) {
+      return JournalCopy.of(context).text(error.displayMessage);
+    }
+    if (error is OceanAuthException) {
+      return JournalCopy.of(context).text(error.message);
+    }
     return error.toString();
   }
 
@@ -155,7 +178,7 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
       appBar: AppBar(
-        title: const Text('账号同步'),
+        title: Text(JournalCopy.of(context).text("账号同步")),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -183,7 +206,10 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _signedIn ? '已登录：${_email ?? 'Ocean 账号'}' : '登录 Ocean 账号',
+            _signedIn
+                ? JournalCopy.of(context).text("已登录：{0}",
+                    [_email ?? JournalCopy.of(context).text('Ocean 账号')])
+                : JournalCopy.of(context).text("登录 Ocean 账号"),
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -193,14 +219,14 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
           const SizedBox(height: 14),
           _Input(
             controller: _emailController,
-            label: '邮箱',
+            label: JournalCopy.of(context).text("邮箱"),
             keyboardType: TextInputType.emailAddress,
             enabled: !_loading,
           ),
           const SizedBox(height: 12),
           _Input(
             controller: _passwordController,
-            label: '密码（至少 8 位）',
+            label: JournalCopy.of(context).text("密码（至少 8 位）"),
             obscureText: true,
             enabled: !_loading,
           ),
@@ -208,14 +234,14 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
             const SizedBox(height: 12),
             _Input(
               controller: _nicknameController,
-              label: '昵称（注册时可选）',
+              label: JournalCopy.of(context).text("昵称（注册时可选）"),
               enabled: !_loading,
             ),
           ],
           const SizedBox(height: 16),
           if (_signedIn)
             _PrimaryButton(
-              label: '退出登录',
+              label: JournalCopy.of(context).text("退出登录"),
               icon: Icons.logout,
               loading: _loading,
               onPressed: _logout,
@@ -225,7 +251,7 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
               children: [
                 Expanded(
                   child: _PrimaryButton(
-                    label: '登录',
+                    label: JournalCopy.of(context).text("登录"),
                     icon: Icons.login,
                     loading: _loading,
                     onPressed: _login,
@@ -234,7 +260,7 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _SecondaryButton(
-                    label: '注册',
+                    label: JournalCopy.of(context).text("注册"),
                     loading: _loading,
                     onPressed: _register,
                   ),
@@ -251,9 +277,9 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '数据同步',
-            style: TextStyle(
+          Text(
+            JournalCopy.of(context).text("数据同步"),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -261,20 +287,20 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
           ),
           const SizedBox(height: 14),
           _PrimaryButton(
-            label: '上传本地数据',
+            label: JournalCopy.of(context).text("上传本地数据"),
             icon: Icons.cloud_upload_outlined,
             loading: _loading,
             onPressed: _pushAllLocalData,
           ),
           const SizedBox(height: 10),
           _SecondaryButton(
-            label: '从服务端恢复完整快照',
+            label: JournalCopy.of(context).text("从服务端恢复完整快照"),
             loading: _loading,
             onPressed: _restoreSnapshot,
           ),
           const SizedBox(height: 10),
           _SecondaryButton(
-            label: '拉取增量变更',
+            label: JournalCopy.of(context).text("拉取增量变更"),
             loading: _loading,
             onPressed: _pullChanges,
           ),

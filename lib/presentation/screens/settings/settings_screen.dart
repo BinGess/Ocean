@@ -1,3 +1,4 @@
+import '../../../l10n/supported_languages.dart';
 import '../../widgets/record_date_time_picker.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:mindflow/core/services/push_notification_service.dart';
@@ -279,14 +280,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 语言设置项
   Widget _buildLanguageItem(BuildContext context, AppLocalizations l10n) {
     return BlocBuilder<LocaleBloc, LocaleState>(builder: (context, state) {
-      String currentLanguage;
-      if (state.isFollowingSystem) {
-        currentLanguage = l10n.languageSystem;
-      } else if (state.effectiveLocale.languageCode == 'en') {
-        currentLanguage = l10n.languageEnglish;
-      } else {
-        currentLanguage = l10n.languageChinese;
-      }
+      final currentLanguage = state.isFollowingSystem
+          ? l10n.languageSystem
+          : appLanguageNames[state.savedLocale?.languageCode]!;
 
       return JournalRow(
           icon: Icons.language_rounded,
@@ -312,18 +308,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           label: l10n.languageSystem,
           selected: currentState.isFollowingSystem,
         ),
-        JournalActionOption<String>(
-          value: 'zh',
-          label: l10n.languageChinese,
-          selected: !currentState.isFollowingSystem &&
-              currentState.effectiveLocale.languageCode == 'zh',
-        ),
-        JournalActionOption<String>(
-          value: 'en',
-          label: l10n.languageEnglish,
-          selected: !currentState.isFollowingSystem &&
-              currentState.effectiveLocale.languageCode == 'en',
-        ),
+        for (final option in appLanguageNames.entries)
+          JournalActionOption<String>(
+            value: option.key,
+            label: option.value,
+            selected: currentState.savedLocale?.languageCode == option.key,
+          ),
       ],
     );
 

@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:mindflow/core/audio/voice_wav.dart';
 import 'dart:math' as math;
@@ -432,7 +433,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
         audioState.errorMessage != null &&
         audioState.errorMessage != _lastAudioError) {
       _lastAudioError = audioState.errorMessage;
-      _showHint(audioState.errorMessage!,
+      _showHint(JournalCopy.of(context).text(audioState.errorMessage!),
           icon: Icons.error_outline, iconColor: AppColors.danger);
     }
   }
@@ -523,8 +524,11 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
       }
       if (_isSubmittingRecord) {
         setState(() => _isSubmittingRecord = false);
-        _showHint(recordState.errorMessage ?? _l10n.saveFailedRetry,
-            icon: Icons.error_outline, iconColor: AppColors.danger);
+        _showHint(
+            JournalCopy.of(context)
+                .text(recordState.errorMessage ?? _l10n.saveFailedRetry),
+            icon: Icons.error_outline,
+            iconColor: AppColors.danger);
       }
       return;
     }
@@ -720,7 +724,8 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
                             ),
                             // 书写区
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(22, 14, 20, 34),
+                              padding:
+                                  const EdgeInsets.fromLTRB(22, 14, 20, 34),
                               child: TextField(
                                 controller: _textController,
                                 focusNode: _focusNode,
@@ -781,8 +786,8 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
                                       ),
                                       child: Text(
                                         '$charCount',
-                                        style: AppTypography.recordsMeta
-                                            .copyWith(
+                                        style:
+                                            AppTypography.recordsMeta.copyWith(
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
@@ -804,8 +809,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
                                         child: const Padding(
                                           padding: EdgeInsets.all(6),
                                           child: Icon(
-                                            Icons
-                                                .keyboard_hide_rounded,
+                                            Icons.keyboard_hide_rounded,
                                             size: 16,
                                             color: AppColors.textSecondary,
                                           ),
@@ -923,9 +927,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
             child: Icon(
               Icons.mic_none_rounded,
               size: 23,
-              color: isBusy
-                  ? AppColors.textTertiary
-                  : AppColors.primaryDark,
+              color: isBusy ? AppColors.textTertiary : AppColors.primaryDark,
             ),
           ),
         ),
@@ -1101,7 +1103,8 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
           (0.62 +
               0.38 *
                   (0.5 +
-                      0.5 * math.sin(_wavePhase * 1.45 + i * 0.68) *
+                      0.5 *
+                          math.sin(_wavePhase * 1.45 + i * 0.68) *
                           math.cos(_wavePhase * 0.72 - i * 0.35)));
 
       final desired =
@@ -1189,7 +1192,8 @@ class _VoiceBarsPainter extends CustomPainter {
       final distRatio = ((i - center).abs() / center).clamp(0.0, 1.0);
 
       // 中心以深湖蓝为主，外缘轻柔过渡到暖湖灰/暖陶微韵
-      final baseColor = Color.lerp(primaryColor, accentColor, distRatio * 0.35)!;
+      final baseColor =
+          Color.lerp(primaryColor, accentColor, distRatio * 0.35)!;
       final alpha = (0.36 + 0.58 * level) * (1.0 - distRatio * 0.25);
       paint.color = baseColor.withValues(alpha: alpha.clamp(0.18, 0.94));
 

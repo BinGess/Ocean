@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 
@@ -60,9 +61,9 @@ class SplashScreen extends StatelessWidget {
                 const SizedBox(height: 32),
 
                 // App 名称
-                const Text(
-                  '瞬记',
-                  style: TextStyle(
+                Text(
+                  JournalCopy.of(context).text("瞬记"),
+                  style: const TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w600,
                     color: AppColors.warmInk,
@@ -73,9 +74,9 @@ class SplashScreen extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 // Slogan
-                const Text(
-                  '记录感受，让情绪流淌',
-                  style: TextStyle(
+                Text(
+                  JournalCopy.of(context).text("记录感受，让情绪流淌"),
+                  style: const TextStyle(
                     fontSize: 16,
                     color: AppColors.textTertiary,
                     letterSpacing: 0.6,

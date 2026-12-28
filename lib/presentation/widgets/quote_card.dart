@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/entities/quote.dart';
@@ -46,16 +47,19 @@ class _QuoteCardState extends State<QuoteCard>
             QuoteCategory.nvc: 'NVC',
           }
         : {
-            QuoteCategory.mindfulness: '正念',
-            QuoteCategory.selfCompassion: '自我同情',
-            QuoteCategory.stoicism: '斯多葛派',
+            QuoteCategory.mindfulness: JournalCopy(languageCode).text("正念"),
+            QuoteCategory.selfCompassion:
+                JournalCopy(languageCode).text("自我同情"),
+            QuoteCategory.stoicism: JournalCopy(languageCode).text("斯多葛派"),
             QuoteCategory.nvc: 'NVC',
           };
     return labels[category]!;
   }
 
   String _hintText(String languageCode) {
-    return languageCode == 'en' ? 'Tap to switch' : '点击文案切换 →';
+    return languageCode == 'en'
+        ? 'Tap to switch'
+        : JournalCopy(languageCode).text("点击文案切换 →");
   }
 
   @override
@@ -100,7 +104,7 @@ class _QuoteCardState extends State<QuoteCard>
               ),
             ),
             Text(
-              widget.quote.author,
+              JournalCopy(languageCode).text(widget.quote.author),
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,

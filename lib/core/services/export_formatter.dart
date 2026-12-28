@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:convert';
 
 import '../../domain/entities/record.dart';
@@ -10,7 +11,8 @@ enum ExportFormat { json, csv, markdown }
 
 /// 导出数据格式化器
 class ExportFormatter {
-  const ExportFormatter._();
+  const ExportFormatter(this.copy);
+  final JournalCopy copy;
 
   // ─── JSON ───────────────────────────────────────────
 
@@ -42,12 +44,12 @@ class ExportFormatter {
   /// UTF-8 BOM，确保 Excel / WPS 正确识别中文
   static const _bom = '\uFEFF';
 
-  static String recordsToCsv(List<Record> records) {
+  String recordsToCsv(List<Record> records) {
     final buf = StringBuffer();
     buf.write(_bom);
     buf.writeln(
-      '日期,时间,类型,标题,内容,时长(秒),情绪标签,需求标签,'
-      'NVC·观察,NVC·感受,NVC·需求,NVC·请求,NVC·洞察',
+      copy.text(
+          "日期,时间,类型,标题,内容,时长(秒),情绪标签,需求标签,NVC·观察,NVC·感受,NVC·需求,NVC·请求,NVC·洞察"),
     );
     for (final r in records) {
       buf.writeln([
@@ -69,11 +71,11 @@ class ExportFormatter {
     return buf.toString();
   }
 
-  static String insightsToCsv(List<InsightReportCache> caches) {
+  String insightsToCsv(List<InsightReportCache> caches) {
     final buf = StringBuffer();
     buf.write(_bom);
     buf.writeln(
-      '周范围,报告日期,情绪概览,高频情境,模式假设,行动建议,记录数',
+      copy.text("周范围,报告日期,情绪概览,高频情境,模式假设,行动建议,记录数"),
     );
     for (final c in caches) {
       final r = c.report;
@@ -98,11 +100,12 @@ class ExportFormatter {
 
   // ─── Markdown ───────────────────────────────────────
 
-  static String recordsToMarkdown(List<Record> records) {
+  String recordsToMarkdown(List<Record> records) {
     final buf = StringBuffer();
-    buf.writeln('# 瞬记 · 记录导出');
+    buf.writeln(copy.text("# 瞬记 · 记录导出"));
     buf.writeln();
-    buf.writeln('> 导出时间：${_friendlyDate(DateTime.now())}　共 ${records.length} 条记录');
+    buf.writeln(copy.text("> 导出时间：{0}　共 {1} 条记录",
+        [_friendlyDate(DateTime.now()), records.length]));
     buf.writeln();
 
     _writeRecordStats(buf, records);
@@ -111,7 +114,7 @@ class ExportFormatter {
 
     final grouped = _groupRecordsByDate(records);
     for (final entry in grouped.entries) {
-      buf.writeln('## ${entry.key}（${entry.value.length} 条）');
+      buf.writeln(copy.text("## {0}（{1} 条）", [entry.key, entry.value.length]));
       buf.writeln();
       for (final r in entry.value) {
         _writeRecordMarkdown(buf, r);
@@ -120,11 +123,12 @@ class ExportFormatter {
     return buf.toString();
   }
 
-  static String insightsToMarkdown(List<InsightReportCache> caches) {
+  String insightsToMarkdown(List<InsightReportCache> caches) {
     final buf = StringBuffer();
-    buf.writeln('# 瞬记 · 洞察报告导出');
+    buf.writeln(copy.text("# 瞬记 · 洞察报告导出"));
     buf.writeln();
-    buf.writeln('> 导出时间：${_friendlyDate(DateTime.now())}　共 ${caches.length} 份报告');
+    buf.writeln(copy.text("> 导出时间：{0}　共 {1} 份报告",
+        [_friendlyDate(DateTime.now()), caches.length]));
     buf.writeln();
     buf.writeln('---');
     buf.writeln();
@@ -137,7 +141,7 @@ class ExportFormatter {
 
   // ─── Combined export ────────────────────────────────
 
-  static String combinedExport({
+  String combinedExport({
     required List<Record> records,
     required List<InsightReportCache> insights,
     required ExportFormat format,
@@ -164,16 +168,15 @@ class ExportFormatter {
     }
   }
 
-  static String _combinedCsv(
-      List<Record> records, List<InsightReportCache> insights) {
+  String _combinedCsv(List<Record> records, List<InsightReportCache> insights) {
     final buf = StringBuffer();
     buf.write(_bom);
 
     if (records.isNotEmpty) {
       // 记录表
       buf.writeln(
-        '日期,时间,类型,标题,内容,时长(秒),情绪标签,需求标签,'
-        'NVC·观察,NVC·感受,NVC·需求,NVC·请求,NVC·洞察',
+        copy.text(
+            "日期,时间,类型,标题,内容,时长(秒),情绪标签,需求标签,NVC·观察,NVC·感受,NVC·需求,NVC·请求,NVC·洞察"),
       );
       for (final r in records) {
         buf.writeln([
@@ -203,7 +206,7 @@ class ExportFormatter {
     if (insights.isNotEmpty) {
       // 洞察表
       buf.writeln(
-        '周范围,报告日期,情绪概览,高频情境,模式假设,行动建议,记录数',
+        copy.text("周范围,报告日期,情绪概览,高频情境,模式假设,行动建议,记录数"),
       );
       for (final c in insights) {
         final r = c.report;
@@ -227,20 +230,22 @@ class ExportFormatter {
     return buf.toString();
   }
 
-  static String _combinedMarkdown(
+  String _combinedMarkdown(
       List<Record> records, List<InsightReportCache> insights) {
     final buf = StringBuffer();
-    buf.writeln('# 瞬记 · 数据导出');
+    buf.writeln(copy.text("# 瞬记 · 数据导出"));
     buf.writeln();
-    buf.writeln('> 导出时间：${_friendlyDate(DateTime.now())}');
+    buf.writeln(copy.text("> 导出时间：{0}", [_friendlyDate(DateTime.now())]));
     buf.writeln();
 
     // ── 目录 ──
     if (records.isNotEmpty && insights.isNotEmpty) {
-      buf.writeln('## 目录');
+      buf.writeln(copy.text("## 目录"));
       buf.writeln();
-      buf.writeln('- [一、记录（${records.length} 条）](#一记录${records.length}-条)');
-      buf.writeln('- [二、洞察报告（${insights.length} 份）](#二洞察报告${insights.length}-份)');
+      buf.writeln(copy.text(
+          "- [一、记录（{0} 条）](#一记录{1}-条)", [records.length, records.length]));
+      buf.writeln(copy.text("- [二、洞察报告（{0} 份）](#二洞察报告{1}-份)",
+          [insights.length, insights.length]));
       buf.writeln();
     }
 
@@ -249,13 +254,14 @@ class ExportFormatter {
 
     // ── 记录部分 ──
     if (records.isNotEmpty) {
-      buf.writeln('# 一、记录（${records.length} 条）');
+      buf.writeln(copy.text("# 一、记录（{0} 条）", [records.length]));
       buf.writeln();
       _writeRecordStats(buf, records);
 
       final grouped = _groupRecordsByDate(records);
       for (final entry in grouped.entries) {
-        buf.writeln('## ${entry.key}（${entry.value.length} 条）');
+        buf.writeln(
+            copy.text("## {0}（{1} 条）", [entry.key, entry.value.length]));
         buf.writeln();
         for (final r in entry.value) {
           _writeRecordMarkdown(buf, r);
@@ -265,7 +271,7 @@ class ExportFormatter {
 
     // ── 洞察部分 ──
     if (insights.isNotEmpty) {
-      buf.writeln('# 二、洞察报告（${insights.length} 份）');
+      buf.writeln(copy.text("# 二、洞察报告（{0} 份）", [insights.length]));
       buf.writeln();
       for (final c in insights) {
         _writeInsightMarkdown(buf, c.report);
@@ -286,7 +292,7 @@ class ExportFormatter {
   }
 
   /// 生成内容预览片段（用于 UI 展示）
-  static String contentPreview({
+  String contentPreview({
     required List<Record> records,
     required List<InsightReportCache> insights,
     required ExportFormat format,
@@ -312,7 +318,7 @@ class ExportFormatter {
       case ExportFormat.csv:
         final buf = StringBuffer();
         if (records.isNotEmpty) {
-          buf.writeln('日期,时间,类型,标题,内容,...');
+          buf.writeln(copy.text("日期,时间,类型,标题,内容,..."));
           for (final r in records.take(3)) {
             buf.writeln([
               _csvDate(r.createdAt),
@@ -323,11 +329,13 @@ class ExportFormatter {
               '...',
             ].join(','));
           }
-          if (records.length > 3) buf.writeln('... 共 ${records.length} 行');
+          if (records.length > 3) {
+            buf.writeln(copy.text("... 共 {0} 行", [records.length]));
+          }
         }
         if (insights.isNotEmpty) {
           if (records.isNotEmpty) buf.writeln();
-          buf.writeln('周范围,报告日期,情绪概览,...');
+          buf.writeln(copy.text("周范围,报告日期,情绪概览,..."));
           for (final c in insights.take(2)) {
             buf.writeln([
               _esc(c.report.weekRange),
@@ -336,13 +344,15 @@ class ExportFormatter {
               '...',
             ].join(','));
           }
-          if (insights.length > 2) buf.writeln('... 共 ${insights.length} 行');
+          if (insights.length > 2) {
+            buf.writeln(copy.text("... 共 {0} 行", [insights.length]));
+          }
         }
         full = buf.toString();
         break;
       case ExportFormat.markdown:
         final buf = StringBuffer();
-        buf.writeln('# 瞬记 · 数据导出');
+        buf.writeln(copy.text("# 瞬记 · 数据导出"));
         buf.writeln();
         if (records.isNotEmpty) {
           buf.writeln('## ${_dateGroupKey(records.first.createdAt)}');
@@ -355,12 +365,12 @@ class ExportFormatter {
           buf.writeln(_truncate(first.transcription, 80));
           buf.writeln();
           if (first.moods != null && first.moods!.isNotEmpty) {
-            buf.writeln(
-                '**情绪**：${first.moods!.take(3).map((m) => '`$m`').join(' ')}');
+            buf.writeln(copy.text("**情绪**：{0}",
+                [first.moods!.take(3).map((m) => '`$m`').join(' ')]));
             buf.writeln();
           }
           if (records.length > 1) {
-            buf.writeln('_... 还有 ${records.length - 1} 条记录_');
+            buf.writeln(copy.text("_... 还有 {0} 条记录_", [records.length - 1]));
           }
         }
         if (insights.isNotEmpty) {
@@ -371,7 +381,7 @@ class ExportFormatter {
               '> ${_truncate(insights.first.report.emotionOverview.summary, 60)}');
           if (insights.length > 1) {
             buf.writeln();
-            buf.writeln('_... 还有 ${insights.length - 1} 份报告_');
+            buf.writeln(copy.text("_... 还有 {0} 份报告_", [insights.length - 1]));
           }
         }
         full = buf.toString();
@@ -389,14 +399,12 @@ class ExportFormatter {
   // ═══════════════════════════════════════════════════
 
   /// 写入记录统计摘要
-  static void _writeRecordStats(StringBuffer buf, List<Record> records) {
+  void _writeRecordStats(StringBuffer buf, List<Record> records) {
     // 统计类型分布
     final quickNotes =
         records.where((r) => r.type == RecordType.quickNote).length;
-    final journals =
-        records.where((r) => r.type == RecordType.journal).length;
-    final weeklies =
-        records.where((r) => r.type == RecordType.weekly).length;
+    final journals = records.where((r) => r.type == RecordType.journal).length;
+    final weeklies = records.where((r) => r.type == RecordType.weekly).length;
 
     // 统计情绪词频
     final moodFreq = <String, int>{};
@@ -409,16 +417,16 @@ class ExportFormatter {
     final topMoods = moodFreq.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    buf.writeln('| 统计项 | 数据 |');
+    buf.writeln(copy.text("| 统计项 | 数据 |"));
     buf.writeln('|--------|------|');
-    buf.writeln('| 总记录数 | ${records.length} 条 |');
+    buf.writeln(copy.text("| 总记录数 | {0} 条 |", [records.length]));
 
     final typeParts = <String>[];
-    if (quickNotes > 0) typeParts.add('碎片 $quickNotes');
-    if (journals > 0) typeParts.add('日记 $journals');
-    if (weeklies > 0) typeParts.add('周记 $weeklies');
+    if (quickNotes > 0) typeParts.add(copy.text("碎片 {0}", [quickNotes]));
+    if (journals > 0) typeParts.add(copy.text("日记 {0}", [journals]));
+    if (weeklies > 0) typeParts.add(copy.text("周记 {0}", [weeklies]));
     if (typeParts.isNotEmpty) {
-      buf.writeln('| 类型分布 | ${typeParts.join(' / ')} |');
+      buf.writeln(copy.text("| 类型分布 | {0} |", [typeParts.join(' / ')]));
     }
 
     if (records.isNotEmpty) {
@@ -426,22 +434,20 @@ class ExportFormatter {
       final last = records.first.createdAt;
       final earlier = first.isBefore(last) ? first : last;
       final later = first.isBefore(last) ? last : first;
-      buf.writeln(
-          '| 时间跨度 | ${_shortDate(earlier)} ~ ${_shortDate(later)} |');
+      buf.writeln(copy.text(
+          "| 时间跨度 | {0} ~ {1} |", [_shortDate(earlier), _shortDate(later)]));
     }
 
     if (topMoods.isNotEmpty) {
-      final moodTags = topMoods
-          .take(8)
-          .map((e) => '${e.key}(${e.value})')
-          .join('、');
-      buf.writeln('| 高频情绪 | $moodTags |');
+      final moodTags =
+          topMoods.take(8).map((e) => '${e.key}(${e.value})').join('、');
+      buf.writeln(copy.text("| 高频情绪 | {0} |", [moodTags]));
     }
 
     buf.writeln();
   }
 
-  static Map<String, List<Record>> _groupRecordsByDate(List<Record> records) {
+  Map<String, List<Record>> _groupRecordsByDate(List<Record> records) {
     final grouped = <String, List<Record>>{};
     for (final r in records) {
       final key = _dateGroupKey(r.createdAt);
@@ -450,15 +456,14 @@ class ExportFormatter {
     return grouped;
   }
 
-  static void _writeRecordMarkdown(StringBuffer buf, Record r) {
+  void _writeRecordMarkdown(StringBuffer buf, Record r) {
     final time =
         '${r.createdAt.hour.toString().padLeft(2, '0')}:${r.createdAt.minute.toString().padLeft(2, '0')}';
     final typeLabel = _recordTypeName(r.type);
 
     // 标题行：时间 + 类型 + 可选时长
-    final durationStr = r.duration != null
-        ? '　⏱ ${_formatDuration(r.duration!)}'
-        : '';
+    final durationStr =
+        r.duration != null ? '　⏱ ${_formatDuration(r.duration!)}' : '';
     buf.writeln('### $time　$typeLabel$durationStr');
     buf.writeln();
 
@@ -488,33 +493,36 @@ class ExportFormatter {
 
     // NVC 分析 — 直接展示，不折叠
     if (r.nvc != null) {
-      buf.writeln('#### NVC 分析');
+      buf.writeln(copy.text("#### NVC 分析"));
       buf.writeln();
 
-      buf.writeln('| 维度 | 内容 |');
+      buf.writeln(copy.text("| 维度 | 内容 |"));
       buf.writeln('|------|------|');
-      buf.writeln('| **观察** | ${_escapeMdTable(r.nvc!.observation)} |');
+      buf.writeln(
+          copy.text("| **观察** | {0} |", [_escapeMdTable(r.nvc!.observation)]));
 
       if (r.nvc!.feelings.isNotEmpty) {
         final feelStr = r.nvc!.feelings
-            .map((f) => '${f.feeling} ${'●' * (f.intensity.index + 1)}${'○' * (4 - f.intensity.index)}')
+            .map((f) =>
+                '${f.feeling} ${'●' * (f.intensity.index + 1)}${'○' * (4 - f.intensity.index)}')
             .join('　');
-        buf.writeln('| **感受** | $feelStr |');
+        buf.writeln(copy.text("| **感受** | {0} |", [feelStr]));
       }
 
       if (r.nvc!.needs.isNotEmpty) {
-        final needStr = r.nvc!.needs
-            .map((n) => '**${n.need}**（${n.reason}）')
-            .join('　');
-        buf.writeln('| **需求** | $needStr |');
+        final needStr =
+            r.nvc!.needs.map((n) => '**${n.need}**（${n.reason}）').join('　');
+        buf.writeln(copy.text("| **需求** | {0} |", [needStr]));
       }
 
       if (r.nvc!.request != null && r.nvc!.request!.isNotEmpty) {
-        buf.writeln('| **请求** | ${_escapeMdTable(r.nvc!.request!)} |');
+        buf.writeln(
+            copy.text("| **请求** | {0} |", [_escapeMdTable(r.nvc!.request!)]));
       }
 
       if (r.nvc!.insight != null && r.nvc!.insight!.isNotEmpty) {
-        buf.writeln('| **洞察** | ${_escapeMdTable(r.nvc!.insight!)} |');
+        buf.writeln(
+            copy.text("| **洞察** | {0} |", [_escapeMdTable(r.nvc!.insight!)]));
       }
 
       buf.writeln();
@@ -524,34 +532,35 @@ class ExportFormatter {
     buf.writeln();
   }
 
-  static void _writeInsightMarkdown(StringBuffer buf, InsightReport r) {
+  void _writeInsightMarkdown(StringBuffer buf, InsightReport r) {
     buf.writeln('## ${r.weekRange}');
     if (r.recordCount != null) {
       buf.writeln();
-      buf.writeln('> 基于 ${r.recordCount} 条记录生成');
+      buf.writeln(copy.text("> 基于 {0} 条记录生成", [r.recordCount]));
     }
     buf.writeln();
 
     // 情绪概览
-    buf.writeln('### 情绪概览');
+    buf.writeln(copy.text("### 情绪概览"));
     buf.writeln();
     buf.writeln(r.emotionOverview.summary);
     buf.writeln();
 
     // 高频情境 — 表格形式
     if (r.highFrequencyEmotions.isNotEmpty) {
-      buf.writeln('### 高频情境');
+      buf.writeln(copy.text("### 高频情境"));
       buf.writeln();
-      buf.writeln('| 时间 | 内容 |');
+      buf.writeln(copy.text("| 时间 | 内容 |"));
       buf.writeln('|------|------|');
       for (final e in r.highFrequencyEmotions) {
-        buf.writeln('| ${_escapeMdTable(e.time)} | ${_escapeMdTable(e.content)} |');
+        buf.writeln(
+            '| ${_escapeMdTable(e.time)} | ${_escapeMdTable(e.content)} |');
       }
       buf.writeln();
     }
 
     // 模式假设
-    buf.writeln('### 潜在需求');
+    buf.writeln(copy.text("### 潜在需求"));
     buf.writeln();
     buf.writeln('> ${r.patternHypothesis.text}');
     if (r.patternHypothesis.highlightTags.isNotEmpty) {
@@ -564,7 +573,7 @@ class ExportFormatter {
 
     // 行动建议 — 编号列表
     if (r.actionSuggestions.isNotEmpty) {
-      buf.writeln('### 行动建议');
+      buf.writeln(copy.text("### 行动建议"));
       buf.writeln();
       for (var i = 0; i < r.actionSuggestions.length; i++) {
         final a = r.actionSuggestions[i];
@@ -582,71 +591,79 @@ class ExportFormatter {
   //  Private helpers — common
   // ═══════════════════════════════════════════════════
 
-  static String _recordTypeName(RecordType type) {
+  String _recordTypeName(RecordType type) {
     switch (type) {
       case RecordType.quickNote:
-        return '碎片记录';
+        return copy.text("碎片记录");
       case RecordType.journal:
-        return '日记';
+        return copy.text("日记");
       case RecordType.weekly:
-        return '周记';
+        return copy.text("周记");
     }
   }
 
-  static String _csvDate(DateTime dt) {
+  String _csvDate(DateTime dt) {
     return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
   }
 
-  static String _csvTime(DateTime dt) {
+  String _csvTime(DateTime dt) {
     return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   }
 
-  static String _friendlyDate(DateTime dt) {
-    return '${dt.year}年${dt.month}月${dt.day}日 '
-        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  String _friendlyDate(DateTime dt) {
+    return copy.text("{0}年{1}月{2}日 {3}:{4}", [
+      dt.year,
+      dt.month,
+      dt.day,
+      dt.hour.toString().padLeft(2, '0'),
+      dt.minute.toString().padLeft(2, '0')
+    ]);
   }
 
-  static String _shortDate(DateTime dt) {
+  String _shortDate(DateTime dt) {
     return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
   }
 
-  static String _dateGroupKey(DateTime dt) {
-    return '${dt.year}年${dt.month}月${dt.day}日';
+  String _dateGroupKey(DateTime dt) {
+    return copy.text("{0}年{1}月{2}日", [dt.year, dt.month, dt.day]);
   }
 
-  static String _formatDuration(double seconds) {
+  String _formatDuration(double seconds) {
     final m = (seconds / 60).floor();
     final s = (seconds % 60).floor();
-    if (m > 0) return '$m分$s秒';
-    return '$s秒';
+    if (m > 0) return copy.text("{0}分{1}秒", [m, s]);
+    return copy.text("{0}秒", [s]);
   }
 
   /// CSV 字段转义
-  static String _esc(String value) {
-    if (value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')) {
+  String _esc(String value) {
+    if (value.contains(',') ||
+        value.contains('"') ||
+        value.contains('\n') ||
+        value.contains('\r')) {
       return '"${value.replaceAll('"', '""')}"';
     }
     return value;
   }
 
   /// Markdown 表格内容转义（将 `|` 替换为 `\|`，换行替换为空格）
-  static String _escapeMdTable(String value) {
+  String _escapeMdTable(String value) {
     return value.replaceAll('|', '\\|').replaceAll('\n', ' ');
   }
 
-  static String _truncate(String text, int maxLen) {
+  String _truncate(String text, int maxLen) {
     if (text.length <= maxLen) return text;
     return '${text.substring(0, maxLen)}...';
   }
 
-  static String _feelingsText(List<Feeling>? feelings) {
+  String _feelingsText(List<Feeling>? feelings) {
     if (feelings == null || feelings.isEmpty) return '';
     return feelings
         .map((f) => '${f.feeling}(${f.intensity.index + 1})')
         .join('、');
   }
 
-  static String _needsText(List<Need>? needs) {
+  String _needsText(List<Need>? needs) {
     if (needs == null || needs.isEmpty) return '';
     return needs.map((n) => '${n.need}（${n.reason}）').join('、');
   }

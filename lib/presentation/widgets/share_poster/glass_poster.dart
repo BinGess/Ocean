@@ -2,6 +2,7 @@
 /// 轻透卡片 + 渐变背景
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -21,9 +22,8 @@ class GlassPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lightScheme = PosterColors.getSchemeForEmotions(data.emotions);
-    final colorScheme = isDarkMode
-        ? PosterColors.getDarkScheme(lightScheme)
-        : lightScheme;
+    final colorScheme =
+        isDarkMode ? PosterColors.getDarkScheme(lightScheme) : lightScheme;
 
     final dateFormat = DateFormat('MM.dd');
 
@@ -64,7 +64,8 @@ class GlassPoster extends StatelessWidget {
           Positioned(
             bottom: 40,
             right: 10,
-            child: _buildGlow(colorScheme.textSecondary.withValues(alpha: 0.18)),
+            child:
+                _buildGlow(colorScheme.textSecondary.withValues(alpha: 0.18)),
           ),
 
           Padding(
@@ -79,7 +80,8 @@ class GlassPoster extends StatelessWidget {
                     color: (isDarkMode ? Colors.white : Colors.white)
                         .withValues(alpha: isDarkMode ? 0.08 : 0.22),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: isDarkMode ? 0.12 : 0.35),
+                      color: Colors.white
+                          .withValues(alpha: isDarkMode ? 0.12 : 0.35),
                     ),
                     borderRadius: BorderRadius.circular(18),
                   ),
@@ -91,7 +93,7 @@ class GlassPoster extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '瞬记',
+                            JournalCopy.of(context).text("瞬记"),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -111,7 +113,7 @@ class GlassPoster extends StatelessWidget {
                       const SizedBox(height: 16),
 
                       Text(
-                        data.mainFeeling ?? '记录',
+                        data.mainFeeling ?? JournalCopy.of(context).text("记录"),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -127,7 +129,7 @@ class GlassPoster extends StatelessWidget {
                       Text(
                         data.emotions.isNotEmpty
                             ? data.emotions.take(3).join(' · ')
-                            : '情绪回声',
+                            : JournalCopy.of(context).text("情绪回声"),
                         style: TextStyle(
                           fontSize: 12,
                           color: colorScheme.textSecondary,

@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 
 class JournalScreen extends StatelessWidget {
@@ -7,10 +8,10 @@ class JournalScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('日记'),
+        title: Text(JournalCopy.of(context).text("日记")),
       ),
-      body: const Center(
-        child: Text('日记页面 - 待实现'),
+      body: Center(
+        child: Text(JournalCopy.of(context).text("日记页面 - 待实现")),
       ),
     );
   }

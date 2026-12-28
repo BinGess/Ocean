@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import '../../../l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -168,8 +169,12 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
   }
 
   String _formatError(Object error) {
-    if (error is OceanApiException) return error.displayMessage;
-    if (error is OceanAuthException) return error.message;
+    if (error is OceanApiException) {
+      return JournalCopy.of(context).text(error.displayMessage);
+    }
+    if (error is OceanAuthException) {
+      return JournalCopy.of(context).text(error.message);
+    }
     return error.toString();
   }
 
@@ -637,7 +642,7 @@ class _PhoneLoginForm extends StatelessWidget {
         onPressed: onSendCode);
     final stacked = MediaQuery.sizeOf(context).width < 365 ||
         MediaQuery.textScalerOf(context).scale(14) > 17 ||
-        Localizations.localeOf(context).languageCode == 'en';
+        Localizations.localeOf(context).languageCode != 'zh';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "MindFlow";
+"CFBundleName" = "MindFlow";
+"NSMicrophoneUsageDescription" = "音声で日記を記録するためにマイクを使用します。";
+"NSSpeechRecognitionUsageDescription" = "録音を文字に変換するために音声認識を使用します。";
+"NSFaceIDUsageDescription" = "Face IDでロックを解除し、日記を保護します。";

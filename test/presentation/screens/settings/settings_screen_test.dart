@@ -15,6 +15,7 @@ import 'package:mindflow/core/services/ocean_account_service.dart';
 import 'package:mindflow/core/services/pro_subscription_service.dart';
 import 'package:mindflow/data/datasources/local/hive_database.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
+import 'package:mindflow/l10n/supported_languages.dart';
 import 'package:mindflow/presentation/bloc/locale/locale_bloc.dart';
 import 'package:mindflow/presentation/screens/settings/settings_screen.dart';
 
@@ -160,6 +161,54 @@ void main() {
     }
   });
 
+  testWidgets('language choice follows device preferences and survives restart',
+      (tester) async {
+    final platform = tester.platformDispatcher;
+    platform.localesTestValue = const [Locale('fr'), Locale('ja', 'JP')];
+    addTearDown(platform.clearLocalesTestValue);
+    final service = LocaleService(fakeDb);
+    Future<void> launch() async {
+      await tester.pumpWidget(BlocProvider(
+        create: (_) => LocaleBloc(service),
+        child: BlocBuilder<LocaleBloc, LocaleState>(
+            builder: (_, state) => MaterialApp(
+                locale: state.savedLocale,
+                localeListResolutionCallback: resolveAppLocale,
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  ...GlobalMaterialLocalizations.delegates
+                ],
+                home: const SettingsScreen())),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await launch();
+    expect(find.text('設定'), findsOneWidget);
+    await tester.tap(find.text('言語'));
+    await tester.pumpAndSettle();
+    for (final name in ['日本語', '한국어', '中文', 'English', 'システム設定に合わせる']) {
+      expect(find.text(name), findsWidgets);
+    }
+    await tester.tap(find.text('한국어'));
+    await tester.pumpAndSettle();
+    expect(find.text('설정'), findsOneWidget);
+    expect(service.getSavedLocale(), const Locale('ko'));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await launch();
+    expect(find.text('설정'), findsOneWidget);
+    await tester.tap(find.text('언어'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('시스템 설정 따르기'));
+    await tester.pumpAndSettle();
+    expect(service.getSavedLocale(), isNull);
+    expect(find.text('設定'), findsOneWidget);
+    platform.localesTestValue = const [Locale('ko', 'KR')];
+    await tester.pumpAndSettle();
+    expect(find.text('설정'), findsOneWidget);
+  });
+
   testWidgets('提醒时间沿用记录时间滚轮，取消不改动，确定后更新计划', (tester) async {
     final reminders = _FakeReminders();
     getIt.registerSingleton<PushNotificationService>(reminders);
@@ -188,7 +237,8 @@ void main() {
     await tester.pumpWidget(_buildTestable(database: fakeDb));
     await tester.pumpAndSettle();
     expect(find.textContaining('语音识别与 AI 分析服务'), findsOneWidget);
-    expect(find.text(AppLocalizations(const Locale('zh')).aiNotice), findsOneWidget);
+    expect(find.text(AppLocalizations(const Locale('zh')).aiNotice),
+        findsOneWidget);
     expect(find.textContaining('豆包大模型'), findsNothing);
     await tester.scrollUntilVisible(
       find.widgetWithText(ListTile, '退出登录'),

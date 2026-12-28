@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -424,7 +425,8 @@ class _ExportScreenState extends State<ExportScreen>
               Icon(
                 icon,
                 size: 22,
-                color: selected ? AppColors.primaryDark : AppColors.textTertiary,
+                color:
+                    selected ? AppColors.primaryDark : AppColors.textTertiary,
               ),
               const SizedBox(height: 6),
               Text(
@@ -439,9 +441,8 @@ class _ExportScreenState extends State<ExportScreen>
                 _formatDescription(format),
                 style: AppTypography.chipLabel.copyWith(
                   fontSize: 12,
-                  color: selected
-                      ? AppColors.primaryDark
-                      : AppColors.textTertiary,
+                  color:
+                      selected ? AppColors.primaryDark : AppColors.textTertiary,
                 ),
               ),
             ],
@@ -714,7 +715,7 @@ class _ExportScreenState extends State<ExportScreen>
       return const SizedBox.shrink();
     }
 
-    final sampleText = ExportFormatter.contentPreview(
+    final sampleText = ExportFormatter(JournalCopy.of(context)).contentPreview(
       records: previewRecords,
       insights: previewInsights,
       format: _format,
@@ -1094,7 +1095,8 @@ class _ExportScreenState extends State<ExportScreen>
       _updateProgress(0.4);
       await Future<void>.delayed(const Duration(milliseconds: 100));
 
-      final content = ExportFormatter.combinedExport(
+      final content =
+          ExportFormatter(JournalCopy(l10n.locale.languageCode)).combinedExport(
         records: records,
         insights: insights,
         format: _format,

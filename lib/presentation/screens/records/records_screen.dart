@@ -2,6 +2,7 @@
 /// 显示所有快速记录，按日期分组，时间轴样式
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:mindflow/presentation/screens/records/mood_calendar_screen.dart';
 import 'package:mindflow/presentation/screens/insights/insights_screen.dart';
@@ -25,7 +26,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../bloc/record/record_bloc.dart';
 import '../../bloc/record/record_state.dart';
 import '../../bloc/record/record_event.dart';
-import '../../widgets/ai_notice.dart';
 import '../../widgets/nvc_confirmation_modal.dart';
 import '../../widgets/daily_mood_picker.dart';
 import '../record_detail/record_detail_screen.dart';
@@ -582,7 +582,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            errorMessage ?? l10n.loadFailed,
+            JournalCopy.of(context).text(errorMessage ?? l10n.loadFailed),
             textAlign: TextAlign.center,
             style: AppTypography.bodySecondary.copyWith(
               color: AppColors.textTertiary,
@@ -719,12 +719,6 @@ class _RecordsScreenState extends State<RecordsScreen> {
                         AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
                     child:
                         Text(summaryText, style: AppTypography.recordsSummary)),
-              if (dailySummary != null)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      AppSpacing.lg - AppSpacing.xs, 0, AppSpacing.lg - AppSpacing.xs, AppSpacing.sm),
-                  child: AiNotice(),
-                ),
             ])));
   }
 
@@ -886,8 +880,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
               if (widget.onCreate != null) ...[
                 const SizedBox(height: 20),
                 JournalAction(t.writeEntry,
-                    onPressed: widget.onCreate,
-                    icon: Icons.edit_outlined)
+                    onPressed: widget.onCreate, icon: Icons.edit_outlined)
               ]
             ])));
   }

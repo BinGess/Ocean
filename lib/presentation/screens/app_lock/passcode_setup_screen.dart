@@ -2,6 +2,7 @@
 /// 用于首次设置密码或更改密码
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -103,7 +104,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
       case _SetupStep.enterNew:
         return Localizations.localeOf(context).languageCode == 'en'
             ? 'Enter a $_passcodeLength-digit passcode.'
-            : '请输入 $_passcodeLength 位数字密码';
+            : JournalCopy.of(context).text("请输入 {0} 位数字密码", [_passcodeLength]);
       case _SetupStep.confirmNew:
         return AppLocalizations.resolve(context).lockRepeat;
       case _SetupStep.askBiometric:
@@ -317,7 +318,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
         final biometricName =
             english && (name == null || name.contains(RegExp(r'[一-龥]')))
                 ? 'biometrics'
-                : name ?? '生物识别';
+                : JournalCopy.of(context).text(name ?? '生物识别');
         final icon =
             biometricName.contains('Face') ? Icons.face : Icons.fingerprint;
 
@@ -346,7 +347,9 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
 
               // 标题
               Text(
-                english ? 'Enable $biometricName?' : '启用 $biometricName？',
+                english
+                    ? 'Enable $biometricName?'
+                    : JournalCopy.of(context).text("启用 {0}？", [biometricName]),
                 style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w600,
@@ -359,7 +362,8 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
               Text(
                 english
                     ? 'Unlock the app quickly and securely with $biometricName.'
-                    : '使用 $biometricName 可以更快速地解锁瞬记，\n同时保持高度安全性。',
+                    : JournalCopy.of(context).text(
+                        "使用 {0} 可以更快速地解锁瞬记，\n同时保持高度安全性。", [biometricName]),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 15,
@@ -385,7 +389,10 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
                     ),
                   ),
                   child: Text(
-                    english ? 'Enable $biometricName' : '启用 $biometricName',
+                    english
+                        ? 'Enable $biometricName'
+                        : JournalCopy.of(context)
+                            .text("启用 {0}", [biometricName]),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,

@@ -1,7 +1,10 @@
+import 'messages_ja.dart';
+import 'messages_ko.dart';
+import 'supported_languages.dart';
 import 'package:flutter/material.dart';
 
 /// 应用本地化类
-/// 提供中英文翻译支持
+/// 应用界面翻译
 class AppLocalizations {
   final Locale locale;
 
@@ -14,13 +17,12 @@ class AppLocalizations {
   static const LocalizationsDelegate<AppLocalizations> delegate =
       _AppLocalizationsDelegate();
 
-  static const List<Locale> supportedLocales = [
-    Locale('zh'),
-    Locale('en'),
-  ];
+  static const supportedLocales = appLocales;
 
   // 翻译映射表
   static final Map<String, Map<String, String>> _localizedValues = {
+    'ja': messagesJa,
+    'ko': messagesKo,
     'zh': {
       'analysisBasic': "基础分析",
       'analysisDeep': "深入分析",
@@ -892,6 +894,10 @@ class AppLocalizations {
         key;
   }
 
+  @visibleForTesting
+  static Map<String, String> messagesFor(String code) =>
+      Map.unmodifiable(_localizedValues[code]!);
+
   static AppLocalizations resolve(BuildContext context) =>
       of(context) ??
       AppLocalizations(
@@ -1322,26 +1328,41 @@ class AppLocalizations {
   // Methods with parameters
 
   String exportRecordsCount(int count) {
+    if (locale.languageCode == 'ja') return '記録 $count件';
+    if (locale.languageCode == 'ko') return '기록 $count개';
     if (locale.languageCode == 'en') return '$count records';
     return '共 $count 条记录';
   }
 
   String exportInsightsCount(int count) {
+    if (locale.languageCode == 'ja') return 'レポート $count件';
+    if (locale.languageCode == 'ko') return '보고서 $count개';
     if (locale.languageCode == 'en') return '$count reports';
     return '共 $count 份报告';
   }
 
   String exportPreviewRecords(int count) {
+    if (locale.languageCode == 'ja') return '記録 $count件';
+    if (locale.languageCode == 'ko') return '기록 $count개';
     if (locale.languageCode == 'en') return '$count records';
     return '$count 条记录';
   }
 
   String exportPreviewInsights(int count) {
+    if (locale.languageCode == 'ja') return 'インサイト $count件';
+    if (locale.languageCode == 'ko') return '인사이트 $count개';
     if (locale.languageCode == 'en') return '$count insights';
     return '$count 份洞察';
   }
 
   String exportDone(int records, int insights) {
+    if (locale.languageCode == 'ja' || locale.languageCode == 'ko') {
+      final items = [
+        if (records > 0) exportPreviewRecords(records),
+        if (insights > 0) exportPreviewInsights(insights)
+      ].join(' · ');
+      return locale.languageCode == 'ja' ? '$items を書き出しました' : '$items 내보내기 완료';
+    }
     if (locale.languageCode == 'en') {
       final parts = <String>[];
       if (records > 0) parts.add('$records records');
@@ -1355,16 +1376,22 @@ class AppLocalizations {
   }
 
   String exportExporting(int percent) {
+    if (locale.languageCode == 'ja') return '書き出し中… $percent%';
+    if (locale.languageCode == 'ko') return '내보내는 중… $percent%';
     if (locale.languageCode == 'en') return 'Exporting... $percent%';
     return '导出中... $percent%';
   }
 
   String exportSavedLocal(String path) {
+    if (locale.languageCode == 'ja') return '保存先：$path';
+    if (locale.languageCode == 'ko') return '저장 위치: $path';
     if (locale.languageCode == 'en') return 'Saved to: $path';
     return '已保存到本地：$path';
   }
 
   String recordsCount(int count) {
+    if (locale.languageCode == 'ja') return '記録 $count件 · タップして気分を変更';
+    if (locale.languageCode == 'ko') return '기록 $count개 · 눌러서 기분 변경';
     if (locale.languageCode == 'en') {
       return '$count records · Tap to change mood';
     }
@@ -1372,6 +1399,8 @@ class AppLocalizations {
   }
 
   String minutesAgo(int count) {
+    if (locale.languageCode == 'ja') return '$count分前';
+    if (locale.languageCode == 'ko') return '$count분 전';
     if (locale.languageCode == 'en') {
       return '$count min ago';
     }
@@ -1379,6 +1408,8 @@ class AppLocalizations {
   }
 
   String hoursAgo(int count) {
+    if (locale.languageCode == 'ja') return '$count時間前';
+    if (locale.languageCode == 'ko') return '$count시간 전';
     if (locale.languageCode == 'en') {
       return '$count hours ago';
     }
@@ -1406,7 +1437,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) {
-    return ['zh', 'en'].contains(locale.languageCode);
+    return appLanguageNames.containsKey(locale.languageCode);
   }
 
   @override

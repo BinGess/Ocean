@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/presentation/screens/records/local_history.dart';
 import 'dart:async';
@@ -99,6 +100,18 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
         widget.record?.createdAt ??
         widget.initialAnalysis.analyzedAt;
     unawaited(_loadSavedDeepAnalysis());
+  }
+
+  bool _initialCopyReady = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialCopyReady &&
+        widget.initialAnalysis.request == null &&
+        widget.initialAnalysis.insight == null) {
+      _insight = JournalCopy.of(context).text(_insight);
+    }
+    _initialCopyReady = true;
   }
 
   String _stripSquareBrackets(String value) {
@@ -242,7 +255,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
 
   void _editObservation() async {
     final result = await _showEditDialog(
-      title: '编辑事实观察',
+      title: JournalCopy.of(context).text("编辑事实观察"),
       initialValue: _observation,
       iconColor: const Color(0xFF42736A),
       iconBgColor: const Color(0xFFE6F1ED),
@@ -255,7 +268,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
 
   void _editInsight() async {
     final result = await _showEditDialog(
-      title: '编辑行动建议',
+      title: JournalCopy.of(context).text("编辑行动建议"),
       initialValue: _insight,
       iconColor: const Color(0xFF906326),
       iconBgColor: const Color(0xFFF9F0DB),
@@ -268,7 +281,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
 
   void _editFeelings() async {
     final result = await _showTagEditDialog(
-      title: '编辑我的感受',
+      title: JournalCopy.of(context).text("编辑我的感受"),
       initialTags: _feelings.map((f) => f.feeling).toList(),
       suggestions: ['焦虑', '开心', '平静', '愤怒', '悲伤', '好奇', '思考', '感激', '疲惫', '兴奋'],
       iconColor: const Color(0xFFA35C2A),
@@ -290,7 +303,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
   void _editNeeds() async {
     final currentNeeds = _needs.map((n) => n.need).join('、');
     final result = await _showEditDialog(
-      title: '编辑我的需要',
+      title: JournalCopy.of(context).text("编辑我的需要"),
       initialValue: currentNeeds,
       iconColor: const Color(0xFF42736A),
       iconBgColor: const Color(0xFFE6F1ED),
@@ -363,10 +376,10 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                   controller: controller,
                   maxLines: 4,
                   style: AppTypography.bodyPrimary.copyWith(height: 1.5),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: InputBorder.none,
-                    hintText: '请输入内容...',
-                    hintStyle: TextStyle(
+                    hintText: JournalCopy.of(context).text("请输入内容..."),
+                    hintStyle: const TextStyle(
                       color: AppColors.textTertiary,
                     ),
                   ),
@@ -487,6 +500,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
   Widget build(BuildContext context) {
     final hasProAccess = _hasProAccess;
     final recommendations = buildDeeperSupportRecommendations(
+      copy: JournalCopy.of(context),
       transcription: widget.transcription,
       analysis: widget.initialAnalysis,
     );
@@ -969,7 +983,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            tag,
+                            JournalCopy.of(context).text(tag),
                             style: TextStyle(
                               fontSize: 13,
                               color: widget.iconColor,
@@ -1001,7 +1015,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '建议标签',
+                      JournalCopy.of(context).text("建议标签"),
                       style: TextStyle(
                         fontSize: 13,
                         color: Colors.grey[600],
@@ -1032,7 +1046,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                               ),
                             ),
                             child: Text(
-                              tag,
+                              JournalCopy.of(context).text(tag),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: isSelected
@@ -1058,7 +1072,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '自定义标签',
+                JournalCopy.of(context).text("自定义标签"),
                 style: TextStyle(
                   fontSize: 13,
                   color: Colors.grey[600],
@@ -1100,7 +1114,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 12),
-                        hintText: '输入并添加...',
+                        hintText: JournalCopy.of(context).text("输入并添加..."),
                         hintStyle: TextStyle(
                           color: Colors.grey[400],
                           fontSize: 14,

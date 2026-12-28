@@ -183,7 +183,9 @@ class _QuoteDisplayState extends State<QuoteDisplay>
         const SizedBox(height: 10),
         // 作者信息（无衬线字体）
         Text(
-          quote.author,
+          quote.author == '瞬记' && languageCode != 'zh'
+              ? 'MindFlow'
+              : quote.author,
           textAlign: TextAlign.center,
           style: AppTypography.quoteAuthor,
         ),

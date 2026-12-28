@@ -2,6 +2,7 @@
 /// 用于管理应用锁的各项设置
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_motion.dart';
@@ -84,7 +85,8 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
   Future<void> _toggleBiometric(bool value) async {
     if (value) {
       // 启用生物识别前先验证
-      final success = await _appLockService.authenticateWithBiometrics();
+      final success = await _appLockService.authenticateWithBiometrics(
+          language: Localizations.localeOf(context).languageCode);
       if (success) {
         await _appLockService.setBiometricEnabled(true);
         await _loadSettings();
@@ -287,7 +289,8 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
                         : Icons.fingerprint,
                     title: Localizations.localeOf(context).languageCode == 'en'
                         ? 'Use ${_biometricName.contains(RegExp(r"[一-龥]")) ? "biometrics" : _biometricName}'
-                        : '使用 $_biometricName',
+                        : JournalCopy.of(context).text("使用 {0}",
+                            [JournalCopy.of(context).text(_biometricName)]),
                     subtitle: AppLocalizations.resolve(context).lockFast,
                     value: _isBiometricEnabled,
                     onChanged: _toggleBiometric,
@@ -514,11 +517,15 @@ class _AutoLockDurationPicker extends StatelessWidget {
   }
 }
 
-String _durationLabel(BuildContext context, AutoLockDuration d) => Localizations
-                .localeOf(context)
-            .languageCode !=
-        'en'
-    ? d.label
-    : d.seconds == 0
+String _durationLabel(BuildContext context, AutoLockDuration duration) {
+  final language = Localizations.localeOf(context).languageCode;
+  final minutes = duration.seconds ~/ 60;
+  if (language == 'en') {
+    return minutes == 0
         ? 'Immediately'
-        : 'After ${d.seconds ~/ 60} ${d.seconds == 60 ? "minute" : "minutes"}';
+        : 'After $minutes ${minutes == 1 ? "minute" : "minutes"}';
+  }
+  return minutes == 0
+      ? JournalCopy.of(context).text('立即')
+      : JournalCopy.of(context).text('{0}分钟后', [minutes]);
+}

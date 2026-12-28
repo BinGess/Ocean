@@ -2,6 +2,7 @@
 /// 用于查看和编辑单条记录，支持添加标签和触发NVC分析
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:mindflow/presentation/screens/records/local_history.dart';
@@ -152,7 +153,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     final result = await showDialog<List<String>>(
       context: context,
       builder: (context) => _TagEditDialog(
-        title: '编辑我的感受',
+        title: JournalCopy.of(context).text("编辑我的感受"),
         initialTags: _selectedMoods,
         suggestions: const [
           '焦虑',
@@ -237,7 +238,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           RecordDelete(id: widget.record.id),
         );
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('记录已删除')),
+      SnackBar(content: Text(JournalCopy.of(context).text("记录已删除"))),
     );
     Navigator.of(context).pop(); // 关闭详情页
   }
@@ -276,12 +277,12 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
   void _showAuthDeniedGuidance(BuildContext context) {
     showJournalSnackBar(
       context,
-      'AI功能需要授权才能使用，您可在设置中开启',
+      JournalCopy.of(context).text("AI功能需要授权才能使用，您可在设置中开启"),
       icon: Icons.info_outline,
       iconColor: AppColors.warning,
       duration: const Duration(seconds: 4),
       action: SnackBarAction(
-        label: '去设置',
+        label: JournalCopy.of(context).text("去设置"),
         textColor: AppColors.accentWarm,
         onPressed: () {
           Navigator.of(context).push(
@@ -343,7 +344,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             RecordDelete(id: widget.record.id),
           );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('记录已删除')),
+        SnackBar(content: Text(JournalCopy.of(context).text("记录已删除"))),
       );
       Navigator.of(context).pop();
     }
@@ -436,7 +437,9 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
 
   /// 基础分析 Tab：观察 / 感受 / 需要 / 行动 Tips（详情页只读展示）。
   List<Widget> _buildBasicTabCards(NVCAnalysis nvc) {
-    final insight = nvc.request ?? nvc.insight ?? '尝试在双方情绪平稳时，以“我”开头表达感受，而非指责。';
+    final insight = nvc.request ??
+        nvc.insight ??
+        JournalCopy.of(context).text("尝试在双方情绪平稳时，以“我”开头表达感受，而非指责。");
     return [
       NVCInfoCard(
         icon: Icons.remove_red_eye_outlined,
@@ -502,6 +505,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
   List<Widget> _buildProfessionalTab(NVCAnalysis nvc) {
     final hasProAccess = _hasProAccess;
     final recommendations = buildDeeperSupportRecommendations(
+      copy: JournalCopy.of(context),
       transcription: widget.record.transcription,
       analysis: nvc,
     );
@@ -557,7 +561,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             emphasized: true,
             title: _selectedMoods.isEmpty
                 ? t.newFeeling
-                : _selectedMoods.join('、'),
+                : _selectedMoods.map(JournalCopy.of(context).text).join('、'),
             onTap: _editMoodTags,
             trailing: const Icon(Icons.edit_outlined,
                 size: 19, color: AppColors.primary)),
@@ -866,7 +870,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            tag,
+                            JournalCopy.of(context).text(tag),
                             style: AppTypography.tagLabel.copyWith(
                               color: widget.iconColor,
                             ),
@@ -896,7 +900,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '建议标签',
+                      JournalCopy.of(context).text("建议标签"),
                       style: AppTypography.modalCaption.copyWith(
                         color: AppColors.textTertiary,
                       ),
@@ -925,7 +929,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                               ),
                             ),
                             child: Text(
-                              tag,
+                              JournalCopy.of(context).text(tag),
                               style: AppTypography.tagLabel.copyWith(
                                 color: isSelected
                                     ? widget.iconColor
@@ -950,7 +954,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '自定义标签',
+                JournalCopy.of(context).text("自定义标签"),
                 style: AppTypography.modalCaption.copyWith(
                   color: AppColors.textTertiary,
                 ),
@@ -986,7 +990,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 12),
-                        hintText: '输入并添加...',
+                        hintText: JournalCopy.of(context).text("输入并添加..."),
                         hintStyle: AppTypography.bodySecondary.copyWith(
                           color: AppColors.textSubtle,
                         ),

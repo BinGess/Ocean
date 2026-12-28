@@ -6,6 +6,14 @@
 
 MindFlow 是一款帮助用户记录和理解情绪的移动应用，采用非暴力沟通（NVC）框架，通过语音记录、情绪分析和周洞察帮助用户提升情绪觉察能力。
 
+### 显示语言
+
+在「我的 → 更多设置 → 语言」中可选择跟随系统、中文、English、日本語或한국어。首次启动按设备的首选语言列表依次匹配，无匹配时沿用中文。手动选择会保存在本机，切回「跟随系统」即可恢复自动匹配。
+
+界面、引导、内置寄语和导出模板均在客户端翻译；切换语言不会改写已有日记、来信或分析。Ocean API 请求通过 `Accept-Language` 传递当前语言，服务端新生成内容的语言由对应接口决定。当前短信登录只支持中国大陆手机号，其他地区可跳过登录使用本地记录。
+
+日、韩主界面词条位于 `lib/l10n/messages_ja.dart`、`messages_ko.dart`；日记示例、分享、导出等内置模板位于 `journal_copy.dart`。运行 `flutter test test/l10n test/presentation/screens/settings/settings_screen_test.dart` 可检查词条完整性、占位符、示例、导出和语言切换。
+
 ### 核心功能
 
 1. **碎片记录（Quick Notes）**

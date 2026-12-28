@@ -1,6 +1,7 @@
 /// 洞察周报 - 瑞士极简风格
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/entities/insight_report.dart';
 import '../../../core/theme/poster_colors.dart';
@@ -27,7 +28,8 @@ class InsightSwissPoster extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDarkMode ? const Color(0xFF0E0E0E) : const Color(0xFFF9F9F7),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colorScheme.cardBorder.withValues(alpha: 0.6)),
+        border:
+            Border.all(color: colorScheme.cardBorder.withValues(alpha: 0.6)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),
@@ -46,7 +48,7 @@ class InsightSwissPoster extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '瞬记',
+                  JournalCopy.of(context).text("瞬记"),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -55,7 +57,8 @@ class InsightSwissPoster extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${report.recordCount ?? 0}条记录',
+                  JournalCopy.of(context)
+                      .text("{0}条记录", [report.recordCount ?? 0]),
                   style: TextStyle(
                     fontSize: 11,
                     color: colorScheme.textSecondary,
@@ -72,7 +75,7 @@ class InsightSwissPoster extends StatelessWidget {
             const SizedBox(height: 18),
 
             Text(
-              '周洞察',
+              JournalCopy.of(context).text("周洞察"),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

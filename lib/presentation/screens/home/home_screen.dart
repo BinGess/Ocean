@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/core/audio/voice_wav.dart';
 import 'dart:async';
 import 'lake_backdrop.dart';
@@ -66,10 +67,10 @@ class _HomeScreenState extends State<HomeScreen>
         'Let this page hold the present',
       ];
     }
-    return const [
-      '观察当下，不做评判',
-      '慢慢写，心会跟上来',
-      '把此刻交给这一页',
+    return [
+      JournalCopy.of(context).text("观察当下，不做评判"),
+      JournalCopy.of(context).text("慢慢写，心会跟上来"),
+      JournalCopy.of(context).text("把此刻交给这一页"),
     ];
   }
 
@@ -536,7 +537,9 @@ class _HomeScreenState extends State<HomeScreen>
                           const Icon(Icons.error_outline,
                               color: AppColors.danger, size: 20),
                           const SizedBox(width: 8),
-                          Flexible(child: Text(audioState.errorMessage!)),
+                          Flexible(
+                              child: Text(JournalCopy.of(context)
+                                  .text(audioState.errorMessage!))),
                         ],
                       ),
                       duration: const Duration(seconds: 3),
@@ -700,8 +703,8 @@ class _HomeScreenState extends State<HomeScreen>
                                 color: AppColors.danger, size: 20),
                             const SizedBox(width: 8),
                             Flexible(
-                              child:
-                                  Text(recordState.transcriptionErrorMessage!),
+                              child: Text(JournalCopy.of(context).text(
+                                  recordState.transcriptionErrorMessage!)),
                             ),
                           ],
                         ),

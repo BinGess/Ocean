@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
@@ -214,14 +215,14 @@ class _SarahScreenState extends State<SarahScreen> {
 
   Future<void> _showDeleteSheet(
       BuildContext context, SarahLetter letter) async {
-    final dateLabel = _formatLetterDateLabel(letter);
+    final dateLabel = _formatLetterDateLabel(context, letter);
     final confirmed = await showJournalConfirmSheet(
       context: context,
-      title: '删除这封信',
+      title: JournalCopy.of(context).text("删除这封信"),
       subtitle: dateLabel,
-      message: '删除后无法恢复，本地和服务端记录都将被清除。',
-      confirmLabel: '删除',
-      cancelLabel: '取消',
+      message: JournalCopy.of(context).text("删除后无法恢复，本地和服务端记录都将被清除。"),
+      confirmLabel: JournalCopy.of(context).text("删除"),
+      cancelLabel: JournalCopy.of(context).text("取消"),
       destructive: true,
       icon: Icons.delete_outline_rounded,
     );
@@ -274,7 +275,9 @@ class _PastLetterTile extends StatelessWidget {
               onLongPress: onDelete,
               child: Semantics(
                 button: true,
-                label: isExpanded ? '收起 Sarah 信件' : '展开 Sarah 信件',
+                label: isExpanded
+                    ? JournalCopy.of(context).text("收起 Sarah 信件")
+                    : JournalCopy.of(context).text("展开 Sarah 信件"),
                 child: _LetterPaper(
                   letter: letter,
                   expanded: isExpanded,
@@ -440,7 +443,7 @@ class _LetterDate extends StatelessWidget {
     return Row(children: [
       Expanded(
           child: Text(
-        _formatLetterDateLabel(letter),
+        _formatLetterDateLabel(context, letter),
         style: AppTypography.detailTitle.copyWith(
           color: _SarahColors.mutedGold,
           fontFamily: AppTypography.serifFamily,
@@ -457,7 +460,7 @@ class _LetterDate extends StatelessWidget {
   }
 }
 
-String _formatLetterDateLabel(SarahLetter letter) {
+String _formatLetterDateLabel(BuildContext context, SarahLetter letter) {
   if (letter.type != LetterType.welcome) {
     final start = letter.weekStart ??
         (letter.weekEnd?.subtract(const Duration(days: 6)) ??
@@ -468,7 +471,15 @@ String _formatLetterDateLabel(SarahLetter letter) {
     final end = letter.weekEnd ?? start.add(const Duration(days: 6));
     return '${DateFormat('yy.M.d').format(start)} - ${DateFormat('M.d').format(end)}';
   }
-  const names = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  final names = [
+    JournalCopy.of(context).text("周一"),
+    JournalCopy.of(context).text("周二"),
+    JournalCopy.of(context).text("周三"),
+    JournalCopy.of(context).text("周四"),
+    JournalCopy.of(context).text("周五"),
+    JournalCopy.of(context).text("周六"),
+    JournalCopy.of(context).text("周日")
+  ];
   return '${DateFormat('yy.M.d').format(letter.createdAt)} ${names[letter.createdAt.weekday - 1]}';
 }
 
@@ -490,7 +501,7 @@ class _ToggleArrow extends StatelessWidget {
       children: [
         if (expanded)
           IconButton(
-            tooltip: '删除信件',
+            tooltip: JournalCopy.of(context).text("删除信件"),
             onPressed: onDelete,
             icon: Icon(
               Icons.delete_outline_rounded,
@@ -501,7 +512,9 @@ class _ToggleArrow extends StatelessWidget {
         else
           const SizedBox.shrink(),
         IconButton(
-          tooltip: expanded ? '收起信件' : '展开信件',
+          tooltip: expanded
+              ? JournalCopy.of(context).text("收起信件")
+              : JournalCopy.of(context).text("展开信件"),
           onPressed: onTap,
           icon: SizedBox.square(
             dimension: 24,

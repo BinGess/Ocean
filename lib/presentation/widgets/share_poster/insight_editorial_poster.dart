@@ -2,6 +2,7 @@
 /// 极简排版，大字号对比，知性风格
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/entities/insight_report.dart';
 import '../../../core/theme/poster_colors.dart';
@@ -47,7 +48,7 @@ class InsightEditorialPoster extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 杂志头部
-                _buildMagazineHeader(colorScheme),
+                _buildMagazineHeader(context, colorScheme),
 
                 const SizedBox(height: 20),
 
@@ -59,7 +60,7 @@ class InsightEditorialPoster extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // 主标题 - 周洞察
-                _buildMainTitle(colorScheme),
+                _buildMainTitle(context, colorScheme),
 
                 const SizedBox(height: 24),
 
@@ -69,7 +70,7 @@ class InsightEditorialPoster extends StatelessWidget {
                 ),
 
                 // 底部
-                _buildFooter(colorScheme),
+                _buildFooter(context, colorScheme),
               ],
             ),
           ),
@@ -88,7 +89,8 @@ class InsightEditorialPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildMagazineHeader(PosterColorScheme colorScheme) {
+  Widget _buildMagazineHeader(
+      BuildContext context, PosterColorScheme colorScheme) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -96,7 +98,7 @@ class InsightEditorialPoster extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '瞬记',
+              JournalCopy.of(context).text("瞬记"),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -149,12 +151,12 @@ class InsightEditorialPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildMainTitle(PosterColorScheme colorScheme) {
+  Widget _buildMainTitle(BuildContext context, PosterColorScheme colorScheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '周洞察',
+          JournalCopy.of(context).text("周洞察"),
           maxLines: 1,
           softWrap: false,
           overflow: TextOverflow.visible,
@@ -286,7 +288,7 @@ class InsightEditorialPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildFooter(PosterColorScheme colorScheme) {
+  Widget _buildFooter(BuildContext context, PosterColorScheme colorScheme) {
     return Column(
       children: [
         const SizedBox(height: 16),
@@ -306,7 +308,7 @@ class InsightEditorialPoster extends StatelessWidget {
               ),
             ),
             Text(
-              '看见情绪的纹理',
+              JournalCopy.of(context).text("看见情绪的纹理"),
               style: TextStyle(
                 fontSize: 10,
                 color: colorScheme.textSecondary,

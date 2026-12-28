@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "MindFlow";
+"CFBundleName" = "MindFlow";
+"NSMicrophoneUsageDescription" = "Use the microphone to record voice notes.";
+"NSSpeechRecognitionUsageDescription" = "Use speech recognition to transcribe your recordings.";
+"NSFaceIDUsageDescription" = "Unlock MindFlow with Face ID to protect your journal.";

@@ -2,6 +2,7 @@
 /// 管理密码验证、生物识别、自动锁定等功能
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -118,7 +119,8 @@ class AppLockService {
 
       final autoLockStr = await _secureStorage.read(key: _keyAutoLockDuration);
       if (autoLockStr != null) {
-        _autoLockDuration = AutoLockDuration.fromSeconds(int.parse(autoLockStr));
+        _autoLockDuration =
+            AutoLockDuration.fromSeconds(int.parse(autoLockStr));
       } else {
         _autoLockDuration = AutoLockDuration.immediately;
       }
@@ -205,17 +207,20 @@ class AppLockService {
   Future<List<AppBiometricType>> get availableBiometrics async {
     try {
       final available = await _localAuth.getAvailableBiometrics();
-      return available.map((type) {
-        if (type == BiometricType.fingerprint) {
-          return AppBiometricType.fingerprint;
-        } else if (type == BiometricType.face) {
-          return AppBiometricType.face;
-        } else if (type == BiometricType.iris) {
-          return AppBiometricType.iris;
-        } else {
-          return AppBiometricType.none;
-        }
-      }).where((t) => t != AppBiometricType.none).toList();
+      return available
+          .map((type) {
+            if (type == BiometricType.fingerprint) {
+              return AppBiometricType.fingerprint;
+            } else if (type == BiometricType.face) {
+              return AppBiometricType.face;
+            } else if (type == BiometricType.iris) {
+              return AppBiometricType.iris;
+            } else {
+              return AppBiometricType.none;
+            }
+          })
+          .where((t) => t != AppBiometricType.none)
+          .toList();
     } catch (e) {
       debugPrint('AppLockService: 获取生物识别类型失败: $e');
       return [];
@@ -312,7 +317,7 @@ class AppLockService {
   }
 
   /// 使用生物识别验证
-  Future<bool> authenticateWithBiometrics() async {
+  Future<bool> authenticateWithBiometrics({String language = "zh"}) async {
     if (!await isBiometricEnabled) {
       return false;
     }
@@ -320,7 +325,8 @@ class AppLockService {
     try {
       final biometricName = await this.biometricName;
       final authenticated = await _localAuth.authenticate(
-        localizedReason: '请使用 $biometricName 解锁瞬记',
+        localizedReason: JournalCopy(language)
+            .text('请使用 {0} 解锁瞬记', [JournalCopy(language).text(biometricName)]),
         options: const AuthenticationOptions(
           stickyAuth: true,
           biometricOnly: true,

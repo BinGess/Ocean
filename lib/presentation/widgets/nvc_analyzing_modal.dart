@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -163,14 +164,14 @@ class _NVCAnalyzingModalState extends State<NVCAnalyzingModal>
                     _buildAnimatedIcon(reduced),
                     const SizedBox(height: 26),
                     Text(
-                      '正在梳理你的感受',
+                      JournalCopy.of(context).text("正在梳理你的感受"),
                       style: AppTypography.modalTitle.copyWith(
                         color: AppColors.primaryDark,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      '使用 NVC 非暴力沟通框架',
+                    Text(
+                      JournalCopy.of(context).text("使用 NVC 非暴力沟通框架"),
                       style: AppTypography.sectionSubtle,
                     ),
                     const SizedBox(height: 32),
@@ -330,7 +331,7 @@ class _NVCAnalyzingModalState extends State<NVCAnalyzingModal>
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  step.title,
+                  JournalCopy.of(context).text(step.title),
                   style: AppTypography.bodyPrimary.copyWith(
                     fontSize: 15,
                     fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
@@ -387,7 +388,7 @@ class _NVCAnalyzingModalState extends State<NVCAnalyzingModal>
               ),
               const SizedBox(width: 6),
               Text(
-                '分析内容',
+                JournalCopy.of(context).text("分析内容"),
                 style: AppTypography.transcriptionStatus.copyWith(
                   color: AppColors.textMuted,
                 ),

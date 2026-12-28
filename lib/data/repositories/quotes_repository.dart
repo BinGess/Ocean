@@ -8,7 +8,7 @@ import '../datasources/local/hive_database.dart';
 class QuotesRepository {
   final HiveDatabase _hiveDatabase;
   static const String _seedVersionKey = 'quote_version';
-  static const String _seedVersion = '2.4.0';
+  static const String _seedVersion = '2.5.0';
 
   QuotesRepository({required HiveDatabase hiveDatabase})
       : _hiveDatabase = hiveDatabase;
@@ -75,6 +75,8 @@ class QuotesRepository {
       'id': quote.id,
       'content': quote.content,
       if (quote.contentEn != null) 'contentEn': quote.contentEn,
+      if (quote.contentJa != null) 'contentJa': quote.contentJa,
+      if (quote.contentKo != null) 'contentKo': quote.contentKo,
       'author': quote.author,
       'category': _categoryToString(quote.category),
       'targetMoods': quote.targetMoods,

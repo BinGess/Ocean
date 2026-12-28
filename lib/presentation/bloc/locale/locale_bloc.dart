@@ -67,7 +67,11 @@ class LocaleState extends Equatable {
 class LocaleBloc extends Bloc<LocaleEvent, LocaleState> {
   final LocaleService _localeService;
 
-  LocaleBloc(this._localeService) : super(LocaleState.initial()) {
+  LocaleBloc(this._localeService)
+      : super(LocaleState(
+            effectiveLocale: _localeService.getEffectiveLocale(),
+            savedLocale: _localeService.getSavedLocale(),
+            isFollowingSystem: _localeService.isFollowingSystem())) {
     on<LocaleLoad>(_onLoad);
     on<LocaleChange>(_onChange);
   }

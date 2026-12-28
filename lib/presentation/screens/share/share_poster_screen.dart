@@ -2,6 +2,7 @@
 /// 支持三种风格切换和分享功能
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -67,7 +68,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          '分享海报',
+          JournalCopy.of(context).text("分享海报"),
           style: TextStyle(
             color: _isDarkMode ? Colors.white : AppColors.warmInk,
             fontSize: 18,
@@ -173,12 +174,12 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
             LayoutBuilder(builder: (context, box) {
               final save = _buildActionButton(
                   icon: Icons.save_alt,
-                  label: '保存图片',
+                  label: JournalCopy.of(context).text("保存图片"),
                   onTap: _saveToGallery,
                   isPrimary: false);
               final share = _buildActionButton(
                   icon: Icons.share,
-                  label: '分享',
+                  label: JournalCopy.of(context).text("分享"),
                   onTap: _shareImage,
                   isPrimary: true);
               if (box.maxWidth <
@@ -207,31 +208,31 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
         children: [
           _buildStyleOption(
             style: PosterStyle.soulReceipt,
-            label: '票据',
+            label: JournalCopy.of(context).text("票据"),
             icon: Icons.receipt_long,
           ),
           const SizedBox(width: 16),
           _buildStyleOption(
             style: PosterStyle.auraGradient,
-            label: '光晕',
+            label: JournalCopy.of(context).text("光晕"),
             icon: Icons.blur_on,
           ),
           const SizedBox(width: 16),
           _buildStyleOption(
             style: PosterStyle.editorial,
-            label: '杂志',
+            label: JournalCopy.of(context).text("杂志"),
             icon: Icons.article,
           ),
           const SizedBox(width: 16),
           _buildStyleOption(
             style: PosterStyle.swissMinimal,
-            label: '瑞士',
+            label: JournalCopy.of(context).text("瑞士"),
             icon: Icons.grid_on,
           ),
           const SizedBox(width: 16),
           _buildStyleOption(
             style: PosterStyle.glass,
-            label: '玻璃',
+            label: JournalCopy.of(context).text("玻璃"),
             icon: Icons.blur_circular,
           ),
         ],
@@ -334,7 +335,9 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
               ),
             const SizedBox(width: 8),
             Text(
-              _isSharing && isPrimary ? '处理中...' : label,
+              _isSharing && isPrimary
+                  ? JournalCopy.of(context).text("处理中...")
+                  : label,
               style: TextStyle(
                 fontSize: 15,
                 color: isPrimary
@@ -350,6 +353,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
   }
 
   Future<void> _saveToGallery() async {
+    final copy = JournalCopy.of(context);
     setState(() {
       _isSharing = true;
     });
@@ -360,13 +364,14 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       );
 
       if (imageBytes == null) {
-        _showError('生成图片失败');
+        _showError(copy.text("生成图片失败"));
         return;
       }
 
       // 保存到临时目录
       final directory = await getApplicationDocumentsDirectory();
-      final fileName = '瞬记_${DateTime.now().millisecondsSinceEpoch}.png';
+      final fileName =
+          copy.text("瞬记_{0}.png", [DateTime.now().millisecondsSinceEpoch]);
       final filePath = '${directory.path}/$fileName';
       final file = File(filePath);
       await file.writeAsBytes(imageBytes);
@@ -380,27 +385,27 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       // 使用系统分享保存到相册
       await Share.shareXFiles(
         [XFile(filePath)],
-        text: '保存到相册',
+        text: copy.text("保存到相册"),
         sharePositionOrigin: sharePosition,
       );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Row(
               children: [
-                Icon(Icons.check_circle, color: Colors.white, size: 20),
-                SizedBox(width: 8),
-                Text('图片已准备好'),
+                const Icon(Icons.check_circle, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Text(copy.text("图片已准备好")),
               ],
             ),
-            backgroundColor: Color(0xFF5D4E3C),
-            duration: Duration(seconds: 2),
+            backgroundColor: const Color(0xFF5D4E3C),
+            duration: const Duration(seconds: 2),
           ),
         );
       }
     } catch (e) {
-      _showError('保存失败: $e');
+      _showError(copy.text("保存失败: {0}", [e]));
     } finally {
       if (mounted) {
         setState(() {
@@ -411,6 +416,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
   }
 
   Future<void> _shareImage() async {
+    final copy = JournalCopy.of(context);
     setState(() {
       _isSharing = true;
     });
@@ -421,13 +427,14 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       );
 
       if (imageBytes == null) {
-        _showError('生成图片失败');
+        _showError(copy.text("生成图片失败"));
         return;
       }
 
       // 保存到临时目录
       final directory = await getTemporaryDirectory();
-      final fileName = '瞬记_${DateTime.now().millisecondsSinceEpoch}.png';
+      final fileName =
+          copy.text("瞬记_{0}.png", [DateTime.now().millisecondsSinceEpoch]);
       final filePath = '${directory.path}/$fileName';
       final file = File(filePath);
       await file.writeAsBytes(imageBytes);
@@ -441,11 +448,11 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       // 分享
       await Share.shareXFiles(
         [XFile(filePath)],
-        subject: '瞬记 - 看见情绪的纹理',
+        subject: copy.text("瞬记 - 看见情绪的纹理"),
         sharePositionOrigin: sharePosition,
       );
     } catch (e) {
-      _showError('分享失败: $e');
+      _showError(copy.text("分享失败: {0}", [e]));
     } finally {
       if (mounted) {
         setState(() {

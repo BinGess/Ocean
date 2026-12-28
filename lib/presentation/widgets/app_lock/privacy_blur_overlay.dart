@@ -2,6 +2,7 @@
 /// 在 App 进入后台时显示，防止多任务界面窥屏
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
@@ -54,9 +55,9 @@ class PrivacyBlurOverlay extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 // 文字
-                const Text(
-                  '瞬记',
-                  style: TextStyle(
+                Text(
+                  JournalCopy.of(context).text("瞬记"),
+                  style: const TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textSecondary,
@@ -64,9 +65,9 @@ class PrivacyBlurOverlay extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  '安全保护中',
-                  style: TextStyle(
+                Text(
+                  JournalCopy.of(context).text("安全保护中"),
+                  style: const TextStyle(
                     fontSize: 14,
                     color: AppColors.textTertiary,
                     letterSpacing: 1,

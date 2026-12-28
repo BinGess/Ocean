@@ -1,3 +1,4 @@
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import 'journal_ui.dart';
 
@@ -22,10 +23,10 @@ class DeleteConfirmationDialog extends StatelessWidget {
   }) {
     return showJournalConfirmSheet(
       context: context,
-      title: title ?? '确认删除',
-      message: message ?? '确定要删除这条记录吗？删除后无法恢复。',
-      confirmLabel: '删除',
-      cancelLabel: '取消',
+      title: title ?? JournalCopy.of(context).text("确认删除"),
+      message: message ?? JournalCopy.of(context).text("确定要删除这条记录吗？删除后无法恢复。"),
+      confirmLabel: JournalCopy.of(context).text("删除"),
+      cancelLabel: JournalCopy.of(context).text("取消"),
       destructive: true,
       icon: Icons.delete_outline_rounded,
     );
@@ -37,14 +38,15 @@ class DeleteConfirmationDialog extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(title),
+          Text(JournalCopy.of(context).text(title)),
           const SizedBox(height: 12),
-          Text(message, textAlign: TextAlign.center),
+          Text(JournalCopy.of(context).text(message),
+              textAlign: TextAlign.center),
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: JournalAction(
-              '删除',
+              JournalCopy.of(context).text("删除"),
               destructive: true,
               onPressed: onConfirm,
             ),

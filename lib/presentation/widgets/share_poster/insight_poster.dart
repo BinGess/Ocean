@@ -2,6 +2,7 @@
 /// 用于分享周洞察报告
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/entities/insight_report.dart';
 import '../../../core/theme/poster_colors.dart';
@@ -49,7 +50,8 @@ class InsightPoster extends StatelessWidget {
                   colorScheme.accent.withValues(alpha: 0.3),
                 ],
               ),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
             ),
           ),
 
@@ -59,34 +61,34 @@ class InsightPoster extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 头部：标题和日期
-                _buildHeader(colorScheme),
+                _buildHeader(context, colorScheme),
 
                 const SizedBox(height: 24),
 
                 // 情绪概览
-                _buildEmotionOverview(colorScheme),
+                _buildEmotionOverview(context, colorScheme),
 
                 const SizedBox(height: 20),
 
                 // 高频情绪
                 if (report.highFrequencyEmotions.isNotEmpty) ...[
-                  _buildHighFrequencyEmotions(colorScheme),
+                  _buildHighFrequencyEmotions(context, colorScheme),
                   const SizedBox(height: 20),
                 ],
 
                 // 模式洞察
-                _buildPatternInsight(colorScheme),
+                _buildPatternInsight(context, colorScheme),
 
                 const SizedBox(height: 20),
 
                 // 行动建议
                 if (report.actionSuggestions.isNotEmpty)
-                  _buildActionSuggestion(colorScheme),
+                  _buildActionSuggestion(context, colorScheme),
 
                 const SizedBox(height: 24),
 
                 // 品牌信息
-                _buildBranding(colorScheme),
+                _buildBranding(context, colorScheme),
               ],
             ),
           ),
@@ -95,7 +97,7 @@ class InsightPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(PosterColorScheme colorScheme) {
+  Widget _buildHeader(BuildContext context, PosterColorScheme colorScheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -103,7 +105,7 @@ class InsightPoster extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              '周洞察',
+              JournalCopy.of(context).text("周洞察"),
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w600,
@@ -117,7 +119,7 @@ class InsightPoster extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                '${report.recordCount}条记录',
+                JournalCopy.of(context).text("{0}条记录", [report.recordCount]),
                 style: TextStyle(
                   fontSize: 12,
                   color: colorScheme.accent,
@@ -139,7 +141,8 @@ class InsightPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildEmotionOverview(PosterColorScheme colorScheme) {
+  Widget _buildEmotionOverview(
+      BuildContext context, PosterColorScheme colorScheme) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -159,7 +162,7 @@ class InsightPoster extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                '情绪画像',
+                JournalCopy.of(context).text("情绪画像"),
                 style: TextStyle(
                   fontSize: 13,
                   color: colorScheme.textSecondary,
@@ -184,14 +187,15 @@ class InsightPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildHighFrequencyEmotions(PosterColorScheme colorScheme) {
+  Widget _buildHighFrequencyEmotions(
+      BuildContext context, PosterColorScheme colorScheme) {
     final topEmotions = report.highFrequencyEmotions.take(3).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '高频情绪',
+          JournalCopy.of(context).text("高频情绪"),
           style: TextStyle(
             fontSize: 13,
             color: colorScheme.textSecondary,
@@ -224,7 +228,8 @@ class InsightPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildPatternInsight(PosterColorScheme colorScheme) {
+  Widget _buildPatternInsight(
+      BuildContext context, PosterColorScheme colorScheme) {
     // 解析 patternHypothesis 中的 <highlight> 标签
     final pattern = report.patternHypothesis.text;
 
@@ -253,7 +258,7 @@ class InsightPoster extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                '模式洞察',
+                JournalCopy.of(context).text("模式洞察"),
                 style: TextStyle(
                   fontSize: 13,
                   color: colorScheme.textSecondary,
@@ -278,7 +283,8 @@ class InsightPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildActionSuggestion(PosterColorScheme colorScheme) {
+  Widget _buildActionSuggestion(
+      BuildContext context, PosterColorScheme colorScheme) {
     final suggestion = report.actionSuggestions.first;
 
     return Column(
@@ -293,7 +299,7 @@ class InsightPoster extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              '行动建议',
+              JournalCopy.of(context).text("行动建议"),
               style: TextStyle(
                 fontSize: 13,
                 color: colorScheme.textSecondary,
@@ -328,7 +334,7 @@ class InsightPoster extends StatelessWidget {
     );
   }
 
-  Widget _buildBranding(PosterColorScheme colorScheme) {
+  Widget _buildBranding(BuildContext context, PosterColorScheme colorScheme) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -343,7 +349,7 @@ class InsightPoster extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  '瞬',
+                  JournalCopy.of(context).text("瞬"),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -354,7 +360,7 @@ class InsightPoster extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '瞬记',
+              JournalCopy.of(context).text("瞬记"),
               style: TextStyle(
                 fontSize: 13,
                 color: colorScheme.textSecondary,
@@ -364,7 +370,7 @@ class InsightPoster extends StatelessWidget {
           ],
         ),
         Text(
-          '看见情绪的纹理',
+          JournalCopy.of(context).text("看见情绪的纹理"),
           style: TextStyle(
             fontSize: 11,
             color: colorScheme.textSecondary.withValues(alpha: 0.7),

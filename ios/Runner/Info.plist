@@ -33,6 +33,8 @@
 		<string>zh_CN</string>
 		<string>zh-Hans</string>
 		<string>en</string>
+		<string>ja</string>
+		<string>ko</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

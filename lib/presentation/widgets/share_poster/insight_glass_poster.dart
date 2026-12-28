@@ -1,6 +1,7 @@
 /// 洞察周报 - 玻璃拟态风格
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../domain/entities/insight_report.dart';
@@ -60,7 +61,8 @@ class InsightGlassPoster extends StatelessWidget {
                 color: (isDarkMode ? Colors.white : Colors.white)
                     .withValues(alpha: isDarkMode ? 0.08 : 0.22),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: isDarkMode ? 0.12 : 0.35),
+                  color:
+                      Colors.white.withValues(alpha: isDarkMode ? 0.12 : 0.35),
                 ),
                 borderRadius: BorderRadius.circular(18),
               ),
@@ -72,7 +74,7 @@ class InsightGlassPoster extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '周洞察',
+                        JournalCopy.of(context).text("周洞察"),
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
@@ -80,7 +82,8 @@ class InsightGlassPoster extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${report.recordCount ?? 0}条记录',
+                        JournalCopy.of(context)
+                            .text("{0}条记录", [report.recordCount ?? 0]),
                         style: TextStyle(
                           fontSize: 11,
                           color: colorScheme.textSecondary,

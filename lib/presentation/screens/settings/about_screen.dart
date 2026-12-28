@@ -112,8 +112,10 @@ class _AboutScreenState extends State<AboutScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            AppConstants.appName,
+          Text(
+            l10n.locale.languageCode == 'zh'
+                ? AppConstants.appName
+                : l10n.appTitle,
             style: AppTypography.modalTitle,
           ),
           const SizedBox(height: 6),

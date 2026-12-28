@@ -147,8 +147,7 @@ void main() {
           child: RecordsScreen(
               database: db, dailySummaryService: _Summary(score)))));
       await tester.pumpAndSettle();
-      expect(find.textContaining('仅供参考'),
-          score == null ? findsNothing : findsOneWidget);
+      expect(find.textContaining('仅供参考'), findsNothing);
       expect(find.text('Good day'), score == null ? findsNothing : findsOneWidget);
       expect(find.textContaining('情绪指数'),
           score == null ? findsNothing : findsOneWidget);

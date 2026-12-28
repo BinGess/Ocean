@@ -2,6 +2,7 @@
 /// 用于首次使用AI功能时请求用户授权，采用统一暖纸底部面板上滑呈现
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
@@ -115,7 +116,7 @@ class AIAuthDialog extends StatelessWidget {
     final uri = Uri.parse(url);
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      showJournalSnackBar(context, '无法打开隐私政策链接');
+      showJournalSnackBar(context, JournalCopy.of(context).text("无法打开隐私政策链接"));
     }
   }
 }

@@ -33,6 +33,7 @@
 
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -198,13 +199,14 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                     // 事实观察
                     _buildAnimatedCard(
                       index: 0,
-                      card: const _NVCDemoCard(
+                      card: _NVCDemoCard(
                         icon: Icons.visibility_outlined,
-                        iconColor: Color(0xFF48697A),
-                        iconBgColor: Color(0xFFE6EEF2),
-                        title: '事实观察',
-                        subtitle: '客观描述发生的事',
-                        body: _DemoData.observationText,
+                        iconColor: const Color(0xFF48697A),
+                        iconBgColor: const Color(0xFFE6EEF2),
+                        title: JournalCopy.of(context).text("事实观察"),
+                        subtitle: JournalCopy.of(context).text("客观描述发生的事"),
+                        body: JournalCopy.of(context)
+                            .text(_DemoData.observationText),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -212,13 +214,14 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                     // 我现在的感受
                     _buildAnimatedCard(
                       index: 1,
-                      card: const _NVCDemoCard(
+                      card: _NVCDemoCard(
                         icon: Icons.favorite_border,
-                        iconColor: Color(0xFFB28C7F),
-                        iconBgColor: Color(0xFFF3E8E5),
-                        title: '我现在的感受',
-                        subtitle: '此刻的情绪状态',
-                        body: _DemoData.feelingsText,
+                        iconColor: const Color(0xFFB28C7F),
+                        iconBgColor: const Color(0xFFF3E8E5),
+                        title: JournalCopy.of(context).text("我现在的感受"),
+                        subtitle: JournalCopy.of(context).text("此刻的情绪状态"),
+                        body: JournalCopy.of(context)
+                            .text(_DemoData.feelingsText),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -226,13 +229,13 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                     // 我需要
                     _buildAnimatedCard(
                       index: 2,
-                      card: const _NVCDemoCard(
+                      card: _NVCDemoCard(
                         icon: Icons.eco_outlined,
-                        iconColor: Color(0xFF8D9D86),
-                        iconBgColor: Color(0xFFE8F0E5),
-                        title: '我需要',
-                        subtitle: '未被满足的深层需求',
-                        body: _DemoData.needsText,
+                        iconColor: const Color(0xFF8D9D86),
+                        iconBgColor: const Color(0xFFE8F0E5),
+                        title: JournalCopy.of(context).text("我需要"),
+                        subtitle: JournalCopy.of(context).text("未被满足的深层需求"),
+                        body: JournalCopy.of(context).text(_DemoData.needsText),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -240,13 +243,14 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                     // 行动 Tips
                     _buildAnimatedCard(
                       index: 3,
-                      card: const _NVCDemoCard(
+                      card: _NVCDemoCard(
                         icon: Icons.tips_and_updates_outlined,
                         iconColor: AppColors.accent,
                         iconBgColor: AppColors.accentWarm,
-                        title: '行动 Tips',
-                        subtitle: '具体可行的下一步',
-                        body: _DemoData.requestText,
+                        title: JournalCopy.of(context).text("行动 Tips"),
+                        subtitle: JournalCopy.of(context).text("具体可行的下一步"),
+                        body:
+                            JournalCopy.of(context).text(_DemoData.requestText),
                       ),
                     ),
 
@@ -286,9 +290,9 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
               color: AppColors.accentLight,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Text(
-              '快速了解 NVC',
-              style: TextStyle(
+            child: Text(
+              JournalCopy.of(context).text("快速了解 NVC"),
+              style: const TextStyle(
                 fontSize: 13,
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
@@ -297,7 +301,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           ),
           Semantics(
             button: true,
-            label: '跳过引导',
+            label: JournalCopy.of(context).text("跳过引导"),
             child: TextButton(
               onPressed: _complete,
               style: TextButton.styleFrom(
@@ -307,9 +311,9 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: const Text(
-                '跳过',
-                style: TextStyle(fontSize: 15),
+              child: Text(
+                JournalCopy.of(context).text("跳过"),
+                style: const TextStyle(fontSize: 15),
               ),
             ),
           ),
@@ -319,22 +323,22 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
   }
 
   Widget _buildHeader() {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '先看一个例子',
-          style: TextStyle(
+          JournalCopy.of(context).text("先看一个例子"),
+          style: const TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
             height: 1.2,
           ),
         ),
-        SizedBox(height: 8),
+        const SizedBox(height: 8),
         Text(
-          '这是一条真实感的情绪记录，看看 App 是如何理解它的。',
-          style: TextStyle(
+          JournalCopy.of(context).text("这是一条真实感的情绪记录，看看 App 是如何理解它的。"),
+          style: const TextStyle(
             fontSize: 15,
             color: AppColors.textTertiary,
             height: 1.5,
@@ -361,7 +365,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
               Icon(Icons.edit_note_outlined, size: 16, color: Colors.grey[400]),
               const SizedBox(width: 6),
               Text(
-                '原始记录',
+                JournalCopy.of(context).text("原始记录"),
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.grey[400],
@@ -374,7 +378,11 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           AnimatedBuilder(
             animation: _typingAnimation,
             builder: (context, _) {
-              final displayed = _entryText.substring(0, _typingAnimation.value);
+              final entry = JournalCopy.of(context).text(_entryText);
+              final count =
+                  (_typingAnimation.value * entry.length / _entryText.length)
+                      .round();
+              final displayed = entry.substring(0, count);
               return Text.rich(
                   TextSpan(children: [
                     TextSpan(text: displayed),
@@ -407,9 +415,9 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           ),
         ),
         const SizedBox(width: 8),
-        const Text(
-          'NVC 分析',
-          style: TextStyle(
+        Text(
+          JournalCopy.of(context).text("NVC 分析"),
+          style: const TextStyle(
             fontSize: 13,
             color: AppColors.textTertiary,
             fontWeight: FontWeight.w600,
@@ -442,21 +450,21 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
               borderRadius: BorderRadius.circular(14),
             ),
           ),
-          child: const Row(
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Flexible(
                   child: Text(
-                '现在换你来试试',
+                JournalCopy.of(context).text("现在换你来试试"),
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.3,
                 ),
               )),
-              SizedBox(width: 6),
-              Icon(Icons.arrow_forward, size: 18),
+              const SizedBox(width: 6),
+              const Icon(Icons.arrow_forward, size: 18),
             ],
           ),
         ),

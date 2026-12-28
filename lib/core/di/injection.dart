@@ -92,6 +92,8 @@ Future<void> configureDependencies() async {
   getIt.registerLazySingleton<OceanApiClient>(
     () => OceanApiClient(
       tokenStore: getIt<OceanTokenStore>(),
+      preferredLanguage: () =>
+          getIt<LocaleService>().getEffectiveLocale().languageCode,
       // Refresh Token 失效时：通知全局 session-expiry 事件流，
       // 主导航展示当前会话的重新登录提示。
       onSessionExpired: () {

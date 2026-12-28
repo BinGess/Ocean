@@ -2,6 +2,7 @@
 /// 高对比、严格间距、理性网格
 library;
 
+import 'package:mindflow/l10n/journal_copy.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/poster_colors.dart';
@@ -20,9 +21,8 @@ class SwissMinimalPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lightScheme = PosterColors.getSchemeForEmotions(data.emotions);
-    final colorScheme = isDarkMode
-        ? PosterColors.getDarkScheme(lightScheme)
-        : lightScheme;
+    final colorScheme =
+        isDarkMode ? PosterColors.getDarkScheme(lightScheme) : lightScheme;
 
     final dateFormat = DateFormat('yyyy.MM.dd');
     final timeFormat = DateFormat('HH:mm');
@@ -54,7 +54,7 @@ class SwissMinimalPoster extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '瞬记',
+                  JournalCopy.of(context).text("瞬记"),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -81,7 +81,7 @@ class SwissMinimalPoster extends StatelessWidget {
 
             // Main title
             Text(
-              data.mainFeeling ?? '记录',
+              data.mainFeeling ?? JournalCopy.of(context).text("记录"),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -97,7 +97,7 @@ class SwissMinimalPoster extends StatelessWidget {
             Text(
               data.emotions.isNotEmpty
                   ? data.emotions.take(4).join(' · ')
-                  : '情绪轨迹',
+                  : JournalCopy.of(context).text("情绪轨迹"),
               style: TextStyle(
                 fontSize: 12,
                 color: colorScheme.textSecondary,
