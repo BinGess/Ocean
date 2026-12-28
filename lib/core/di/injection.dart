@@ -55,6 +55,7 @@ import '../../presentation/bloc/sarah/sarah_bloc.dart';
 import '../../presentation/bloc/locale/locale_bloc.dart';
 import '../services/locale_service.dart';
 import '../services/push_notification_service.dart';
+import '../services/app_review_service.dart';
 
 final getIt = GetIt.instance;
 
@@ -251,6 +252,18 @@ Future<void> configureDependencies() async {
     () => DeepAnalysisLocalService(database: getIt<HiveDatabase>()),
   );
 
+  getIt.registerLazySingleton<AppReviewClient>(
+    () => const MethodChannelAppReviewClient(),
+  );
+
+  getIt.registerLazySingleton<AppReviewService>(
+    () => AppReviewService(
+      database: getIt<HiveDatabase>(),
+      recordRepository: getIt<RecordRepository>(),
+      reviewClient: getIt<AppReviewClient>(),
+    ),
+  );
+
   getIt.registerLazySingleton<OceanSyncService>(
     () => OceanSyncService(
       api: getIt<OceanApiClient>(),
@@ -379,6 +392,7 @@ Future<void> configureDependencies() async {
       deepAnalysisService: getIt<DeepAnalysisLocalService>(),
       accountService: getIt<OceanAccountService>(),
       refreshService: getIt<OceanAccountDataRefreshService>(),
+      appReviewService: getIt<AppReviewService>(),
     ),
   );
 
