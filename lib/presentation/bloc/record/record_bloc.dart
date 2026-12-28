@@ -11,6 +11,7 @@ import '../../../domain/usecases/update_record_usecase.dart';
 import '../../../domain/repositories/record_repository.dart';
 import '../../../domain/repositories/ai_repository.dart';
 import '../../../core/services/ai_auth_service.dart';
+import '../../../core/services/app_review_service.dart';
 import '../../../core/services/daily_summary_service.dart';
 import '../../../core/services/deep_analysis_local_service.dart';
 import '../../../core/services/ocean_account_service.dart';
@@ -28,6 +29,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
   final DeepAnalysisLocalService? deepAnalysisService;
   final OceanAccountService? accountService;
   final OceanAccountDataRefreshService? refreshService;
+  final AppReviewService? appReviewService;
 
   RecordBloc({
     required this.createQuickNoteUseCase,
@@ -40,6 +42,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     this.deepAnalysisService,
     this.accountService,
     this.refreshService,
+    this.appReviewService,
   }) : super(RecordState.initial()) {
     // 注册事件处理器
     on<RecordCreateQuickNote>(_onCreateQuickNote);
@@ -202,6 +205,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
 
       unawaited(_refreshDailySummaryAfterSave(record.createdAt));
       unawaited(_syncAccountDataAfterRecordMutation());
+      unawaited(_maybeRequestReviewAfterSuccessfulSave(record));
     } catch (e) {
       debugPrint('RecordBloc: Create quick note failed: $e');
       emit(state.copyWith(
@@ -478,6 +482,14 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     // 1. 找到记录
     // 2. 根据新模式重新分析
     // 3. 更新记录
+  }
+
+  Future<void> _maybeRequestReviewAfterSuccessfulSave(Record record) async {
+    try {
+      await appReviewService?.onSuccessfulRecordSaved(record);
+    } catch (e) {
+      debugPrint('RecordBloc: App review prompt failed: $e');
+    }
   }
 
   Future<void> _syncAccountDataAfterRecordMutation() async {

@@ -1,4 +1,5 @@
 import Flutter
+import StoreKit
 import UIKit
 import UserNotifications
 
@@ -89,6 +90,7 @@ import UserNotifications
     if let controller = window?.rootViewController as? FlutterViewController {
       ICloudSyncChannel.configure(messenger: controller.binaryMessenger)
       PushNotificationChannel.configure(messenger: controller.binaryMessenger)
+      AppReviewChannel.configure(messenger: controller.binaryMessenger)
     }
   }
 }
@@ -188,5 +190,41 @@ enum PushNotificationChannel {
       return
     }
     ch.invokeMethod("onNotificationTap", arguments: payload)
+  }
+}
+
+// MARK: - App Store Review Channel
+
+/// Flutter → 原生：请求系统评分弹窗（SKStoreReviewController）
+private enum AppReviewChannel {
+  private static let channelName = "mindflow/app_review"
+
+  static func configure(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "isAvailable":
+        result(true)
+      case "requestReview":
+        DispatchQueue.main.async {
+          requestReview()
+          result(nil)
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private static func requestReview() {
+    if #available(iOS 14.0, *) {
+      let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+      if let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+          ?? scenes.first {
+        SKStoreReviewController.requestReview(in: scene)
+        return
+      }
+    }
+    SKStoreReviewController.requestReview()
   }
 }
