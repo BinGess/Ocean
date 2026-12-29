@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mindflow/core/di/injection.dart';
+import 'package:mindflow/core/network/ocean_api_client.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'package:mindflow/core/services/daily_summary_service.dart';
+import 'package:mindflow/core/services/sarah_companion_service.dart';
 import 'package:mindflow/domain/entities/insight_report.dart';
 import 'package:mindflow/domain/entities/nvc_analysis.dart';
 import 'package:mindflow/domain/entities/record.dart';
@@ -20,6 +23,17 @@ import 'package:mindflow/presentation/bloc/record/record_bloc.dart';
 import 'package:mindflow/presentation/screens/record_detail/record_detail_screen.dart';
 import 'package:mindflow/presentation/widgets/nvc_analyzing_modal.dart';
 import 'package:mindflow/presentation/widgets/sarah_avatar.dart';
+
+class _ComfortApi extends Fake implements OceanApiClient {
+  final requests = <Map<String, dynamic>>[];
+
+  @override
+  Future<Map<String, dynamic>> postAI(String path, Map<String, dynamic> body,
+      Future<bool> Function() authorized) async {
+    requests.add(body);
+    return {'reply': requests.length == 1 ? '你最怕他们怎么看你？' : '这三周辛苦了。'};
+  }
+}
 
 void main() {
   RecordBloc buildBloc(_PendingAIRepository aiRepository,
@@ -136,6 +150,12 @@ void main() {
   testWidgets(
       'Sarah 2.0 record renders 4-layer stream, single avatar, and bounded 2-round comfort',
       (tester) async {
+    final api = _ComfortApi();
+    getIt.registerSingleton<SarahCompanionService>(SarahCompanionService(
+      oceanApi: api,
+      authService: _AuthorizedAIAuthService(),
+    ));
+    addTearDown(() => getIt.unregister<SarahCompanionService>());
     final aiRepository = _PendingAIRepository();
     final bloc = buildBloc(aiRepository);
 
@@ -222,6 +242,14 @@ void main() {
     await tester.tap(followUpSend);
     await tester.pumpAndSettle();
     expect(followUpInput, findsOneWidget);
+    final first = api.requests.single;
+    expect(first['round'], 1);
+    expect(first.containsKey('previousExchange'), isFalse);
+    expect(first['initialResponse'], {
+      'comfort': '准备了那么久却被连着追问，胸口发闷太正常了，先让我陪你喘口气。',
+      'narrative': '听下来，在方案评审被反复质疑后，你心里涌起了委屈，其实你只是很渴望心血获得认可。',
+    });
+    expect(find.text('你最怕他们怎么看你？'), findsOneWidget);
 
     await tester.enterText(
       followUpInput,
@@ -232,6 +260,15 @@ void main() {
     await tester.pumpAndSettle();
 
     // 满 2 轮后输入框收起，展示温和告别提示
+    expect(api.requests, hasLength(2));
+    final second = api.requests.last;
+    expect(second['round'], 2);
+    expect(second['initialResponse'], first['initialResponse']);
+    expect(second['previousExchange'], {
+      'userText': '我总是害怕别人觉得我能力不行',
+      'sarahReply': '你最怕他们怎么看你？',
+    });
+    expect(second['userReply'], '其实我已经连续加班三周了');
     expect(find.byKey(const ValueKey('sarah-followup-input')), findsNothing);
     expect(find.textContaining('先好好照顾自己'), findsOneWidget);
   });

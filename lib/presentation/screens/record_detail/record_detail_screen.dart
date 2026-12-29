@@ -57,16 +57,6 @@ class RecordDetailScreen extends StatefulWidget {
   State<RecordDetailScreen> createState() => _RecordDetailScreenState();
 }
 
-class _FollowUpExchange {
-  const _FollowUpExchange({
-    required this.userText,
-    required this.sarahReply,
-  });
-
-  final String userText;
-  final String sarahReply;
-}
-
 class _RecordDetailScreenState extends State<RecordDetailScreen> {
   late List<String> _selectedMoods;
   late DateTime _selectedDateTime;
@@ -78,7 +68,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
   bool _followUpExpanded = false;
   bool _sendingFollowUp = false;
   final TextEditingController _followUpController = TextEditingController();
-  final List<_FollowUpExchange> _followUpExchanges = [];
+  final List<SarahFollowUpExchange> _followUpExchanges = [];
 
   final List<DeepAnalysisResult> _deepAnalyses = [];
 
@@ -504,6 +494,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       nvc: _currentNvc,
       userReply: text,
       round: round,
+      previousExchange: round == 2 ? _followUpExchanges.single : null,
       languageCode: languageCode,
     );
     if (!mounted) return;
@@ -512,7 +503,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     setState(() {
       _sendingFollowUp = false;
       _followUpExchanges.add(
-        _FollowUpExchange(userText: text, sarahReply: reply),
+        (userText: text, sarahReply: reply),
       );
     });
   }

@@ -117,6 +117,38 @@ void main() {
   });
 
   group('SarahCompanionService — 边界追问与危机保护', () {
+    test('上一轮含屏蔽话题时整组省略，下一条记录不带上次内容', () async {
+      final ocean = _CapturingOcean();
+      final service = SarahCompanionService(
+        oceanApi: ocean,
+        authService: _Authorized(),
+      );
+      await service.addAvoidTopic('前任');
+      await service.generateFollowUpReply(
+        transcription: '今天聊到从前。',
+        nvc: NVCAnalysis(
+          observation: '今天聊到从前。',
+          feelings: const [],
+          needs: const [],
+          comfort: '前任的事很难放下。',
+          narrative: '你想让自己轻松一点。',
+          analyzedAt: DateTime(2026, 12, 29),
+        ),
+        userReply: '对。',
+        round: 2,
+        previousExchange: (userText: '我想起前任。', sarahReply: '你很想念吗？'),
+      );
+      expect(ocean.body!['initialResponse'], {'narrative': '你想让自己轻松一点。'});
+      expect(ocean.body!.containsKey('previousExchange'), isFalse);
+      await service.generateFollowUpReply(
+        transcription: '今天开会了。',
+        userReply: '没说完。',
+        round: 1,
+      );
+      expect(ocean.body!.containsKey('initialResponse'), isFalse);
+      expect(ocean.body!.containsKey('previousExchange'), isFalse);
+    });
+
     test('追问向服务端上送现有风格/昵称/屏蔽词，且高危输入优先返回保护文案', () async {
       final ocean = _CapturingOcean();
       final service = SarahCompanionService(

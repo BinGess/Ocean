@@ -61,11 +61,15 @@
 
 ### 请求体
 
+每轮可传 `initialResponse`，其中 `comfort`、`narrative` 分别为用户看到的安抚和梳理。第二轮另传 `previousExchange`，其中 `userText` 和 `sarahReply` 是详情页暂存的第一轮问答。当前补充仍单独放在 `userReply`。旧记录或旧客户端可省略上下文。先升级服务端字段校验，再发布客户端。
+
 ```json
 {
-  "transcription": "用户原始日记文本",
-  "userReply": "用户补充的卡点或追问文本",
-  "round": 1,
+  "transcription": "开会时领导打断了我。",
+  "initialResponse": {"comfort": "没能把话讲完，挺委屈吧。", "narrative": "你希望自己的意见能被听见。"},
+  "previousExchange": {"userText": "他答应过不会再这样。", "sarahReply": "你更难过的是他没有守约吗？"},
+  "userReply": "对，就是这件事。",
+  "round": 2,
   "style": "warm",
   "nickname": "小海",
   "avoidTopics": ["前任", "年终绩效"]
@@ -76,7 +80,7 @@
 
 ```json
 {
-  "reply": "谢谢你把这一层也说给我听……"
+  "reply": "原来压在心里的是那句没兑现的承诺。你认真相信过他，这份失望我听到了。\n— Sarah"
 }
 ```
 

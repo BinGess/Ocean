@@ -10,6 +10,9 @@ import 'ai_auth_service.dart';
 import 'ocean_record_ownership_service.dart';
 import 'pro_subscription_service.dart';
 
+/// 仅保留在当前详情页中的一组问答，包含用户实际看到的回复。
+typedef SarahFollowUpExchange = ({String userText, String sarahReply});
+
 /// Sarah 的回应风格偏好
 enum SarahResponseStyle {
   /// 温柔安抚（默认）：先稳稳接住委屈与疲惫，不急着讲道理
@@ -1029,6 +1032,7 @@ class SarahCompanionService extends ChangeNotifier {
     NVCAnalysis? nvc,
     required String userReply,
     required int round,
+    SarahFollowUpExchange? previousExchange,
     String languageCode = 'zh',
     DateTime? now,
   }) async {
@@ -1059,15 +1063,35 @@ class SarahCompanionService extends ChangeNotifier {
         auth != null &&
         await auth.isAuthorized) {
       try {
+        // 仅传当前记录可见的回应和上一轮，不携带其他日记或记忆档案。
+        final topics = getAvoidTopics();
+        bool allowed(String? text, {int limit = 2000}) =>
+            text != null &&
+            text.trim().isNotEmpty &&
+            text.runes.length <= limit &&
+            !_containsAvoidTopic(text, topics);
+        final initialResponse = {
+          if (allowed(nvc?.comfort)) 'comfort': nvc!.comfort!.trim(),
+          if (allowed(nvc?.narrative)) 'narrative': nvc!.narrative!.trim(),
+        };
         final response = await ocean.postAI(
           'ai/sarah-comfort',
           {
             'transcription': transcription,
             'userReply': userReply.trim(),
             'round': round,
+            if (initialResponse.isNotEmpty) 'initialResponse': initialResponse,
+            if (round == 2 &&
+                previousExchange != null &&
+                allowed(previousExchange.userText, limit: 12000) &&
+                allowed(previousExchange.sarahReply))
+              'previousExchange': {
+                'userText': previousExchange.userText,
+                'sarahReply': previousExchange.sarahReply,
+              },
             'style': responseStyle.storageValue,
             'nickname': displayNickname(),
-            'avoidTopics': getAvoidTopics(),
+            'avoidTopics': topics,
           },
           () => auth.isAuthorized,
         );
