@@ -114,6 +114,9 @@ class RecordModel extends HiveObject {
               'insight': entity.nvc!.insight,
               // NVC 智能体的分诊结果；缺失会让历史记录的推荐徽章回退到关键词路由
               'recommendedMethod': entity.nvc!.recommendedMethod,
+              'comfort': entity.nvc!.comfort,
+              'narrative': entity.nvc!.narrative,
+              'isCrisis': entity.nvc!.isCrisis,
               'analyzedAt': entity.nvc!.analyzedAt.toIso8601String(),
             }
           : null,

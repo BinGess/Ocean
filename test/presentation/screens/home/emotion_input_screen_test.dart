@@ -177,26 +177,29 @@ void main() {
     await tester.tap(find.text('open input'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '今天发布流程卡住了');
-    await tester.tap(find.text('AI 分析'));
+    await tester.tap(find.text('让 Sarah 回应'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('仅供参考'), findsOneWidget);
-    expect(find.text('行动建议'), findsOneWidget);
-
-    await tester.tap(
-      find.byKey(const ValueKey('nvc-confirm-complete-button')),
-    );
-    await tester.pump();
-    await tester.pumpAndSettle();
-
+    // 自动落库并直接进入统一四层心事详情页（跳过二次确认浮层）
     expect(repository.createdRecords, hasLength(1));
     expect(repository.createdRecords.single.processingMode,
         ProcessingMode.withNVC);
     expect(repository.createdRecords.single.nvc?.observation, '今天发布流程卡住了');
-    expect(find.text('open input'), findsOneWidget);
+    expect(repository.createdRecords.single.nvc?.comfort, isNotEmpty);
+    expect(repository.createdRecords.single.nvc?.narrative, isNotEmpty);
     expect(find.byType(EmotionInputScreen), findsNothing);
+    expect(find.text('Sarah 的第一句安抚'), findsOneWidget);
+    expect(find.text('Sarah 帮你理一理'), findsOneWidget);
+    expect(find.textContaining('仅供参考'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('record-detail-done-button')),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('open input'), findsOneWidget);
   });
 }
 

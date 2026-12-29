@@ -8,6 +8,7 @@
 library;
 
 import 'package:mindflow/core/services/ai_auth_service.dart';
+import 'package:mindflow/core/services/sarah_companion_service.dart';
 import 'package:mindflow/core/network/ocean_api_client.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -25,6 +26,10 @@ class CozeAIService {
 
   final OceanApiClient? ocean;
   final AIAuthService? auth;
+
+  /// Sarah 陪伴设置（回应风格 / 昵称 / 不想再提的话题）来源。
+  /// 仅用于把现有设置随 NVC 请求上送，供服务端个性化 comfort 语气；缺省不发送。
+  final SarahCompanionService? sarahCompanion;
   Future<void> _checkConsent() async {
     if (await auth?.isAuthorized != true) {
       throw StateError('ai_authorization_required');
@@ -34,7 +39,8 @@ class CozeAIService {
   Future<Map<String, dynamic>> _proxy(String name, Map<String, dynamic> body) =>
       ocean!.postAI('ai/$name', body, () => auth!.isAuthorized);
 
-  CozeAIService({Dio? dio, this.ocean, this.auth}) : _dio = dio ?? Dio() {
+  CozeAIService({Dio? dio, this.ocean, this.auth, this.sarahCompanion})
+      : _dio = dio ?? Dio() {
     if (EnvConfig.useClientCoze) _configureDio();
   }
 
@@ -61,7 +67,18 @@ class CozeAIService {
       {int maxRetries = 2}) async {
     await _checkConsent();
     if (!EnvConfig.useClientCoze) {
-      final data = await _proxy('nvc', {'transcription': transcription});
+      // Sarah 2.0 新客户端显式走服务端 /api/v1/ai/nvc-v2；
+      // 版本由路径决定，不依赖 style 等可选字段推断，也不回退旧接口。
+      // 随请求携带现有设置中的回应风格 / 昵称 / 不想再提的话题，
+      // 供服务端个性化 comfort 语气（契约未显式声明时服务端可安全忽略）。
+      final body = <String, dynamic>{'transcription': transcription};
+      final sarah = sarahCompanion;
+      if (sarah != null) {
+        body['style'] = sarah.responseStyle.storageValue;
+        body['nickname'] = sarah.displayNickname();
+        body['avoidTopics'] = sarah.getAvoidTopics();
+      }
+      final data = await _proxy('nvc-v2', body);
       return _parseFlexibleNVCJson(_unwrapAgentResponse(data), transcription);
     }
     if (!EnvConfig.isCozeConfigured) {
@@ -737,6 +754,25 @@ class CozeAIService {
         json['recommended_method'] ?? json['recommendedMethod'] ?? json['推荐方法'];
     final recommendedMethod = recommendedMethodRaw?.toString().trim();
 
+    // Sarah 2.0 拟人化回应字段（向后兼容：服务端尚未返回时保持 null）
+    final comfortRaw = json['comfort'] ??
+        json['sarah_comfort'] ??
+        json['sarahComfort'] ??
+        json['安抚'] ??
+        json['第一句安抚'];
+    final comfort = comfortRaw?.toString().trim();
+
+    final narrativeRaw = json['narrative'] ??
+        json['sarah_narrative'] ??
+        json['sarahNarrative'] ??
+        json['梳理'] ??
+        json['口语梳理'];
+    final narrative = narrativeRaw?.toString().trim();
+
+    final isCrisis = json['is_crisis'] == true ||
+        json['isCrisis'] == true ||
+        json['crisis'] == true;
+
     return NVCAnalysis(
       observation: observation,
       feelings: feelings,
@@ -745,6 +781,9 @@ class CozeAIService {
       insight: insight,
       recommendedMethod:
           (recommendedMethod?.isEmpty ?? true) ? null : recommendedMethod,
+      comfort: (comfort?.isEmpty ?? true) ? null : comfort,
+      narrative: (narrative?.isEmpty ?? true) ? null : narrative,
+      isCrisis: isCrisis,
       analyzedAt: _analysisTime(json),
     );
   }
@@ -768,8 +807,9 @@ class CozeAIService {
     // 检查配置
     await _checkConsent();
     if (!EnvConfig.useClientCoze) {
+      // Sarah 2.0 新客户端显式走服务端 /api/v1/ai/daily-summary-v2。
       final day = date.toIso8601String().split('T').first;
-      final response = await _proxy('daily-summary', {
+      final response = await _proxy('daily-summary-v2', {
         'date': day,
         'records': [
           for (final r in records)
@@ -794,10 +834,12 @@ class CozeAIService {
       );
     }
 
-    // 检查记录数量（至少需要 2 条）
-    if (records.length < 2) {
+    // 检查记录数量（至少 2 条，或 1 条满 15 字）
+    if (records.isEmpty ||
+        (records.length == 1 &&
+            records.first.content.trim().runes.length < 15)) {
       throw CozeAPIException(
-        '记录数量不足，至少需要 2 条记录才能生成日总结',
+        '记录内容不足，暂无法生成今日小纸条',
         code: 'INSUFFICIENT_RECORDS',
       );
     }

@@ -2,6 +2,7 @@
 library;
 
 export 'poster_data.dart';
+export 'sarah_note_poster.dart';
 export 'soul_receipt_poster.dart';
 export 'aura_gradient_poster.dart';
 export 'editorial_poster.dart';

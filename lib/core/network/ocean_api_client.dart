@@ -719,8 +719,16 @@ class OceanApiClient
 
   Future<Map<String, dynamic>> postAI(String path, Map<String, dynamic> body,
       Future<bool> Function() authorized) async {
-    if (!const {'ai/nvc', 'ai/daily-summary', 'ai/deep-analysis'}
-        .contains(path)) {
+    if (!const {
+      // v1：老客户端沿用，契约不变。
+      'ai/nvc',
+      'ai/daily-summary',
+      // v2：Sarah 2.0 新客户端显式调用。
+      'ai/nvc-v2',
+      'ai/daily-summary-v2',
+      'ai/deep-analysis',
+      'ai/sarah-comfort',
+    }.contains(path)) {
       throw ArgumentError.value(path, 'path');
     }
     final initial = await tokenStore.readTokens();

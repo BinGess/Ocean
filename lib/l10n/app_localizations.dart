@@ -245,7 +245,7 @@ class AppLocalizations {
       'playVoice': "播放录音",
       'pauseVoice': "暂停录音",
       'dailyReminder': "每日记录提醒",
-      'reminderPrompt': "要不要花 30 秒，记下此刻的心情？",
+      'reminderPrompt': "今天过得怎么样？花 30 秒跟 Sarah 说一句吧。",
       'reminderDenied': "未开启通知，前往系统设置",
       'reminderFailed': "提醒设置失败，请重试",
       'repeatedTag': "第 {n} 次",
@@ -436,6 +436,88 @@ class AppLocalizations {
       'deleteAccountButton': '永久删除',
       'deleteAccountSuccess': '账号已删除',
       'deleteAccountFailed': '删除失败，请稍后重试',
+      // Sarah 2.0 拟人化陪伴扩展
+      'sarahOnboardMeetTitle': '你好呀，我是 Sarah',
+      'sarahOnboardMeetBody':
+          '以后每一次情绪波动、委屈或开心，你都可以花 30 秒说给我听。我不评判你，只陪你把心事慢慢理顺。',
+      'sarahOnboardNicknameLabel': '我可以怎么称呼你？（可随时修改）',
+      'sarahOnboardNicknameHint': '输入昵称，或留空',
+      'sarahOnboardNext': '继续',
+      'sarahOnboardStyleTitle': '你希望我平时怎么回应你？',
+      'sarahOnboardStyleSubtitle': '随时都可以在「我的 · Sarah 记得的你」里切换',
+      'sarahStyleWarmTitle': '温柔安抚',
+      'sarahStyleWarmDesc': '先稳稳接住你的委屈与疲惫，不急着讲道理',
+      'sarahStyleRationalTitle': '理性梳理',
+      'sarahStyleRationalDesc': '温柔但清晰地帮你分清事实、感受和真正卡住的地方',
+      'sarahStyleBriefTitle': '简短陪伴',
+      'sarahStyleBriefDesc': '话不多、留白克制，只给你一句踏实的在场回应',
+      'sarahOnboardPreviewBtn': '看看 Sarah 怎么回应',
+      'sarahOnboardStartNow': '开始和 Sarah 记录',
+      'sarahOnboardExampleTitle': '当你说出一句心事时',
+      'sarahHomeQuoteHeader': 'Sarah 想对你说',
+      'sarahListeningPrompt': '我在听，慢慢说。',
+      'sarahSaveOnlyButton': '仅保存',
+      'sarahRespondButton': '让 Sarah 回应',
+      'sarahRespondDescription': '先接住你的情绪，再陪你温柔理顺',
+      'sarahReadingTitle': 'Sarah 正在读你的心事…',
+      'sarahReadingSubtitle': '想给你一句妥帖的回应，马上好',
+      'sarahOriginalNoteTitle': '你写下的心事',
+      'sarahLayerComfortTitle': 'Sarah 的第一句安抚',
+      'sarahLayerNarrativeTitle': 'Sarah 帮你理一理',
+      'sarahExpandNvcDetails': '展开四项拆解与感受标签',
+      'sarahCollapseNvcDetails': '收起四项拆解',
+      'sarahLegacyBannerText': '这是旧版分析记录',
+      'sarahLegacyRereadAction': '让 Sarah 重新读一遍',
+      'sarahAskResponseTitle': '想听听 Sarah 怎么回应这段心事吗？',
+      'sarahLayerPerspectivesTitle': '想换个角度聊聊吗？',
+      'sarahLayerPerspectivesSubtitle': '选一个此刻最贴近你的陪伴视角',
+      'sarahFollowUpAction': '想听 Sarah 多安慰几句',
+      'sarahFollowUpHint': '说说此刻最让你难受或卡住的那一点…',
+      'sarahFollowUpSend': '告诉 Sarah',
+      'sarahFollowUpFreeQuota': '今日免费追问剩余 {count} 次',
+      'sarahFollowUpRoundDone': 'Sarah 已把这份心事收好啦，先好好照顾自己',
+      'sarahBreathingAction': '陪我做 30 秒呼吸',
+      'sarahBreathingTitle': 'Sarah 陪你慢下来',
+      'sarahBreathingInhale': '吸气 · 4 秒',
+      'sarahBreathingHold': '停顿 · 2 秒',
+      'sarahBreathingExhale': '呼气 · 6 秒',
+      'sarahBreathingDone': '做得很好，肩膀可以慢慢放下来了。',
+      'sarahCrisisTitle': '先停一下，我真的很担心你此刻的安全',
+      'sarahCrisisBody':
+          '你刚刚写下的痛苦太重了，不需要一个人硬扛。Sarah 只是 AI，没法在现实里抱住你，但此刻有专业、温暖的人愿意立刻接听你的电话。',
+      'sarahCrisisCallBtn': '拨打 24 小时心理援助热线',
+      'sarahCrisisNumberHint': '全国心理援助热线 12356 / 400-161-9995',
+      'sarahDeeperLoading': 'Sarah 正在陪你换个角度慢慢看…',
+      'sarahDailyNoteDayTitle': 'Sarah 今日便签',
+      'sarahDailyNoteNightTitle': 'Sarah 今晚的小纸条',
+      'sarahDailyNoteCollapsedPill': '小纸条',
+      'sarahDailyNoteSignature': '— Sarah',
+      'sarahMemoryTitle': 'Sarah 记得的你',
+      'sarahMemorySubtitle': '你随时可以修改、让 Sarah 忘掉，或设置不想再提的话题',
+      'sarahMemoryStyleSection': 'Sarah 回应你的方式',
+      'sarahMemoryPauseTitle': '暂停记住新内容',
+      'sarahMemoryPauseSubtitle': '开启后，Sarah 只在当次回应你，不再写入新的长期记忆',
+      'sarahMemoryCatCare': '你在意的事与关系',
+      'sarahMemoryCatTrigger': '容易让你累的场景',
+      'sarahMemoryCatSoothe': '能让你好受一点的小事',
+      'sarahMemoryEmpty': '再和 Sarah 聊几次心事，她会把观察到的温柔细节记在这里，全部对你透明。',
+      'sarahMemoryForget': '忘掉这条',
+      'sarahMemoryEdit': '修改',
+      'sarahMemoryAdd': '手动告诉 Sarah',
+      'sarahMemoryClearAll': '清空全部记忆',
+      'sarahMemoryClearConfirm': '确定让 Sarah 忘掉目前记住的所有内容吗？你的原始日记不会被删除。',
+      'sarahAvoidSectionTitle': '不想再提的话题（免费）',
+      'sarahAvoidSectionDesc': '添加关键词后，Sarah 不会主动记忆或追问这些话题',
+      'sarahAvoidAddHint': '输入不想被提及的词，如某个人名或工作事…',
+      'sarahAvoidAddBtn': '添加',
+      'sarahLetterMemoryFooter': '信里提到的细节来自你的记录 · 查看 Sarah 记得的你 →',
+      'sarahPosterTabName': '便签',
+      'sarahPosterHideRawToggle': '隐藏我的原话',
+      'sarahPosterTitle': '来自 Sarah 的安抚便签',
+      'sarahProTitle': '让 Sarah 更懂你',
+      'sarahProSubtitle': '解锁 5 种深度陪伴视角、不限次数的温柔追问与全量数据导出',
+      'sarahProFeatureFollowUp': '不限次数的温柔追问陪伴',
+      'sarahProFeatureFollowUpDesc': '每条心事都可听 Sarah 多安慰几句，不再受每日免费次数限制',
     },
     'en': {
       'analysisBasic': "Basic analysis",
@@ -680,7 +762,7 @@ class AppLocalizations {
       'playVoice': "Play recording",
       'pauseVoice': "Pause recording",
       'dailyReminder': "Daily reminder",
-      'reminderPrompt': "Take 30 seconds to note how you feel?",
+      'reminderPrompt': "How was your day? Take 30 seconds to tell Sarah.",
       'reminderDenied': "Notifications are off. Open Settings",
       'reminderFailed': "Could not update the reminder. Try again.",
       'repeatedTag': "{n} times",
@@ -885,6 +967,103 @@ class AppLocalizations {
       'deleteAccountButton': 'Delete Permanently',
       'deleteAccountSuccess': 'Account deleted',
       'deleteAccountFailed': 'Deletion failed, please try again',
+      // Sarah 2.0 companion strings
+      'sarahOnboardMeetTitle': 'Hi, I’m Sarah',
+      'sarahOnboardMeetBody':
+          'Whenever a wave of feeling, frustration, or joy arrives, take 30 seconds to tell me. No judgment—just steady company to untangle what’s on your mind.',
+      'sarahOnboardNicknameLabel': 'What should I call you? (Change anytime)',
+      'sarahOnboardNicknameHint': 'Nickname (optional)',
+      'sarahOnboardNext': 'Continue',
+      'sarahOnboardStyleTitle': 'How would you like me to respond?',
+      'sarahOnboardStyleSubtitle':
+          'Switch anytime in Me · What Sarah Remembers',
+      'sarahStyleWarmTitle': 'Warm Comfort',
+      'sarahStyleWarmDesc':
+          'Hold your feelings gently first, without rushing into advice',
+      'sarahStyleRationalTitle': 'Clear Untangling',
+      'sarahStyleRationalDesc':
+          'Gently separate what happened, how you feel, and what’s truly stuck',
+      'sarahStyleBriefTitle': 'Quiet Presence',
+      'sarahStyleBriefDesc':
+          'Few words and calm space—just one grounded sentence of company',
+      'sarahOnboardPreviewBtn': 'See how Sarah responds',
+      'sarahOnboardStartNow': 'Start journaling with Sarah',
+      'sarahOnboardExampleTitle': 'When you share a moment',
+      'sarahHomeQuoteHeader': 'A note from Sarah',
+      'sarahListeningPrompt': 'I’m listening. Take your time.',
+      'sarahSaveOnlyButton': 'Save only',
+      'sarahRespondButton': 'Let Sarah respond',
+      'sarahRespondDescription': 'Receive warm comfort and gentle clarity',
+      'sarahReadingTitle': 'Sarah is reading your note…',
+      'sarahReadingSubtitle': 'Finding a gentle response for you, just a moment',
+      'sarahOriginalNoteTitle': 'What you shared',
+      'sarahLayerComfortTitle': 'Sarah’s first words',
+      'sarahLayerNarrativeTitle': 'Sarah helps you untangle',
+      'sarahExpandNvcDetails': 'Show 4-part breakdown & feeling tags',
+      'sarahCollapseNvcDetails': 'Hide 4-part breakdown',
+      'sarahLegacyBannerText': 'Analyzed with an earlier version',
+      'sarahLegacyRereadAction': 'Ask Sarah to read again',
+      'sarahAskResponseTitle': 'Want to hear Sarah’s response to this note?',
+      'sarahLayerPerspectivesTitle': 'Want to look from another angle?',
+      'sarahLayerPerspectivesSubtitle':
+          'Pick a companion perspective that fits right now',
+      'sarahFollowUpAction': 'Hear a little more comfort from Sarah',
+      'sarahFollowUpHint':
+          'Tell Sarah the part that feels heaviest right now…',
+      'sarahFollowUpSend': 'Send',
+      'sarahFollowUpFreeQuota': '{count} free follow-ups left today',
+      'sarahFollowUpRoundDone':
+          'Sarah is holding space for you—take gentle care tonight',
+      'sarahBreathingAction': 'Breathe with me for 30s',
+      'sarahBreathingTitle': 'Slow down with Sarah',
+      'sarahBreathingInhale': 'Inhale · 4s',
+      'sarahBreathingHold': 'Hold · 2s',
+      'sarahBreathingExhale': 'Exhale · 6s',
+      'sarahBreathingDone': 'Well done. Let your shoulders drop a little.',
+      'sarahCrisisTitle': 'Please pause—your safety matters most right now',
+      'sarahCrisisBody':
+          'What you’re carrying right now is too heavy to hold alone. Sarah is an AI and cannot be there in person, but trained, caring people are ready to listen right now.',
+      'sarahCrisisCallBtn': 'Call 24-hour crisis helpline',
+      'sarahCrisisNumberHint': 'Crisis Helpline: 988 / 12356',
+      'sarahDeeperLoading':
+          'Sarah is exploring another gentle angle with you…',
+      'sarahDailyNoteDayTitle': 'Sarah’s Daily Note',
+      'sarahDailyNoteNightTitle': 'Sarah’s Evening Note',
+      'sarahDailyNoteCollapsedPill': 'Sarah’s note',
+      'sarahDailyNoteSignature': '— Sarah',
+      'sarahMemoryTitle': 'What Sarah Remembers',
+      'sarahMemorySubtitle': 'Edit, ask Sarah to forget, or block topics anytime',
+      'sarahMemoryStyleSection': 'How Sarah responds to you',
+      'sarahMemoryPauseTitle': 'Pause remembering new details',
+      'sarahMemoryPauseSubtitle':
+          'Sarah will still respond in the moment without saving new memories',
+      'sarahMemoryCatCare': 'What matters to you',
+      'sarahMemoryCatTrigger': 'Draining moments',
+      'sarahMemoryCatSoothe': 'Small things that soothe you',
+      'sarahMemoryEmpty':
+          'After a few more notes with Sarah, gentle details she notices will appear here—always transparent to you.',
+      'sarahMemoryForget': 'Forget',
+      'sarahMemoryEdit': 'Edit',
+      'sarahMemoryAdd': 'Tell Sarah manually',
+      'sarahMemoryClearAll': 'Clear all memories',
+      'sarahMemoryClearConfirm':
+          'Ask Sarah to forget all saved memories? Your journal entries will not be deleted.',
+      'sarahAvoidSectionTitle': 'Topics not to bring up (Free)',
+      'sarahAvoidSectionDesc':
+          'Sarah won’t save memories or prompt you about these keywords',
+      'sarahAvoidAddHint': 'Add a keyword, name, or topic…',
+      'sarahAvoidAddBtn': 'Add',
+      'sarahLetterMemoryFooter':
+          'Details come from your notes · View what Sarah remembers →',
+      'sarahPosterTabName': 'Note',
+      'sarahPosterHideRawToggle': 'Hide my original words',
+      'sarahPosterTitle': 'A comfort note from Sarah',
+      'sarahProTitle': 'Let Sarah know you deeper',
+      'sarahProSubtitle':
+          'Unlock 5 companion perspectives, unlimited comfort follow-ups, and full data export',
+      'sarahProFeatureFollowUp': 'Unlimited comfort follow-ups',
+      'sarahProFeatureFollowUpDesc':
+          'Continue 1–2 gentle rounds on any entry without daily free limits',
     },
   };
 
@@ -1324,6 +1503,95 @@ class AppLocalizations {
   String get deleteAccountButton => _translate('deleteAccountButton');
   String get deleteAccountSuccess => _translate('deleteAccountSuccess');
   String get deleteAccountFailed => _translate('deleteAccountFailed');
+
+  // Sarah 2.0 companion getters
+  String get sarahOnboardMeetTitle => _translate('sarahOnboardMeetTitle');
+  String get sarahOnboardMeetBody => _translate('sarahOnboardMeetBody');
+  String get sarahOnboardNicknameLabel =>
+      _translate('sarahOnboardNicknameLabel');
+  String get sarahOnboardNicknameHint => _translate('sarahOnboardNicknameHint');
+  String get sarahOnboardNext => _translate('sarahOnboardNext');
+  String get sarahOnboardStyleTitle => _translate('sarahOnboardStyleTitle');
+  String get sarahOnboardStyleSubtitle =>
+      _translate('sarahOnboardStyleSubtitle');
+  String get sarahStyleWarmTitle => _translate('sarahStyleWarmTitle');
+  String get sarahStyleWarmDesc => _translate('sarahStyleWarmDesc');
+  String get sarahStyleRationalTitle => _translate('sarahStyleRationalTitle');
+  String get sarahStyleRationalDesc => _translate('sarahStyleRationalDesc');
+  String get sarahStyleBriefTitle => _translate('sarahStyleBriefTitle');
+  String get sarahStyleBriefDesc => _translate('sarahStyleBriefDesc');
+  String get sarahOnboardPreviewBtn => _translate('sarahOnboardPreviewBtn');
+  String get sarahOnboardStartNow => _translate('sarahOnboardStartNow');
+  String get sarahOnboardExampleTitle => _translate('sarahOnboardExampleTitle');
+  String get sarahHomeQuoteHeader => _translate('sarahHomeQuoteHeader');
+  String get sarahListeningPrompt => _translate('sarahListeningPrompt');
+  String get sarahSaveOnlyButton => _translate('sarahSaveOnlyButton');
+  String get sarahRespondButton => _translate('sarahRespondButton');
+  String get sarahRespondDescription => _translate('sarahRespondDescription');
+  String get sarahReadingTitle => _translate('sarahReadingTitle');
+  String get sarahReadingSubtitle => _translate('sarahReadingSubtitle');
+  String get sarahOriginalNoteTitle => _translate('sarahOriginalNoteTitle');
+  String get sarahLayerComfortTitle => _translate('sarahLayerComfortTitle');
+  String get sarahLayerNarrativeTitle => _translate('sarahLayerNarrativeTitle');
+  String get sarahExpandNvcDetails => _translate('sarahExpandNvcDetails');
+  String get sarahCollapseNvcDetails => _translate('sarahCollapseNvcDetails');
+  String get sarahLegacyBannerText => _translate('sarahLegacyBannerText');
+  String get sarahLegacyRereadAction => _translate('sarahLegacyRereadAction');
+  String get sarahAskResponseTitle => _translate('sarahAskResponseTitle');
+  String get sarahLayerPerspectivesTitle =>
+      _translate('sarahLayerPerspectivesTitle');
+  String get sarahLayerPerspectivesSubtitle =>
+      _translate('sarahLayerPerspectivesSubtitle');
+  String get sarahFollowUpAction => _translate('sarahFollowUpAction');
+  String get sarahFollowUpHint => _translate('sarahFollowUpHint');
+  String get sarahFollowUpSend => _translate('sarahFollowUpSend');
+  String sarahFollowUpFreeQuota(int count) =>
+      _translate('sarahFollowUpFreeQuota')
+          .replaceAll('{count}', count.toString());
+  String get sarahFollowUpRoundDone => _translate('sarahFollowUpRoundDone');
+  String get sarahBreathingAction => _translate('sarahBreathingAction');
+  String get sarahBreathingTitle => _translate('sarahBreathingTitle');
+  String get sarahBreathingInhale => _translate('sarahBreathingInhale');
+  String get sarahBreathingHold => _translate('sarahBreathingHold');
+  String get sarahBreathingExhale => _translate('sarahBreathingExhale');
+  String get sarahBreathingDone => _translate('sarahBreathingDone');
+  String get sarahCrisisTitle => _translate('sarahCrisisTitle');
+  String get sarahCrisisBody => _translate('sarahCrisisBody');
+  String get sarahCrisisCallBtn => _translate('sarahCrisisCallBtn');
+  String get sarahCrisisNumberHint => _translate('sarahCrisisNumberHint');
+  String get sarahDeeperLoading => _translate('sarahDeeperLoading');
+  String get sarahDailyNoteDayTitle => _translate('sarahDailyNoteDayTitle');
+  String get sarahDailyNoteNightTitle => _translate('sarahDailyNoteNightTitle');
+  String get sarahDailyNoteCollapsedPill =>
+      _translate('sarahDailyNoteCollapsedPill');
+  String get sarahDailyNoteSignature => _translate('sarahDailyNoteSignature');
+  String get sarahMemoryTitle => _translate('sarahMemoryTitle');
+  String get sarahMemorySubtitle => _translate('sarahMemorySubtitle');
+  String get sarahMemoryStyleSection => _translate('sarahMemoryStyleSection');
+  String get sarahMemoryPauseTitle => _translate('sarahMemoryPauseTitle');
+  String get sarahMemoryPauseSubtitle => _translate('sarahMemoryPauseSubtitle');
+  String get sarahMemoryCatCare => _translate('sarahMemoryCatCare');
+  String get sarahMemoryCatTrigger => _translate('sarahMemoryCatTrigger');
+  String get sarahMemoryCatSoothe => _translate('sarahMemoryCatSoothe');
+  String get sarahMemoryEmpty => _translate('sarahMemoryEmpty');
+  String get sarahMemoryForget => _translate('sarahMemoryForget');
+  String get sarahMemoryEdit => _translate('sarahMemoryEdit');
+  String get sarahMemoryAdd => _translate('sarahMemoryAdd');
+  String get sarahMemoryClearAll => _translate('sarahMemoryClearAll');
+  String get sarahMemoryClearConfirm => _translate('sarahMemoryClearConfirm');
+  String get sarahAvoidSectionTitle => _translate('sarahAvoidSectionTitle');
+  String get sarahAvoidSectionDesc => _translate('sarahAvoidSectionDesc');
+  String get sarahAvoidAddHint => _translate('sarahAvoidAddHint');
+  String get sarahAvoidAddBtn => _translate('sarahAvoidAddBtn');
+  String get sarahLetterMemoryFooter => _translate('sarahLetterMemoryFooter');
+  String get sarahPosterTabName => _translate('sarahPosterTabName');
+  String get sarahPosterHideRawToggle => _translate('sarahPosterHideRawToggle');
+  String get sarahPosterTitle => _translate('sarahPosterTitle');
+  String get sarahProTitle => _translate('sarahProTitle');
+  String get sarahProSubtitle => _translate('sarahProSubtitle');
+  String get sarahProFeatureFollowUp => _translate('sarahProFeatureFollowUp');
+  String get sarahProFeatureFollowUpDesc =>
+      _translate('sarahProFeatureFollowUpDesc');
 
   // Methods with parameters
 

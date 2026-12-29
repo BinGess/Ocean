@@ -7,6 +7,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/services/pro_subscription_service.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../widgets/sarah_avatar.dart';
 
 const _privacyPolicyUrl =
     'https://lucky-geranium-802.notion.site/Shunji-2fe407f7a70180c79746dbc59ad9a19d?pvs=74';
@@ -94,12 +95,61 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
                 top: false,
                 child: Column(children: [
                   Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFDF8),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppColors.borderLight,
+                          width: 0.9,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const SarahAvatar(
+                            pose: SarahPose.smile,
+                            size: 58,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.sarahProTitle,
+                                  style: AppTypography.sectionTitle.copyWith(
+                                    fontSize: 17,
+                                    color: AppColors.warmInk,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n.sarahProSubtitle,
+                                  style: AppTypography.menuSubtitle.copyWith(
+                                    height: 1.48,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
                       child: JournalGroup(children: [
                         _benefit(
                             Icons.psychology_outlined,
                             l10n.proFeatureDeepAnalysis,
                             l10n.proFeatureDeepAnalysisDesc),
+                        _benefit(
+                            Icons.chat_bubble_outline_rounded,
+                            l10n.sarahProFeatureFollowUp,
+                            l10n.sarahProFeatureFollowUpDesc),
                         _benefit(Icons.mark_email_read_outlined, l10n.proReview,
                             l10n.proReviewDesc),
                         _benefit(Icons.upload_file, l10n.proFeatureExport,

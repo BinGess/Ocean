@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mindflow/core/network/coze_ai_service.dart';
 import 'package:mindflow/core/network/ocean_api_client.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
+import 'package:mindflow/core/services/sarah_companion_service.dart';
 import 'package:mindflow/domain/entities/nvc_analysis.dart';
 
 class _Consent extends Fake implements AIAuthService {
@@ -23,6 +24,25 @@ class _Ocean extends Fake implements OceanApiClient {
   }
 }
 
+/// 记录实际发出的请求体，用于核对 NVC 请求是否携带个性化设置
+class _CapturingOcean extends Fake implements OceanApiClient {
+  String? endpoint;
+  Map<String, dynamic>? body;
+
+  @override
+  Future<Map<String, dynamic>> postAI(String endpoint,
+      Map<String, dynamic> body, Future<bool> Function() authorized) async {
+    this.endpoint = endpoint;
+    this.body = body;
+    expect(await authorized(), isTrue);
+    return {
+      'observation': '记录下来了',
+      'feelings': <dynamic>[],
+      'needs': <dynamic>[],
+    };
+  }
+}
+
 CozeAIService _service(String path, Map<String, dynamic> data) =>
     CozeAIService(ocean: _Ocean(path, data), auth: _Consent());
 
@@ -31,7 +51,7 @@ void main() {
       'Ocean NVC accepts aliases, split tags and recommended_method without analyzedAt',
       () async {
     final start = DateTime.now();
-    final result = await _service('ai/nvc', {
+    final result = await _service('ai/nvc-v2', {
       '感受': [
         {'name': '高兴、安心', 'intensity': 4}
       ],
@@ -51,7 +71,7 @@ void main() {
 
   test('Ocean NVC preserves provided timestamp and camel case method',
       () async {
-    final result = await _service('ai/nvc', {
+    final result = await _service('ai/nvc-v2', {
       'observation': '记下了今天的事',
       'analyzedAt': '2026-04-11T11:00:00Z',
       'recommendedMethod': 'gentleRecovery',
@@ -60,9 +80,44 @@ void main() {
     expect(result.recommendedMethod, 'gentleRecovery');
   });
 
+  test('NVC v2 forwards existing Sarah style, nickname and avoidTopics settings',
+      () async {
+    final sarah = SarahCompanionService();
+    await sarah.setResponseStyle(SarahResponseStyle.rational);
+    await sarah.setNickname('小海');
+    await sarah.addAvoidTopic('前任');
+
+    final ocean = _CapturingOcean();
+    final service = CozeAIService(
+      ocean: ocean,
+      auth: _Consent(),
+      sarahCompanion: sarah,
+    );
+    await service.analyzeNVC('今天有点累');
+
+    expect(ocean.endpoint, 'ai/nvc-v2');
+    expect(ocean.body!['transcription'], '今天有点累');
+    expect(ocean.body!['style'], 'rational');
+    expect(ocean.body!['nickname'], '小海');
+    expect(ocean.body!['avoidTopics'], ['前任']);
+  });
+
+  test('NVC v2 without Sarah companion sends only transcription (backward safe)',
+      () async {
+    final ocean = _CapturingOcean();
+    final service = CozeAIService(ocean: ocean, auth: _Consent());
+    await service.analyzeNVC('标题');
+
+    expect(ocean.endpoint, 'ai/nvc-v2');
+    expect(ocean.body!['transcription'], '标题');
+    expect(ocean.body!.containsKey('style'), isFalse);
+    expect(ocean.body!.containsKey('nickname'), isFalse);
+    expect(ocean.body!.containsKey('avoidTopics'), isFalse);
+  });
+
   test('daily summary accepts score 7.0 and uses local generation metadata',
       () async {
-    final summary = await _service('ai/daily-summary', {
+    final summary = await _service('ai/daily-summary-v2', {
       'date': '2026-04-11',
       'score': 7.0,
       'mood_word': '轻松',
@@ -76,7 +131,7 @@ void main() {
 
   test('daily summary unwraps data and choices with numeric record_count',
       () async {
-    final summary = await _service('ai/daily-summary', {
+    final summary = await _service('ai/daily-summary-v2', {
       'data': {
         'choices': [
           {

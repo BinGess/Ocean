@@ -1,24 +1,13 @@
-/// NVC 引导页 Widget 测试
-///
-/// 覆盖范围：
-///
-///   NVCOnboardingScreen
-///     ├── [★★★] 渲染 — 页面初始化时四个 NVC 维度标题可见 (静态内容)
-///     ├── [★★★] 跳过 — 点击「跳过」按钮触发 onComplete
-///     ├── [★★★] CTA  — 点击「现在换你来试试」触发 onComplete
-///     ├── [★★★] 单次调用 — onComplete 只被调用一次（跳过+CTA 不重复）
-///     └── [★★  ] 内容完整 — 示范文案出现在页面上
-
-library;
-
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:mindflow/data/datasources/local/hive_database.dart';
 import 'package:mindflow/core/di/injection.dart';
+import 'package:mindflow/core/services/sarah_companion_service.dart';
+import 'package:mindflow/data/datasources/local/hive_database.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/presentation/screens/onboarding/nvc_onboarding_screen.dart';
-
-// ── 测试用 HiveDatabase stub ───────────────────────────────────────────────────
+import 'package:mindflow/presentation/widgets/sarah_avatar.dart';
 
 class _FakeSettingsBox extends Fake implements Box<dynamic> {
   final Map<String, dynamic> _store = {};
@@ -32,6 +21,11 @@ class _FakeSettingsBox extends Fake implements Box<dynamic> {
   Future<void> put(dynamic key, dynamic value) async {
     _store[key as String] = value;
   }
+
+  @override
+  Future<void> delete(dynamic key) async {
+    _store.remove(key as String);
+  }
 }
 
 class _FakeHiveDatabase extends Fake implements HiveDatabase {
@@ -41,118 +35,152 @@ class _FakeHiveDatabase extends Fake implements HiveDatabase {
   Box<dynamic> get settingsBox => _settingsBox;
 }
 
-// ── 辅助 ────────────────────────────────────────────────────────────────────────
-
-Widget _buildTestable({required VoidCallback onComplete}) {
+Widget _buildTestable({
+  required VoidCallback onComplete,
+  int initialStep = 0,
+}) {
   return MaterialApp(
-    home: NVCOnboardingScreen(onComplete: onComplete),
+    locale: const Locale('zh'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    home: NVCOnboardingScreen(
+      onComplete: onComplete,
+      initialStep: initialStep,
+    ),
   );
 }
 
 void main() {
   late _FakeHiveDatabase fakeDb;
+  late SarahCompanionService sarahService;
 
   setUp(() {
     fakeDb = _FakeHiveDatabase();
-    // 注册 fake 到 getIt；若已注册则先取消注册
     if (getIt.isRegistered<HiveDatabase>()) {
       getIt.unregister<HiveDatabase>();
     }
+    if (getIt.isRegistered<SarahCompanionService>()) {
+      getIt.unregister<SarahCompanionService>();
+    }
     getIt.registerSingleton<HiveDatabase>(fakeDb);
+    sarahService = SarahCompanionService(database: fakeDb);
+    getIt.registerSingleton<SarahCompanionService>(sarahService);
   });
 
   tearDown(() {
+    if (getIt.isRegistered<SarahCompanionService>()) {
+      getIt.unregister<SarahCompanionService>();
+    }
     if (getIt.isRegistered<HiveDatabase>()) {
       getIt.unregister<HiveDatabase>();
     }
   });
 
-  group('NVCOnboardingScreen — 渲染', () {
-    testWidgets('页面包含四个 NVC 维度标题', (tester) async {
+  group('NVCOnboardingScreen (Sarah 2.0 三步首次见面)', () {
+    testWidgets('Step 1 展示 Sarah 初次问候、单屏唯一插画、昵称输入与跳过按钮',
+        (tester) async {
       await tester.pumpWidget(_buildTestable(onComplete: () {}));
-      // pumpAndSettle 不能用于无限动画；pump(0) 后检查静态内容
       await tester.pump();
+
+      expect(find.text('你好呀，我是 Sarah'), findsOneWidget);
+      expect(find.text('跳过'), findsOneWidget);
+      expect(find.byType(SarahAvatar), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('sarah-onboard-nickname-input')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('可输入昵称、选择回应风格并直接开始，同时持久化设置',
+        (tester) async {
+      int callCount = 0;
+      await tester.pumpWidget(_buildTestable(onComplete: () => callCount++));
+      await tester.pump();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('sarah-onboard-nickname-input')),
+        '阿斌',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('sarah-onboard-primary-cta-step-0')),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('你希望我平时怎么回应你？'), findsOneWidget);
+      expect(find.text('温柔安抚'), findsOneWidget);
+      expect(find.text('理性梳理'), findsOneWidget);
+      expect(find.text('简短陪伴'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('sarah-style-option-rational')),
+      );
+      await tester.pump();
+
+      await tester.tap(
+        find.byKey(const ValueKey('sarah-onboard-primary-cta-step-1')),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(callCount, 1);
+      expect(sarahService.displayNickname(), '阿斌');
+      expect(sarahService.responseStyle, SarahResponseStyle.rational);
+      expect(
+        fakeDb.settingsBox.get('onboarding_completed', defaultValue: false),
+        isTrue,
+      );
+    });
+
+    testWidgets('Step 3 可选示例预览保留打字机效果与可展开四项拆解', (tester) async {
+      int callCount = 0;
+      await tester.pumpWidget(
+        _buildTestable(onComplete: () => callCount++, initialStep: 2),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(find.text('今天开会被打断，很烦。', findRichText: true), findsOneWidget);
+      expect(find.text('Sarah 的第一句安抚'), findsOneWidget);
+      expect(find.byType(SarahAvatar), findsOneWidget);
+
+      final toggle = find.byKey(const ValueKey('sarah-onboard-demo-toggle-nvc'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
 
       expect(find.text('事实观察'), findsOneWidget);
       expect(find.text('我现在的感受'), findsOneWidget);
       expect(find.text('我需要'), findsOneWidget);
       expect(find.text('行动 Tips'), findsOneWidget);
-    });
 
-    testWidgets('页面包含示范原始文案（打字机动画完成后）', (tester) async {
-      await tester.pumpWidget(_buildTestable(onComplete: () {}));
-      // 推进时间跳过打字机延迟(300ms)+打字时长(880ms)+余量
-      await tester.pump(const Duration(seconds: 2));
-
-      expect(find.text('今天开会被打断，很烦。'), findsOneWidget);
-    });
-
-    testWidgets('页面包含「跳过」按钮', (tester) async {
-      await tester.pumpWidget(_buildTestable(onComplete: () {}));
+      await tester.ensureVisible(find.text('现在换你来试试'));
       await tester.pump();
-
-      expect(find.text('跳过'), findsOneWidget);
-    });
-
-    testWidgets('页面包含 CTA 按钮文案', (tester) async {
-      await tester.pumpWidget(_buildTestable(onComplete: () {}));
-      await tester.pump();
-
-      expect(find.text('现在换你来试试'), findsOneWidget);
-    });
-  });
-
-  group('NVCOnboardingScreen — 交互', () {
-    testWidgets('点击「跳过」调用 onComplete', (tester) async {
-      int callCount = 0;
-      await tester.pumpWidget(
-          _buildTestable(onComplete: () => callCount++));
-      await tester.pump();
-
-      await tester.tap(find.text('跳过'));
-      await tester.pump();
-
-      expect(callCount, 1);
-    });
-
-    testWidgets('点击 CTA 调用 onComplete', (tester) async {
-      int callCount = 0;
-      await tester.pumpWidget(
-          _buildTestable(onComplete: () => callCount++));
-      await tester.pump();
-
       await tester.tap(find.text('现在换你来试试'));
       await tester.pump();
-
+      await tester.pump();
       expect(callCount, 1);
     });
 
-    testWidgets('onComplete 只被调用一次（防止重复触发）', (tester) async {
-      int callCount = 0;
-      await tester.pumpWidget(
-          _buildTestable(onComplete: () => callCount++));
-      await tester.pump();
-
-      // 连续点击跳过两次
-      await tester.tap(find.text('跳过'));
-      await tester.pump();
-      await tester.tap(find.text('跳过'));
-      await tester.pump();
-
-      expect(callCount, 1,
-          reason: '_completed flag 应阻止第二次调用');
-    });
-
-    testWidgets('点击跳过后写入 onboarding_completed = true',
+    testWidgets('点击「跳过」只触发一次 onComplete 并写入 onboarding_completed',
         (tester) async {
-      await tester.pumpWidget(_buildTestable(onComplete: () {}));
+      int callCount = 0;
+      await tester.pumpWidget(_buildTestable(onComplete: () => callCount++));
       await tester.pump();
 
       await tester.tap(find.text('跳过'));
-      // pump 两次：第一次处理 tap，第二次处理 _complete 内的 async microtask
       await tester.pump();
+      await tester.tap(find.text('跳过'));
       await tester.pump();
 
+      expect(callCount, 1);
       expect(
         fakeDb.settingsBox.get('onboarding_completed', defaultValue: false),
         isTrue,

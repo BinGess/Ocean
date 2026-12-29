@@ -160,13 +160,13 @@ class RecordActions extends StatelessWidget {
   final VoidCallback? onSave, onAnalyze;
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context) ??
-        AppLocalizations(Localizations.localeOf(context));
-    final save = JournalAction(t.save, onPressed: onSave, secondary: true);
+    final t = AppLocalizations.resolve(context);
+    final save =
+        JournalAction(t.sarahSaveOnlyButton, onPressed: onSave, secondary: true);
     return LayoutBuilder(builder: (context, box) {
       final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
       final compact = box.maxWidth < 260 * scale;
-      final analyze = JournalAction(t.emotionInputAnalyze,
+      final analyze = JournalAction(t.sarahRespondButton,
           icon: compact ? null : Icons.auto_awesome_outlined,
           onPressed: onAnalyze);
       if (box.maxWidth < 150 * scale) {

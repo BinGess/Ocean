@@ -29,8 +29,20 @@ class DailySummaryService {
 
   bool get isGenerating => _inFlightGenerations.isNotEmpty;
 
-  /// 最小记录数
+  /// 最小记录数（多条记录门槛；单条记录满 15 字亦可触发小纸条）
   static const int minRecordCount = 2;
+  static const int singleRecordMinRunes = 15;
+
+  /// 判断当天记录是否满足生成 Sarah 每日小纸条的条件：
+  /// 至少 2 条记录，或 1 条满 15 字的心事记录
+  static bool canGenerateForRecords(List<Record> records) {
+    if (records.length >= minRecordCount) return true;
+    if (records.length == 1) {
+      return records.first.transcription.trim().runes.length >=
+          singleRecordMinRunes;
+    }
+    return false;
+  }
 
   /// 防抖延迟时间（毫秒）
   static const int debounceDelayMs = 5000;
@@ -134,8 +146,8 @@ class DailySummaryService {
   /// [currentRecordCount] 当前记录数
   /// 返回 true 如果需要重新生成
   bool needsRegeneration(DateTime date, int currentRecordCount) {
-    // 记录数不足，不需要生成
-    if (currentRecordCount < minRecordCount) {
+    // 没有任何记录时不生成（单条记录是否满 15 字由生成入口复核）
+    if (currentRecordCount < 1) {
       return false;
     }
 
@@ -212,10 +224,10 @@ class DailySummaryService {
     bool force = false,
   }) async {
     if (!await auth.isAuthorized) return getDailySummary(date);
-    // 检查记录数量
-    if (records.length < minRecordCount) {
+    // 检查记录数量或单条字数门槛
+    if (!canGenerateForRecords(records)) {
       debugPrint(
-          'DailySummaryService: 记录数不足 (${records.length} < $minRecordCount)');
+          'DailySummaryService: 记录未达生成门槛 (count=${records.length})');
       return null;
     }
 

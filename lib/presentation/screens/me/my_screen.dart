@@ -18,6 +18,7 @@ import '../../bloc/insight/insight_event.dart';
 import '../../bloc/insight/insight_state.dart';
 import '../account/account_entry_screen.dart';
 import '../pro/pro_purchase_screen.dart';
+import '../sarah/sarah_memory_screen.dart';
 import '../settings/settings_screen.dart';
 
 class MyScreen extends StatefulWidget {
@@ -284,6 +285,15 @@ class _MyScreenState extends State<MyScreen> {
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                         sliver: SliverToBoxAdapter(
                             child: JournalGroup(children: [
+                          JournalRow(
+                              icon: Icons.auto_stories_outlined,
+                              title: l10n.sarahMemoryTitle,
+                              subtitle: l10n.sarahMemorySubtitle,
+                              onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const SarahMemoryScreen()))),
                           JournalRow(
                               icon: Icons.insights_rounded,
                               title: l10n.weekReview,

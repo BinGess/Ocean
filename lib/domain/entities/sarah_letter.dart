@@ -71,8 +71,28 @@ class SarahLetter {
   }
 
   String get illustrationAssetPath {
-    final index = normalizedIllustrationIndex.toString().padLeft(2, '0');
+    final effectiveIndex =
+        illustrationIndex > 1 ? normalizedIllustrationIndex : _inferredEmotionIndex;
+    final index = effectiveIndex.toString().padLeft(2, '0');
     return '$illustrationAssetDirectory/sarah_$index.png';
+  }
+
+  /// 当服务端未指定特定插画编号（默认 1）时，按信件类型与情绪温度自动匹配最契合的 Sarah 手绘插画
+  int get _inferredEmotionIndex {
+    if (type == LetterType.welcome) return 16;
+    final lower = content.toLowerCase();
+    if (RegExp(r'(开心|旅行|笑|幸福|轻松|温暖|美好|happy|joy|warm|うれしい|기쁨)')
+        .hasMatch(lower)) {
+      return 8;
+    }
+    if (RegExp(r'(深夜|凌晨|晚安|熬夜|截止|疲惫|累|night|late|tired|疲れ|피곤)')
+        .hasMatch(lower)) {
+      return 6;
+    }
+    if (RegExp(r'(焦虑|委屈|难过|压力|担心|anxious|heavy|不安|불안)').hasMatch(lower)) {
+      return 2;
+    }
+    return 3;
   }
 
   SarahLetter copyWith({

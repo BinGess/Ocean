@@ -52,6 +52,7 @@ import '../services/ocean_account_cache_service.dart';
 import '../services/ocean_account_service.dart';
 import '../services/ocean_installation_service.dart';
 import '../services/pro_subscription_service.dart';
+import '../services/sarah_companion_service.dart';
 import '../../presentation/bloc/audio/audio_bloc.dart';
 import '../../presentation/bloc/record/record_bloc.dart';
 import '../../presentation/bloc/insight/insight_bloc.dart';
@@ -82,7 +83,10 @@ Future<void> configureDependencies() async {
   // Coze AI 服务（智能体）
   getIt.registerLazySingleton<CozeAIService>(
     () => CozeAIService(
-        auth: getIt<AIAuthService>(), ocean: getIt<OceanApiClient>()),
+      auth: getIt<AIAuthService>(),
+      ocean: getIt<OceanApiClient>(),
+      sarahCompanion: getIt<SarahCompanionService>(),
+    ),
   );
 
   getIt.registerLazySingleton<OceanTokenStore>(
@@ -263,6 +267,16 @@ Future<void> configureDependencies() async {
 
   getIt.registerLazySingleton<DeepAnalysisLocalService>(
     () => DeepAnalysisLocalService(database: getIt<HiveDatabase>()),
+  );
+
+  getIt.registerLazySingleton<SarahCompanionService>(
+    () => SarahCompanionService(
+      database: getIt<HiveDatabase>(),
+      ownershipService: getIt<OceanRecordOwnershipService>(),
+      authService: getIt<AIAuthService>(),
+      proService: getIt<ProSubscriptionService>(),
+      oceanApi: getIt<OceanApiClient>(),
+    ),
   );
 
   getIt.registerLazySingleton<OceanSyncService>(

@@ -274,8 +274,10 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     final normalizedDate = _normalizeDate(date);
     final dayRecords = await recordRepository.getRecordsByDate(normalizedDate);
 
-    if (dayRecords.length < DailySummaryService.minRecordCount) {
-      await dailySummaryService.deleteDailySummary(normalizedDate);
+    if (!DailySummaryService.canGenerateForRecords(dayRecords)) {
+      if (dayRecords.isEmpty) {
+        await dailySummaryService.deleteDailySummary(normalizedDate);
+      }
       return;
     }
 

@@ -1,19 +1,26 @@
 /// 海报数据模型
 library;
 
-import '../../../domain/entities/record.dart';
 import '../../../domain/entities/nvc_analysis.dart';
+import '../../../domain/entities/record.dart';
 
 /// 海报风格枚举
 enum PosterStyle {
+  /// Sarah 安抚便签 - 手写信纸与陪伴签语风格
+  sarahNote,
+
   /// 心灵票据 - 复古小票风格
   soulReceipt,
+
   /// 情绪光晕 - 弥散渐变风格
   auraGradient,
+
   /// 杂志封面 - 极简排版风格
   editorial,
+
   /// 瑞士极简 - 严格网格
   swissMinimal,
+
   /// 玻璃拟态 - 轻透卡片
   glass,
 }
@@ -47,6 +54,15 @@ class PosterData {
   /// AI洞察/建议
   final String? insight;
 
+  /// Sarah 的第一句安抚
+  final String? sarahComfort;
+
+  /// Sarah 的口语梳理
+  final String? sarahNarrative;
+
+  /// 隐私开关：是否在分享海报上隐藏用户原始心事文字
+  final bool hideOriginalText;
+
   /// 原始转写文本
   final String transcription;
 
@@ -60,13 +76,20 @@ class PosterData {
     this.feelings,
     this.nvcNeeds,
     this.insight,
+    this.sarahComfort,
+    this.sarahNarrative,
+    this.hideOriginalText = false,
     required this.transcription,
   });
 
   /// 从Record创建PosterData
-  factory PosterData.fromRecord(Record record) {
-    final moods = record.moods ?? [];
-    final needs = record.needs ?? [];
+  factory PosterData.fromRecord(Record record, {bool hideOriginalText = false}) {
+    final moods = (record.moods != null && record.moods!.isNotEmpty)
+        ? record.moods!
+        : (record.nvc?.feelings.map((f) => f.feeling).toList() ?? const []);
+    final needs = (record.needs != null && record.needs!.isNotEmpty)
+        ? record.needs!
+        : (record.nvc?.needs.map((n) => n.need).toList() ?? const []);
 
     return PosterData(
       recordId: record.id,
@@ -78,16 +101,38 @@ class PosterData {
       feelings: record.nvc?.feelings,
       nvcNeeds: record.nvc?.needs,
       insight: record.nvc?.insight,
+      sarahComfort: record.nvc?.comfort,
+      sarahNarrative: record.nvc?.narrative,
+      hideOriginalText: hideOriginalText,
       transcription: record.transcription,
+    );
+  }
+
+  PosterData copyWith({
+    bool? hideOriginalText,
+  }) {
+    return PosterData(
+      recordId: recordId,
+      dateTime: dateTime,
+      primaryEmotion: primaryEmotion,
+      emotions: emotions,
+      needs: needs,
+      observation: observation,
+      feelings: feelings,
+      nvcNeeds: nvcNeeds,
+      insight: insight,
+      sarahComfort: sarahComfort,
+      sarahNarrative: sarahNarrative,
+      hideOriginalText: hideOriginalText ?? this.hideOriginalText,
+      transcription: transcription,
     );
   }
 
   /// 获取主要感受词（优先使用NVC feelings）
   String? get mainFeeling {
     if (feelings != null && feelings!.isNotEmpty) {
-      // 找到强度最高的感受
-      final sorted = [...feelings!]..sort((a, b) =>
-        b.intensity.index.compareTo(a.intensity.index));
+      final sorted = [...feelings!]
+        ..sort((a, b) => b.intensity.index.compareTo(a.intensity.index));
       return sorted.first.feeling;
     }
     return primaryEmotion;
@@ -107,7 +152,8 @@ class PosterData {
   /// 检查是否有足够数据生成海报
   bool get hasEnoughData {
     return emotions.isNotEmpty ||
-           (feelings != null && feelings!.isNotEmpty) ||
-           observation != null;
+        (feelings != null && feelings!.isNotEmpty) ||
+        observation != null ||
+        (sarahComfort?.trim().isNotEmpty ?? false);
   }
 }

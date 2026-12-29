@@ -391,9 +391,20 @@ class HiveOceanSyncDataStore implements OceanSyncDataStore {
     if (_ownershipService?.isVisible(
             recordId: record.id, accountKey: accountKey) ??
         true) {
+      final existingModel = _database.recordsBox.get(record.id);
+      final existingEntity = existingModel?.toEntity();
+      final incomingNvc = record.nvc;
+      final localNvc = existingEntity?.nvc;
       record = record.copyWith(
-          audioUrl:
-              _database.recordsBox.get(record.id)?.audioUrl ?? record.audioUrl);
+        audioUrl: existingModel?.audioUrl ?? record.audioUrl,
+        nvc: (incomingNvc != null && localNvc != null)
+            ? incomingNvc.copyWith(
+                comfort: incomingNvc.comfort ?? localNvc.comfort,
+                narrative: incomingNvc.narrative ?? localNvc.narrative,
+                isCrisis: incomingNvc.isCrisis || localNvc.isCrisis,
+              )
+            : incomingNvc,
+      );
     }
     await _database.recordsBox.put(record.id, RecordModel.fromEntity(record));
     if (accountKey != null && accountKey.isNotEmpty) {

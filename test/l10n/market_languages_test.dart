@@ -70,7 +70,7 @@ void main() {
             reason: quote.id);
       }
     });
-    testWidgets('$code displays the full localized onboarding example',
+    testWidgets('$code displays the full localized Sarah onboarding flow',
         (tester) async {
       await tester.pumpWidget(MaterialApp(
         supportedLocales: appLocales,
@@ -81,10 +81,22 @@ void main() {
         ],
         home: NVCOnboardingScreen(onComplete: () {}),
       ));
-      // The localization delegates load before the route starts its typing animation.
       await tester.pump();
       await tester.pump();
-      await tester.pump(const Duration(seconds: 5));
+      // Step 1: Meet Sarah
+      expect(
+          find.text(ja ? 'こんにちは、Sarahです' : '안녕하세요, Sarah예요'), findsOneWidget);
+      await tester.tap(
+          find.byKey(const ValueKey('sarah-onboard-primary-cta-step-0')));
+      await tester.pump();
+      // Step 2: Response style selection
+      expect(
+          find.text(ja ? 'やさしく寄り添う' : '다정한 위로'), findsOneWidget);
+      await tester
+          .tap(find.byKey(const ValueKey('sarah-onboard-preview-button')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      // Step 3: Optional typewriter example preview
       expect(
           find.text(ja ? '今日、会議で話を遮られて、いらいらした。' : '오늘 회의에서 말을 끊겨서 짜증이 났다.',
               findRichText: true),

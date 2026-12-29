@@ -17,6 +17,7 @@ import '../../bloc/sarah/sarah_bloc.dart';
 import '../../bloc/sarah/sarah_event.dart';
 import '../../bloc/sarah/sarah_state.dart';
 import 'sarah_about_screen.dart';
+import 'sarah_memory_screen.dart';
 
 class SarahScreen extends StatefulWidget {
   const SarahScreen({super.key});
@@ -150,6 +151,15 @@ class _SarahScreenState extends State<SarahScreen> {
                   slivers: [
                     SliverToBoxAdapter(
                         child: JournalHeader('From Sarah', actions: [
+                      IconButton(
+                          tooltip: t.sarahMemoryTitle,
+                          icon: const Icon(Icons.auto_stories_outlined,
+                              color: AppColors.primary),
+                          onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const SarahMemoryScreen(),
+                                ),
+                              )),
                       IconButton(
                           tooltip: t.aboutSarah,
                           icon: const Icon(Icons.info_outline_rounded,
@@ -423,10 +433,34 @@ class _LetterBody extends StatelessWidget {
       ),
     );
     if (!expanded) return text;
+    final t = AppLocalizations.resolve(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         text,
+        if (letter.type != LetterType.welcome) ...[
+          const SizedBox(height: 12),
+          InkWell(
+            key: ValueKey('sarah-letter-memory-link-${letter.id}'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SarahMemoryScreen(),
+              ),
+            ),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                t.sarahLetterMemoryFooter,
+                style: AppTypography.recordsMeta.copyWith(
+                  fontSize: 12,
+                  color: AppColors.primaryDark,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ],
         const AiNotice(),
       ],
     );

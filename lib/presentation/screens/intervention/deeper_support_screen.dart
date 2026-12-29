@@ -3,6 +3,7 @@ import 'package:mindflow/presentation/widgets/ai_notice.dart';
 import 'package:mindflow/core/services/review_prompt_service.dart';
 import 'package:mindflow/core/services/ai_auth_service.dart';
 import 'package:mindflow/presentation/widgets/ai_auth_dialog.dart';
+import 'package:mindflow/presentation/widgets/sarah_avatar.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -799,32 +800,21 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
   }
 
   Widget _buildLoadingState() {
+    final l10n = AppLocalizations.resolve(context);
     return _buildStateShell(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: _softAccentColor,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: SizedBox(
-                width: 21,
-                height: 21,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.3,
-                  color: _faceAccentColor,
-                ),
-              ),
-            ),
+          const SarahAvatar(
+            pose: SarahPose.reading,
+            size: 72,
+            animate: true,
           ),
           const SizedBox(height: 16),
           Text(
-            JournalCopy.of(context).text("正在慢慢读你写的这条…"),
+            l10n.sarahDeeperLoading,
             key: const ValueKey('deep-analysis-loading-state'),
+            textAlign: TextAlign.center,
             style: AppTypography.sectionTitle.copyWith(
               fontSize: 15,
               color: AppColors.textSecondary,
@@ -833,6 +823,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
           const SizedBox(height: 8),
           Text(
             JournalCopy.of(context).text("分析完成后，结果会出现在这里"),
+            textAlign: TextAlign.center,
             style: AppTypography.sectionSubtle.copyWith(
               fontSize: 13,
               color: AppColors.textMuted,
@@ -1283,14 +1274,29 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                analysis.steadySentence,
-                style: AppTypography.bodyPrimary.copyWith(
-                  fontSize: 16,
-                  height: 1.62,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    analysis.steadySentence,
+                    style: AppTypography.bodyPrimary.copyWith(
+                      fontSize: 16,
+                      height: 1.62,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      AppLocalizations.resolve(context).sarahDailyNoteSignature,
+                      style: AppTypography.recordsMeta.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

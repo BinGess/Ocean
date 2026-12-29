@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/services/ai_auth_service.dart';
+import '../../../core/services/sarah_companion_service.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../domain/entities/record.dart';
@@ -20,9 +21,10 @@ import '../../bloc/record/record_event.dart';
 import '../../bloc/record/record_state.dart';
 import '../../widgets/ai_auth_dialog.dart';
 import '../../widgets/nvc_analyzing_modal.dart';
-import '../../widgets/nvc_confirmation_modal.dart';
 import '../../widgets/nvc_error_dialog.dart';
 import '../../widgets/record_date_time_picker.dart';
+import '../../widgets/sarah_avatar.dart';
+import '../record_detail/record_detail_screen.dart';
 import '../settings/settings_screen.dart';
 
 enum _PendingSubmitAction {
@@ -57,6 +59,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
   bool _isSubmittingRecord = false;
   bool _isAnalyzingNVC = false;
   bool _isAnalyzingModalVisible = false;
+  bool _openDetailAfterAnalyzeSave = false;
   bool _isVoiceInputMode = false;
   String _voicePrefixText = '';
   String? _latestAudioPath;
@@ -340,6 +343,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
           RecordCreateQuickNote(
             audioPath: _latestAudioPath,
             mode: ProcessingMode.withNVC,
+            selectedMoods: analysis.feelings.map((f) => f.feeling).toList(),
             transcription: text,
             nvcAnalysis: analysis,
             createdAt: createdAt ?? _manuallyPickedDateTime ?? DateTime.now(),
@@ -487,24 +491,20 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
       _hideAnalyzingModal();
       setState(() => _isAnalyzingNVC = false);
       final analyzedText = _inputText;
-      NVCConfirmationModal.show(
-        context: context,
-        initialAnalysis: recordState.nvcAnalysis!,
+      final languageCode = Localizations.localeOf(context).languageCode;
+      final enriched = await SarahCompanionService.resolve().enrichFreshAnalysis(
+        recordState.nvcAnalysis!,
+        analyzedText,
+        languageCode: languageCode,
+        now: _manuallyPickedDateTime ?? DateTime.now(),
+      );
+      if (!mounted) return;
+      _openDetailAfterAnalyzeSave = true;
+      _saveWithNVCAnalysis(
+        enriched,
+        createdAt: _manuallyPickedDateTime ?? DateTime.now(),
         transcription: analyzedText,
-        initialDateTime: _manuallyPickedDateTime ?? DateTime.now(),
-        onRevert: _submitOnlyRecord,
-      ).then((result) {
-        if (!mounted || result == null) return;
-        if (result.action == NVCModalAction.confirm &&
-            result.analysis != null) {
-          _saveWithNVCAnalysis(
-            result.analysis!,
-            createdAt: result.selectedDateTime,
-            transcription: analyzedText,
-            deepAnalyses: result.deepAnalyses,
-          );
-        }
-      });
+      );
       return;
     }
 
@@ -523,6 +523,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
         return;
       }
       if (_isSubmittingRecord) {
+        _openDetailAfterAnalyzeSave = false;
         setState(() => _isSubmittingRecord = false);
         _showHint(
             JournalCopy.of(context)
@@ -536,8 +537,23 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
     if (recordState.status == RecordStatus.success &&
         recordState.latestRecord != null &&
         _isSubmittingRecord) {
+      final openDetail = _openDetailAfterAnalyzeSave;
+      final savedRecord = recordState.latestRecord!;
+      _openDetailAfterAnalyzeSave = false;
       setState(() => _isSubmittingRecord = false);
       AppHaptics.light();
+      if (openDetail) {
+        final recordBloc = context.read<RecordBloc>();
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => BlocProvider<RecordBloc>.value(
+              value: recordBloc,
+              child: RecordDetailScreen(record: savedRecord),
+            ),
+          ),
+        );
+        return;
+      }
       _showHint(_l10n.homeRecordSaved,
           icon: Icons.check_circle_rounded, iconColor: AppColors.success);
       final nav = Navigator.of(context);
@@ -880,6 +896,8 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  _buildSarahListeningBar(),
+                  const SizedBox(height: 8),
                   _buildRecordingCapsule(
                     audioState: audioState,
                     isBusy: isBusy,
@@ -899,6 +917,30 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
                 ],
               ),
       ),
+    );
+  }
+
+  /// 录音中 Sarah 倾听陪伴提示条（单屏唯一插画焦点）
+  Widget _buildSarahListeningBar() {
+    return Row(
+      children: [
+        const SarahAvatar(
+          pose: SarahPose.listen,
+          size: 40,
+          animate: true,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            _l10n.sarahListeningPrompt,
+            style: AppTypography.bodySecondary.copyWith(
+              fontSize: 14,
+              color: AppColors.warmInk,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

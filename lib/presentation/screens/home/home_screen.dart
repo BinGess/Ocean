@@ -16,16 +16,18 @@ import '../../bloc/record/record_state.dart';
 import '../../bloc/record/record_event.dart';
 import '../../widgets/processing_choice_modal.dart';
 import '../../widgets/mood_selection_modal.dart';
-import '../../widgets/nvc_confirmation_modal.dart';
 import '../../widgets/nvc_error_dialog.dart';
 import '../../widgets/nvc_analyzing_modal.dart';
 import '../../widgets/ai_auth_dialog.dart';
+import '../../widgets/sarah_avatar.dart';
+import '../record_detail/record_detail_screen.dart';
 import '../settings/settings_screen.dart';
 import '../records/mood_calendar_screen.dart';
 import 'emotion_input_screen.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/services/ai_auth_service.dart';
 import '../../../core/services/quote_preloader.dart';
+import '../../../core/services/sarah_companion_service.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../l10n/app_localizations.dart';
@@ -51,8 +53,9 @@ class _HomeScreenState extends State<HomeScreen>
   Timer? _quoteAutoSwitchTimer;
   // 防止错误弹窗重复显示
   bool _isShowingErrorDialog = false;
-  // 防止NVC确认弹窗重复显示（分析完成后BLoC可能多次触发）
-  bool _isShowingNVCConfirmation = false;
+  // 防止分析完成后重复自动保存与跳转详情
+  bool _isHandlingAnalyzedRecord = false;
+  bool _openDetailOnHomeSaveSuccess = false;
   // 记录上次处理的错误消息，避免重复处理同一个错误
   String? _lastHandledError;
   String? _lastHandledTranscriptionError;
@@ -500,14 +503,11 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-
-    String greeting = _l10n.homeGreetingEvening;
-    final hour = now.hour;
-    if (hour < 12) {
-      greeting = _l10n.homeGreetingMorning;
-    } else if (hour < 18) {
-      greeting = _l10n.homeGreetingAfternoon;
-    }
+    final lang = Localizations.localeOf(context).languageCode;
+    final salutation = SarahCompanionService.resolve().homeSalutation(
+      now: now,
+      languageCode: lang,
+    );
 
     return Scaffold(
       body: SizedBox.expand(
@@ -575,97 +575,51 @@ class _HomeScreenState extends State<HomeScreen>
                   if (recordState.isAnalyzed &&
                       recordState.nvcAnalysis != null &&
                       _completedAudioPath != null) {
-                    // 用标志位防止 BLoC 多次触发时重复弹出确认页
-                    if (_isShowingNVCConfirmation) return;
-                    _isShowingNVCConfirmation = true;
+                    if (_isHandlingAnalyzedRecord) return;
+                    _isHandlingAnalyzedRecord = true;
 
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) async {
                       if (!mounted) return;
-                      // 先关闭分析加载动画弹窗
                       if (Navigator.of(context).canPop()) {
                         Navigator.of(context).pop();
                       }
-                      // 再等一帧让路由栈更新完成，再显示确认弹窗
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!mounted) return;
-                        final messenger = ScaffoldMessenger.of(context);
-                        final recordBloc = context.read<RecordBloc>();
-                        // 优先使用用户编辑后的转写文本，其次流式转写，最后RecordBloc的转写
-                        final audioState = context.read<AudioBloc>().state;
-                        final transcription = _editedTranscription ??
-                            audioState.realtimeTranscription ??
-                            recordState.transcription ??
-                            '';
-                        NVCConfirmationModal.show(
-                          context: context,
-                          initialAnalysis: recordState.nvcAnalysis!,
-                          transcription: transcription,
-                          initialDateTime: _selectedRecordDateTime,
-                          onRevert: () {
-                            _handleProcessingModeSelected(
-                                ProcessingMode.onlyRecord);
-                          },
-                        ).then((result) {
-                          _isShowingNVCConfirmation = false;
-                          final modalResult = result;
-                          final confirmedAnalysis = modalResult?.analysis;
-                          final effectiveTranscription = transcription.trim();
-                          if (modalResult != null &&
-                              modalResult.action == NVCModalAction.confirm &&
-                              confirmedAnalysis != null &&
-                              effectiveTranscription.isNotEmpty) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Row(
-                                  children: [
-                                    const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                AppColors.bgPrimary),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(_l10n.homeSavingRecord),
-                                  ],
-                                ),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                            recordBloc.add(
-                              RecordCreateQuickNote(
-                                audioPath: _completedAudioPath,
-                                mode: ProcessingMode.withNVC,
-                                transcription: effectiveTranscription,
-                                nvcAnalysis: confirmedAnalysis,
-                                createdAt: modalResult.selectedDateTime,
-                                deepAnalyses: modalResult.deepAnalyses,
-                              ),
-                            );
-                          } else if (modalResult?.action ==
-                              NVCModalAction.delete) {
-                            // 用户选择了删除，清理音频文件
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Row(
-                                  children: [
-                                    const Icon(Icons.cancel_outlined,
-                                        color: AppColors.textSecondary,
-                                        size: 20),
-                                    const SizedBox(width: 8),
-                                    Text(_l10n.homeSaveCancelled),
-                                  ],
-                                ),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                            _clearCompletedAudio();
-                          }
-                        });
-                      });
+                      final recordBloc = context.read<RecordBloc>();
+                      final audioState = context.read<AudioBloc>().state;
+                      final transcription = (_editedTranscription ??
+                              audioState.realtimeTranscription ??
+                              recordState.transcription ??
+                              '')
+                          .trim();
+                      final languageCode =
+                          Localizations.localeOf(context).languageCode;
+                      final createdTime =
+                          _selectedRecordDateTime ?? DateTime.now();
+                      final enriched = await SarahCompanionService.resolve()
+                          .enrichFreshAnalysis(
+                        recordState.nvcAnalysis!,
+                        transcription,
+                        languageCode: languageCode,
+                        now: createdTime,
+                      );
+                      _isHandlingAnalyzedRecord = false;
+                      if (!mounted) return;
+                      if (transcription.isNotEmpty) {
+                        _openDetailOnHomeSaveSuccess = true;
+                        recordBloc.add(
+                          RecordCreateQuickNote(
+                            audioPath: _completedAudioPath,
+                            mode: ProcessingMode.withNVC,
+                            selectedMoods: enriched.feelings
+                                .map((f) => f.feeling)
+                                .toList(),
+                            transcription: transcription,
+                            nvcAnalysis: enriched,
+                            createdAt: createdTime,
+                          ),
+                        );
+                      } else {
+                        _clearCompletedAudio();
+                      }
                     });
                     return;
                   }
@@ -756,6 +710,9 @@ class _HomeScreenState extends State<HomeScreen>
 
                   if (recordState.isSuccess &&
                       recordState.latestRecord != null) {
+                    final openDetail = _openDetailOnHomeSaveSuccess;
+                    final savedRecord = recordState.latestRecord!;
+                    _openDetailOnHomeSaveSuccess = false;
                     if (_completedAudioPath != null ||
                         _editedTranscription != null ||
                         _selectedRecordDateTime != null) {
@@ -763,18 +720,30 @@ class _HomeScreenState extends State<HomeScreen>
                     }
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
                     AppHaptics.light();
-                    showJournalSnackBar(
-                      context,
-                      _l10n.homeRecordSaved,
-                      icon: Icons.check_circle_rounded,
-                      iconColor: AppColors.success,
-                    );
+                    if (openDetail) {
+                      final recordBloc = context.read<RecordBloc>();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BlocProvider<RecordBloc>.value(
+                            value: recordBloc,
+                            child: RecordDetailScreen(record: savedRecord),
+                          ),
+                        ),
+                      );
+                    } else {
+                      showJournalSnackBar(
+                        context,
+                        _l10n.homeRecordSaved,
+                        icon: Icons.check_circle_rounded,
+                        iconColor: AppColors.success,
+                      );
+                    }
                   }
                 },
                 child: SafeArea(
                     child: LayoutBuilder(
                         builder: (context, box) =>
-                            _journal(box, now, greeting))),
+                            _journal(box, now, salutation))),
               ),
             ),
           ],
@@ -783,36 +752,42 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _journal(BoxConstraints box, DateTime now, String greeting) {
+  Widget _journal(BoxConstraints box, DateTime now, String salutation) {
     final compact = box.maxHeight < 610;
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final tight = box.maxHeight < 500 || scale > 1.25;
     final text = _quotesLoaded ? _quoteText : '';
     final mist = tight || text.length > (compact ? 26 : 38);
+    final pose = SarahPose.forTimeOfDay(now);
     final content =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            Text(greeting,
-                style: AppTypography.tabPageTitle
-                    .copyWith(fontSize: compact ? 24 : 28)),
-            Text(MaterialLocalizations.of(context).formatMonthYear(now),
-                style: AppTypography.homeDate),
-          ]),
-      SizedBox(height: compact ? 10 : 22),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          MaterialLocalizations.of(context).formatMonthYear(now),
+          style: AppTypography.sectionTitle.copyWith(
+            fontSize: compact ? 15 : 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.warmInk,
+            letterSpacing: 0.2,
+          ),
+        ),
+      ),
+      SizedBox(height: compact ? 8 : 12),
       _buildWeekStrip(now),
-      SizedBox(height: tight ? 12 : box.maxHeight * .07),
+      SizedBox(height: tight ? 10 : (compact ? 16 : box.maxHeight * .045)),
       DecoratedBox(
           decoration: BoxDecoration(
               color: mist ? const Color(0xe6fffaf1) : Colors.transparent,
               borderRadius: BorderRadius.circular(20)),
           child: Padding(
-              padding: EdgeInsets.symmetric(vertical: tight ? 10 : 8),
-              child: _buildQuoteSection(compact))),
+              padding: EdgeInsets.symmetric(
+                  horizontal: 8, vertical: tight ? 8 : 6),
+              child: _buildSarahVoiceSection(
+                compact: compact,
+                pose: pose,
+                salutation: salutation,
+              ))),
     ]);
     return Center(
         child: ConstrainedBox(
@@ -944,37 +919,85 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildQuoteSection(bool compact) {
-    if (!_quotesLoaded) return const SizedBox(height: 60);
-    final text = _quoteText;
+  Widget _buildSarahVoiceSection({
+    required bool compact,
+    required SarahPose pose,
+    required String salutation,
+  }) {
     final canSwitch = _quotes.length > 1;
-    return Semantics(
-        button: canSwitch,
-        child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: canSwitch
-                ? () {
-                    AppHaptics.selection();
-                    _switchToNextQuote();
-                    _startQuoteAutoSwitch();
-                  }
-                : null,
-            child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Column(children: [
-                  const Icon(Icons.format_quote_rounded,
-                      size: 32, color: Color(0xffba8753)),
-                  SizedBox(height: compact ? 4 : 10),
-                  FadeTransition(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SarahAvatar(
+          pose: pose,
+          size: compact ? 42 : 54,
+        ),
+        SizedBox(height: compact ? 8 : 14),
+        if (_quotesLoaded)
+          Semantics(
+            button: canSwitch,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: canSwitch
+                  ? () {
+                      AppHaptics.selection();
+                      _switchToNextQuote();
+                      _startQuoteAutoSwitch();
+                    }
+                  : null,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.format_quote_rounded,
+                          size: 18,
+                          color: Color(0xffba8753),
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            salutation,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.recordsMeta.copyWith(
+                              fontSize: compact ? 12.5 : 13.5,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: compact ? 6 : 10),
+                    FadeTransition(
                       opacity: _quoteOpacity,
-                      child: Text(text,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.quoteBody.copyWith(
-                              fontSize: compact ? 20 : 22,
-                              height: 1.65,
-                              letterSpacing: 0.2,
-                              color: AppColors.warmInk))),
-                ]))));
+                      child: Text(
+                        _quoteText,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.quoteBody.copyWith(
+                          fontSize: compact ? 20 : 22,
+                          height: 1.6,
+                          letterSpacing: 0.2,
+                          color: AppColors.warmInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          const SizedBox(height: 56),
+      ],
+    );
   }
 
   Widget _recordEntry() {

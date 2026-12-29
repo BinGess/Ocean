@@ -1,38 +1,49 @@
-/// 记录详情页面
-/// 用于查看和编辑单条记录，支持添加标签和触发NVC分析
+/// 记录详情页面（Sarah 2.0 四层拟人化心事回应流）
+///
+/// 层级结构：
+/// - 原始心事引文（含语音回放）
+/// - 高危危机分支：Phase 1 情绪危机守门员卡片（隐藏拆解/Pro/追问，提供一键 24h 热线与 30s 呼吸）
+/// - 已回应记录（4 层陪伴流）：
+///   ① Sarah 的第一句安抚（单屏唯一 Sarah 插画 + 信纸卡片）
+///   ② Sarah 帮你理一理（第一人称口语梳理 + 可编辑感受标签 + 默认折叠的四项 NVC 拆解；旧版记录诚实回退展开并支持重读）
+///   ③ 想换个角度聊聊吗？（Pro 5 种深度陪伴视角与已生成摘要）
+///   ④ 轻量安抚微动作（最多 1–2 轮有边界追问安慰 + 30 秒慢呼吸）
 library;
 
-import 'package:mindflow/l10n/journal_copy.dart';
-import 'package:mindflow/l10n/app_localizations.dart';
-import 'package:mindflow/presentation/widgets/journal_ui.dart';
-import 'package:mindflow/presentation/screens/records/local_history.dart';
-import 'package:mindflow/presentation/widgets/voice_player.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../domain/entities/record.dart';
-import '../../../domain/entities/nvc_analysis.dart';
-import '../../../domain/entities/deep_analysis_result.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../bloc/record/record_bloc.dart';
-import '../../bloc/record/record_event.dart';
-import '../../bloc/record/record_state.dart';
-import '../../widgets/nvc_confirmation_modal.dart';
-import '../../widgets/nvc_error_dialog.dart';
-import '../../widgets/delete_confirmation_dialog.dart';
-import '../../widgets/ai_auth_dialog.dart';
-import '../../widgets/record_date_time_picker.dart';
-import '../../widgets/nvc_analyzing_modal.dart';
-import '../../widgets/ai_notice.dart';
-import '../../widgets/analysis/analysis_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:mindflow/l10n/app_localizations.dart';
+import 'package:mindflow/l10n/journal_copy.dart';
+import 'package:mindflow/presentation/screens/records/local_history.dart';
+import 'package:mindflow/presentation/widgets/journal_ui.dart';
+import 'package:mindflow/presentation/widgets/voice_player.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/services/ai_auth_service.dart';
 import '../../../core/services/deep_analysis_local_service.dart';
 import '../../../core/services/pro_subscription_service.dart';
+import '../../../core/services/sarah_companion_service.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../domain/entities/deep_analysis_result.dart';
+import '../../../domain/entities/nvc_analysis.dart';
+import '../../../domain/entities/record.dart';
+import '../../bloc/record/record_bloc.dart';
+import '../../bloc/record/record_event.dart';
+import '../../bloc/record/record_state.dart';
+import '../../widgets/ai_auth_dialog.dart';
+import '../../widgets/ai_notice.dart';
+import '../../widgets/analysis/analysis_widgets.dart';
+import '../../widgets/delete_confirmation_dialog.dart';
+import '../../widgets/nvc_analyzing_modal.dart';
+import '../../widgets/nvc_error_dialog.dart';
+import '../../widgets/record_date_time_picker.dart';
+import '../../widgets/sarah_avatar.dart';
 import '../intervention/deeper_support_screen.dart';
 import '../pro/pro_purchase_screen.dart';
-import '../share/share_poster_screen.dart';
 import '../settings/settings_screen.dart';
+import '../share/share_poster_screen.dart';
 
 class RecordDetailScreen extends StatefulWidget {
   final Record record;
@@ -46,26 +57,57 @@ class RecordDetailScreen extends StatefulWidget {
   State<RecordDetailScreen> createState() => _RecordDetailScreenState();
 }
 
+class _FollowUpExchange {
+  const _FollowUpExchange({
+    required this.userText,
+    required this.sarahReply,
+  });
+
+  final String userText;
+  final String sarahReply;
+}
+
 class _RecordDetailScreenState extends State<RecordDetailScreen> {
   late List<String> _selectedMoods;
   late DateTime _selectedDateTime;
+  NVCAnalysis? _currentNvc;
   bool _isAnalyzing = false;
   bool _isAnalyzingModalVisible = false;
+  late bool _nvcDetailsExpanded;
 
-  /// 分析 Tab：0 = 基础分析，1 = 专业分析。
-  int _activeAnalysisTab = 0;
+  bool _followUpExpanded = false;
+  bool _sendingFollowUp = false;
+  final TextEditingController _followUpController = TextEditingController();
+  final List<_FollowUpExchange> _followUpExchanges = [];
+
   final List<DeepAnalysisResult> _deepAnalyses = [];
 
   bool get _hasProAccess =>
       getIt.isRegistered<ProSubscriptionService>() &&
       getIt<ProSubscriptionService>().hasProFeatureAccess;
 
+  SarahCompanionService get _sarah => SarahCompanionService.resolve();
+
   @override
   void initState() {
     super.initState();
-    _selectedMoods = _normalizeMoodTags(widget.record.moods ?? const []);
+    _currentNvc = widget.record.nvc;
+    final initialMoods = (widget.record.moods != null &&
+            widget.record.moods!.isNotEmpty)
+        ? widget.record.moods!
+        : (_currentNvc?.feelings.map((f) => f.feeling).toList() ?? const []);
+    _selectedMoods = _normalizeMoodTags(initialMoods);
     _selectedDateTime = widget.record.createdAt;
+    // 旧版历史记录（无 comfort/narrative）默认展开 4 项拆解，绝不伪造假回应；新版默认折叠保持呼吸感
+    _nvcDetailsExpanded =
+        _currentNvc != null && !_currentNvc!.hasSarahCompanionCopy;
     _loadSavedDeepAnalysis();
+  }
+
+  @override
+  void dispose() {
+    _followUpController.dispose();
+    super.dispose();
   }
 
   void _loadSavedDeepAnalysis() {
@@ -123,13 +165,23 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     NVCAnalysis? nvc,
     ProcessingMode? processingMode,
   }) {
+    final effectiveNvc = nvc ?? _currentNvc;
     return widget.record.copyWith(
       createdAt: _selectedDateTime,
       updatedAt: updatedAt ?? widget.record.updatedAt,
       moods: moods ?? _selectedMoods,
-      needs: needs ?? widget.record.needs,
-      nvc: nvc ?? widget.record.nvc,
-      processingMode: processingMode ?? widget.record.processingMode,
+      needs: needs ??
+          (effectiveNvc != null
+              ? effectiveNvc.needs.map((n) => n.need).toList()
+              : widget.record.needs),
+      nvc: effectiveNvc,
+      processingMode: processingMode ??
+          (effectiveNvc != null
+              ? ProcessingMode.withNVC
+              : widget.record.processingMode),
+      deepAnalyses: _deepAnalyses.isEmpty
+          ? widget.record.deepAnalyses
+          : List.unmodifiable(_deepAnalyses),
     );
   }
 
@@ -148,7 +200,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     });
   }
 
-  /// 打开标签编辑对话框（和NVC一样）
   void _editMoodTags() async {
     final result = await showDialog<List<String>>(
       context: context,
@@ -168,7 +219,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           '兴奋',
           '不适',
           '愧疚',
-          '无奈'
+          '无奈',
         ],
         iconColor: const Color(0xFFA35C2A),
         iconBgColor: const Color(0xFFFAEDDB),
@@ -176,15 +227,31 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       ),
     );
 
-    if (result != null) {
+    if (result != null && mounted) {
+      final normalized = _normalizeMoodTags(result);
+      NVCAnalysis? updatedNvc = _currentNvc;
+      if (updatedNvc != null) {
+        final existingIntensity = {
+          for (final f in updatedNvc.feelings) f.feeling: f.intensity,
+        };
+        updatedNvc = updatedNvc.copyWith(
+          feelings: normalized
+              .map(
+                (tag) => Feeling(
+                  feeling: tag,
+                  intensity: existingIntensity[tag] ?? IntensityLevel.medium,
+                ),
+              )
+              .toList(),
+        );
+      }
       setState(() {
-        _selectedMoods = _normalizeMoodTags(result);
+        _selectedMoods = normalized;
+        _currentNvc = updatedNvc;
       });
-      // TODO: 保存到数据库
     }
   }
 
-  /// 触发NVC分析
   void _triggerNVCAnalysis() {
     setState(() {
       _isAnalyzing = true;
@@ -192,7 +259,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
 
     _showAnalyzingModal(widget.record.transcription);
 
-    // 发送NVC分析请求
     context.read<RecordBloc>().add(
           RecordAnalyzeNVC(widget.record.transcription),
         );
@@ -217,33 +283,35 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     }
   }
 
-  /// 保存并关闭
   void _saveAndClose() {
     final updatedRecord = _buildDraftRecord(
       updatedAt: DateTime.now(),
     );
-    context.read<RecordBloc>().add(RecordUpdate(record: updatedRecord));
+    context.read<RecordBloc>().add(
+          RecordUpdate(
+            record: updatedRecord,
+            deepAnalyses:
+                _deepAnalyses.isEmpty ? null : List.unmodifiable(_deepAnalyses),
+          ),
+        );
     Navigator.of(context).pop();
   }
 
-  /// 删除记录
   void _deleteRecord() async {
     final confirmed = await DeleteConfirmationDialog.show(context: context);
     if (!mounted || confirmed != true) {
       return;
     }
 
-    // 删除记录
     context.read<RecordBloc>().add(
           RecordDelete(id: widget.record.id),
         );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(JournalCopy.of(context).text("记录已删除"))),
     );
-    Navigator.of(context).pop(); // 关闭详情页
+    Navigator.of(context).pop();
   }
 
-  /// 处理AI授权请求
   Future<void> _handleAIAuthRequest(RecordState state) async {
     final result = await AIAuthDialog.show(context: context);
     if (!mounted) {
@@ -251,29 +319,28 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     }
 
     if (result == true) {
-      // 用户同意授权
-      await getIt<AIAuthService>().grant();
+      if (getIt.isRegistered<AIAuthService>()) {
+        await getIt<AIAuthService>().grant();
+      }
       if (!mounted) {
         return;
       }
 
-      // 重新触发NVC分析
-      if (state.transcription != null && state.transcription!.isNotEmpty) {
-        _showAnalyzingModal(state.transcription!);
-        context.read<RecordBloc>().add(
-              RecordAnalyzeNVC(state.transcription!),
-            );
+      final text = (state.transcription?.isNotEmpty ?? false)
+          ? state.transcription!
+          : widget.record.transcription;
+      if (text.isNotEmpty) {
+        _showAnalyzingModal(text);
+        context.read<RecordBloc>().add(RecordAnalyzeNVC(text));
         setState(() {
           _isAnalyzing = true;
         });
       }
     } else {
-      // 用户拒绝授权
       _showAuthDeniedGuidance(context);
     }
   }
 
-  /// 显示拒绝授权引导
   void _showAuthDeniedGuidance(BuildContext context) {
     showJournalSnackBar(
       context,
@@ -293,61 +360,46 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     );
   }
 
+  /// 就地将新分析升级为 Sarah 4 层回应并落库，不再弹出冗余的二次确认页
   Future<void> _handleAnalyzedState(RecordState state) async {
     if (state.nvcAnalysis == null) {
       return;
     }
 
-    final result = await NVCConfirmationModal.show(
-      context: context,
-      initialAnalysis: state.nvcAnalysis!,
-      transcription: widget.record.transcription,
-      record: _buildDraftRecord(),
-      onRevert: () {
-        // 还原为仅记录
-      },
+    final languageCode =
+        Localizations.maybeLocaleOf(context)?.languageCode ?? 'zh';
+    final enriched = await _sarah.enrichFreshAnalysis(
+      state.nvcAnalysis!,
+      widget.record.transcription,
+      languageCode: languageCode,
+      now: _selectedDateTime,
     );
+    if (!mounted) return;
 
-    if (!mounted) {
-      return;
-    }
+    final updatedMoods = enriched.feelings.isNotEmpty
+        ? _normalizeMoodTags(enriched.feelings.map((f) => f.feeling).toList())
+        : _selectedMoods;
 
-    if (result?.action == NVCModalAction.confirm) {
-      final analysis = result?.analysis;
-      if (analysis != null) {
-        final selectedDateTime = result?.selectedDateTime;
-        if (selectedDateTime != null) {
-          setState(() {
-            _selectedDateTime = selectedDateTime;
-          });
-        }
-        final updatedRecord = _buildDraftRecord(
-          nvc: analysis,
-          processingMode: ProcessingMode.withNVC,
-          moods: analysis.feelings.map((f) => f.feeling).toList(),
-          needs: analysis.needs.map((n) => n.need).toList(),
-          updatedAt: DateTime.now(),
+    setState(() {
+      _currentNvc = enriched;
+      _selectedMoods = updatedMoods;
+      _nvcDetailsExpanded = false;
+    });
+
+    final updatedRecord = _buildDraftRecord(
+      nvc: enriched,
+      processingMode: ProcessingMode.withNVC,
+      moods: updatedMoods,
+      needs: enriched.needs.map((n) => n.need).toList(),
+      updatedAt: DateTime.now(),
+    );
+    context.read<RecordBloc>().add(
+          RecordUpdate(
+            record: updatedRecord,
+            deepAnalyses:
+                _deepAnalyses.isEmpty ? null : List.unmodifiable(_deepAnalyses),
+          ),
         );
-        context.read<RecordBloc>().add(
-              RecordUpdate(
-                record: updatedRecord,
-                deepAnalyses: result?.deepAnalyses,
-              ),
-            );
-      }
-      Navigator.of(context).pop();
-      return;
-    }
-
-    if (result?.action == NVCModalAction.delete) {
-      context.read<RecordBloc>().add(
-            RecordDelete(id: widget.record.id),
-          );
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(JournalCopy.of(context).text("记录已删除"))),
-      );
-      Navigator.of(context).pop();
-    }
   }
 
   Future<void> _handleAnalyzeErrorState() async {
@@ -363,7 +415,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     }
   }
 
-  /// 进入某个深入分析方法（Pro 校验在内）。
   Future<void> _openDeeperSupport(
     DeeperSupportRecommendation recommendation,
   ) async {
@@ -371,6 +422,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const ProPurchaseScreen()),
       );
+      if (mounted) setState(() {});
       return;
     }
 
@@ -387,7 +439,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     }
   }
 
-  /// 回看已生成的深入分析结果。
   Future<void> _reviewDeepAnalysis(DeepAnalysisResult analysis) async {
     final result = await Navigator.of(context).push<DeepAnalysisResult>(
       MaterialPageRoute(
@@ -399,7 +450,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     }
   }
 
-  /// 写入/更新一条深入分析，并随记录一起持久化（与确认页同一条路径）。
   void _upsertAndPersistDeepAnalysis(DeepAnalysisResult result) {
     setState(() {
       final index =
@@ -418,25 +468,550 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         );
   }
 
-  /// 已分析记录：基础 / 专业 分 Tab 常驻展示。
-  List<Widget> _buildAnalysisSection(NVCAnalysis nvc) {
+  Future<void> _onTapFollowUpButton() async {
+    if (_followUpExchanges.isEmpty &&
+        !_hasProAccess &&
+        !_sarah.canStartFollowUp()) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const ProPurchaseScreen()),
+      );
+      if (mounted) setState(() {});
+      return;
+    }
+    AppHaptics.selection();
+    setState(() {
+      _followUpExpanded = !_followUpExpanded;
+    });
+  }
+
+  Future<void> _submitFollowUp() async {
+    final text = _followUpController.text.trim();
+    if (text.isEmpty || _sendingFollowUp || _followUpExchanges.length >= 2) {
+      return;
+    }
+
+    final round = _followUpExchanges.length + 1;
+    final languageCode =
+        Localizations.maybeLocaleOf(context)?.languageCode ?? 'zh';
+
+    setState(() {
+      _sendingFollowUp = true;
+    });
+    _followUpController.clear();
+
+    final reply = await _sarah.generateFollowUpReply(
+      transcription: widget.record.transcription,
+      nvc: _currentNvc,
+      userReply: text,
+      round: round,
+      languageCode: languageCode,
+    );
+    if (!mounted) return;
+
+    AppHaptics.light();
+    setState(() {
+      _sendingFollowUp = false;
+      _followUpExchanges.add(
+        _FollowUpExchange(userText: text, sarahReply: reply),
+      );
+    });
+  }
+
+  Future<void> _openBreathingSheet() async {
+    AppHaptics.light();
+    await showJournalBottomSheet<void>(
+      context: context,
+      builder: (_) => const _SarahBreathingSheet(),
+    );
+  }
+
+  Future<void> _callCrisisHelpline() async {
+    final languageCode =
+        Localizations.maybeLocaleOf(context)?.languageCode ?? 'zh';
+    final uri = Uri.parse(SarahCompanionService.crisisHelplineUri(languageCode));
+    try {
+      await launchUrl(uri);
+    } catch (_) {}
+  }
+
+  String _styleLabel(AppLocalizations l10n, SarahResponseStyle style) {
+    return switch (style) {
+      SarahResponseStyle.warm => l10n.sarahStyleWarmTitle,
+      SarahResponseStyle.rational => l10n.sarahStyleRationalTitle,
+      SarahResponseStyle.brief => l10n.sarahStyleBriefTitle,
+    };
+  }
+
+  // ===== Phase 1 危机守门员分支 =====
+
+  List<Widget> _buildCrisisGuardrailSection(
+    AppLocalizations l10n,
+    NVCAnalysis? nvc,
+  ) {
+    // 服务端危机保护内容（comfort）优先展示，缺失时回退到内置保护文案，
+    // 绝不静默吞掉服务端返回的保护内容。
+    final serverProtection = nvc?.comfort?.trim() ?? '';
     return [
-      AnalysisTabBar(
-        activeIndex: _activeAnalysisTab,
-        onChanged: (index) => setState(() => _activeAnalysisTab = index),
+      Container(
+        key: const ValueKey('sarah-crisis-guardrail-card'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFDF8),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: AppColors.terracotta.withValues(alpha: 0.48),
+            width: 1.1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const SarahAvatar(
+                  pose: SarahPose.comfort,
+                  size: 52,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l10n.sarahCrisisTitle,
+                    style: AppTypography.detailTitle.copyWith(
+                      fontSize: 17,
+                      color: AppColors.warmInk,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (serverProtection.isNotEmpty) ...[
+              Text(
+                serverProtection,
+                style: AppTypography.detailBody.copyWith(
+                  fontSize: 15,
+                  color: AppColors.textPrimary,
+                  height: 1.68,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Text(
+              l10n.sarahCrisisBody,
+              style: AppTypography.detailBody.copyWith(
+                fontSize: 15,
+                color: AppColors.textPrimary,
+                height: 1.68,
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: JournalAction(
+                l10n.sarahCrisisCallBtn,
+                key: const ValueKey('sarah-crisis-call-button'),
+                icon: Icons.phone_in_talk_rounded,
+                onPressed: _callCrisisHelpline,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                l10n.sarahCrisisNumberHint,
+                textAlign: TextAlign.center,
+                style: AppTypography.recordsMeta.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: JournalAction(
+                l10n.sarahBreathingAction,
+                key: const ValueKey('sarah-breathing-button'),
+                icon: Icons.air_rounded,
+                secondary: true,
+                onPressed: _openBreathingSheet,
+              ),
+            ),
+          ],
+        ),
       ),
+      const SizedBox(height: AppSpacing.md),
+      const AiNotice(),
+    ];
+  }
+
+  // ===== 四层 Sarah 回应流 =====
+
+  List<Widget> _buildSarahResponseStream(
+    AppLocalizations l10n,
+    NVCAnalysis nvc,
+  ) {
+    final isLegacy = !nvc.hasSarahCompanionCopy;
+
+    return [
+      if (isLegacy)
+        _buildLegacyRereadBanner(l10n)
+      else ...[
+        if (nvc.comfort != null && nvc.comfort!.trim().isNotEmpty) ...[
+          _buildLayer1ComfortCard(l10n, nvc),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+      ],
+      _buildLayer2NarrativeAndBreakdown(l10n, nvc, isLegacy: isLegacy),
+      const SizedBox(height: AppSpacing.xl),
+      _buildLayer3Perspectives(l10n, nvc),
       const SizedBox(height: AppSpacing.lg),
-      if (_activeAnalysisTab == 0)
-        ..._buildBasicTabCards(nvc)
-      else
-        ..._buildProfessionalTab(nvc),
+      _buildLayer4LightComfortActions(l10n, nvc),
+      const SizedBox(height: AppSpacing.md),
       PatternChips(current: _buildDraftRecord().copyWith(nvc: nvc)),
       const AiNotice(),
     ];
   }
 
-  /// 基础分析 Tab：观察 / 感受 / 需要 / 行动 Tips（详情页只读展示）。
+  /// 旧版纯结构化分析记录的诚实过渡横幅（唯一 SarahAvatar 落在横幅）
+  Widget _buildLegacyRereadBanner(AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Container(
+        key: const ValueKey('sarah-legacy-reread-banner'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFDF8),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.borderLight),
+        ),
+        child: Row(
+          children: [
+            const SarahAvatar(
+              pose: SarahPose.reading,
+              size: 44,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.sarahLegacyBannerText,
+                    style: AppTypography.recordsMeta.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  GestureDetector(
+                    onTap: _isAnalyzing ? null : _triggerNVCAnalysis,
+                    child: Text(
+                      l10n.sarahLegacyRereadAction,
+                      style: AppTypography.bodySecondary.copyWith(
+                        fontSize: 13,
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: _isAnalyzing ? null : _triggerNVCAnalysis,
+              icon: const Icon(
+                Icons.refresh_rounded,
+                size: 20,
+                color: AppColors.primary,
+              ),
+              tooltip: l10n.sarahLegacyRereadAction,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Layer ①：Sarah 的第一句安抚（本屏唯一的 Sarah 插画）
+  Widget _buildLayer1ComfortCard(AppLocalizations l10n, NVCAnalysis nvc) {
+    final isPositive = SarahCompanionService.isPositiveAnalysis(
+      nvc,
+      widget.record.transcription,
+    );
+    final pose = SarahPose.forComfort(
+      timestamp: _selectedDateTime,
+      isPositive: isPositive,
+    );
+
+    return Column(
+      key: const ValueKey('sarah-layer-comfort'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            SarahAvatar(
+              pose: pose,
+              size: 52,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.sarahLayerComfortTitle,
+                    style: AppTypography.sectionTitle.copyWith(
+                      color: AppColors.warmInk,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentWarm,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      _styleLabel(l10n, _sarah.responseStyle),
+                      style: AppTypography.recordsMeta.copyWith(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFDF8),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.borderLight, width: 0.9),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 4,
+                  color: const Color(0xFFECC6BA),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 18, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nvc.comfort!.trim(),
+                          style: AppTypography.bodyPrimary.copyWith(
+                            fontSize: 16,
+                            height: 1.72,
+                            color: AppColors.warmInk,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            l10n.sarahDailyNoteSignature,
+                            style: AppTypography.recordsMeta.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Layer ②：Sarah 帮你理一理（口语化叙述 + 可编辑感受胶囊 + 折叠四项拆解）
+  Widget _buildLayer2NarrativeAndBreakdown(
+    AppLocalizations l10n,
+    NVCAnalysis nvc, {
+    required bool isLegacy,
+  }) {
+    final narrative = nvc.narrative?.trim() ?? '';
+    final displayFeelings = _selectedMoods.isNotEmpty
+        ? _selectedMoods
+        : nvc.feelings.map((f) => f.feeling).toList();
+
+    return Container(
+      key: const ValueKey('sarah-layer-narrative'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.bgCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderLight, width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.sarahLayerNarrativeTitle,
+                  style: AppTypography.sectionTitle.copyWith(
+                    color: AppColors.textPrimary,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: _editMoodTags,
+                borderRadius: BorderRadius.circular(999),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.edit_outlined,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        l10n.newFeeling,
+                        style: AppTypography.recordsMeta.copyWith(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (displayFeelings.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: displayFeelings
+                  .map(
+                    (tag) => GestureDetector(
+                      onTap: _editMoodTags,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFAEDDB),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color:
+                                const Color(0xFFA35C2A).withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Text(
+                          JournalCopy.of(context).text(tag),
+                          style: AppTypography.tagLabel.copyWith(
+                            fontSize: 13,
+                            color: const Color(0xFFA35C2A),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+          if (narrative.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              narrative,
+              style: AppTypography.detailBody.copyWith(
+                fontSize: 15,
+                height: 1.68,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          InkWell(
+            key: const ValueKey('sarah-toggle-nvc-details'),
+            onTap: () {
+              AppHaptics.selection();
+              setState(() {
+                _nvcDetailsExpanded = !_nvcDetailsExpanded;
+              });
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.bgCardSecondary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.layers_outlined,
+                    size: 16,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _nvcDetailsExpanded
+                          ? l10n.sarahCollapseNvcDetails
+                          : l10n.sarahExpandNvcDetails,
+                      style: AppTypography.bodySecondary.copyWith(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    _nvcDetailsExpanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 20,
+                    color: AppColors.textMuted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_nvcDetailsExpanded) ...[
+            const SizedBox(height: AppSpacing.md),
+            ..._buildBasicTabCards(nvc),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 四项结构化 NVC 卡片（在抽屉展开或旧版记录回退态下展示）
   List<Widget> _buildBasicTabCards(NVCAnalysis nvc) {
+    final l10n = AppLocalizations.resolve(context);
     final insight = nvc.request ??
         nvc.insight ??
         JournalCopy.of(context).text("尝试在双方情绪平稳时，以“我”开头表达感受，而非指责。");
@@ -445,7 +1020,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         icon: Icons.remove_red_eye_outlined,
         iconColor: const Color(0xFF42736A),
         iconBgColor: const Color(0xFFE6F1ED),
-        title: AppLocalizations.resolve(context).observationTitle,
+        title: l10n.observationTitle,
         content: Text(nvc.observation, style: AppTypography.detailBody),
       ),
       const SizedBox(height: AppSpacing.md),
@@ -453,7 +1028,8 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         icon: Icons.favorite,
         iconColor: const Color(0xFFA35C2A),
         iconBgColor: const Color(0xFFFAEDDB),
-        title: AppLocalizations.resolve(context).feelingsTitle,
+        title: l10n.feelingsTitle,
+        onEdit: _editMoodTags,
         content: Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
@@ -479,7 +1055,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         icon: Icons.spa_outlined,
         iconColor: const Color(0xFF42736A),
         iconBgColor: const Color(0xFFE6F1ED),
-        title: AppLocalizations.resolve(context).needsTitle,
+        title: l10n.needsTitle,
         content: Text(
           nvc.needs.map((n) => n.need).join('、'),
           style: AppTypography.detailBody,
@@ -490,9 +1066,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         icon: Icons.lightbulb_outline,
         iconColor: const Color(0xFF906326),
         iconBgColor: const Color(0xFFF9F0DB),
-        title: (AppLocalizations.of(context) ??
-                AppLocalizations(Localizations.localeOf(context)))
-            .actionIdeas,
+        title: l10n.actionIdeas,
         content: NVCActionTipsContent(
           text: insight,
           style: AppTypography.detailBody,
@@ -501,8 +1075,8 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     ];
   }
 
-  /// 专业分析 Tab：已生成结果置顶 + 方法列表（推荐第一），常驻入口。
-  List<Widget> _buildProfessionalTab(NVCAnalysis nvc) {
+  /// Layer ③：想换个角度聊聊吗？（Pro 5 种深度陪伴视角与已生成摘要）
+  Widget _buildLayer3Perspectives(AppLocalizations l10n, NVCAnalysis nvc) {
     final hasProAccess = _hasProAccess;
     final recommendations = buildDeeperSupportRecommendations(
       copy: JournalCopy.of(context),
@@ -513,7 +1087,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       transcription: widget.record.transcription,
       analysis: nvc,
     );
-    // 已生成结果的方法不再出现在下方列表（避免与顶部摘要卡重复）。
     final generatedTypes = _deepAnalyses.map((item) => item.type).toSet();
     final available = recommendations
         .where((item) => !generatedTypes.contains(item.type.name))
@@ -523,78 +1096,399 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       ...available.where((item) => item.type != recommendedType),
     ];
 
-    return [
-      if (_deepAnalyses.isNotEmpty) ...[
-        ..._deepAnalyses.map(
-          (analysis) => Padding(
+    return Column(
+      key: const ValueKey('sarah-layer-perspectives'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                l10n.sarahLayerPerspectivesTitle,
+                style: AppTypography.sectionTitle.copyWith(
+                  color: AppColors.warmInk,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const JournalProBadge(),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          l10n.sarahLayerPerspectivesSubtitle,
+          style: AppTypography.sectionSubtle,
+        ),
+        const SizedBox(height: 12),
+        if (_deepAnalyses.isNotEmpty) ...[
+          ..._deepAnalyses.map(
+            (analysis) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: DeepAnalysisSummaryCard(
+                analysis: analysis,
+                onTap: () => _reviewDeepAnalysis(analysis),
+              ),
+            ),
+          ),
+        ],
+        ...ordered.map(
+          (item) => Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: DeepAnalysisSummaryCard(
-              analysis: analysis,
-              onTap: () => _reviewDeepAnalysis(analysis),
+            child: AnalysisMethodRow(
+              recommendation: item,
+              isRecommended: item.type == recommendedType,
+              hasProAccess: hasProAccess,
+              onTap: () => _openDeeperSupport(item),
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
       ],
-      ...ordered.map(
-        (item) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: AnalysisMethodRow(
-            recommendation: item,
-            isRecommended: item.type == recommendedType,
-            hasProAccess: hasProAccess,
-            onTap: () => _openDeeperSupport(item),
-          ),
-        ),
-      ),
-    ];
+    );
   }
 
-  /// 未分析记录：保留「感受标签 + 触发 NVC 分析」入口。
-  List<Widget> _buildUnanalyzedSection() {
-    final t = AppLocalizations.of(context) ??
-        AppLocalizations(Localizations.localeOf(context));
+  /// Layer ④：轻量安抚微动作（1–2 轮有边界追问 + 30 秒慢呼吸）
+  Widget _buildLayer4LightComfortActions(
+    AppLocalizations l10n,
+    NVCAnalysis nvc,
+  ) {
+    final remainingFree = _sarah.remainingFreeFollowUpsToday();
+    final showQuotaHint = !_hasProAccess && _followUpExchanges.isEmpty;
+
+    return Column(
+      key: const ValueKey('sarah-layer-light-actions'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final followUpBtn = OutlinedButton.icon(
+              key: const ValueKey('sarah-followup-toggle-button'),
+              onPressed: _onTapFollowUpButton,
+              style: OutlinedButton.styleFrom(
+                backgroundColor:
+                    _followUpExpanded ? AppColors.navPill : AppColors.bgCard,
+                foregroundColor: AppColors.primaryDark,
+                minimumSize: const Size(48, 46),
+                side: BorderSide(
+                  color: _followUpExpanded
+                      ? AppColors.primary.withValues(alpha: 0.45)
+                      : AppColors.borderLight,
+                ),
+                shape: const StadiumBorder(),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+              label: Text(
+                l10n.sarahFollowUpAction,
+                style: AppTypography.buttonMedium.copyWith(
+                  fontSize: 13,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            );
+
+            final breathBtn = OutlinedButton.icon(
+              key: const ValueKey('sarah-breathing-button'),
+              onPressed: _openBreathingSheet,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.bgCard,
+                foregroundColor: AppColors.primaryDark,
+                minimumSize: const Size(48, 46),
+                side: const BorderSide(color: AppColors.borderLight),
+                shape: const StadiumBorder(),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+              icon: const Icon(Icons.air_rounded, size: 17),
+              label: Text(
+                l10n.sarahBreathingAction,
+                style: AppTypography.buttonMedium.copyWith(
+                  fontSize: 13,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            );
+
+            if (constraints.maxWidth < 340) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  followUpBtn,
+                  const SizedBox(height: 8),
+                  breathBtn,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: followUpBtn),
+                const SizedBox(width: 8),
+                Expanded(child: breathBtn),
+              ],
+            );
+          },
+        ),
+        if (showQuotaHint) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.sarahFollowUpFreeQuota(remainingFree),
+            style: AppTypography.recordsMeta.copyWith(
+              color: AppColors.textMuted,
+              fontSize: 12,
+            ),
+          ),
+        ],
+        if (_followUpExpanded) ...[
+          const SizedBox(height: 12),
+          _buildFollowUpPanel(l10n),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFollowUpPanel(AppLocalizations l10n) {
+    final completedRounds = _followUpExchanges.length >= 2;
+
+    return Container(
+      key: const ValueKey('sarah-followup-panel'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFDF8),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderLight, width: 0.9),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < _followUpExchanges.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                decoration: BoxDecoration(
+                  color: AppColors.navPill,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  _followUpExchanges[i].userText,
+                  style: AppTypography.bodySecondary.copyWith(
+                    fontSize: 14,
+                    color: AppColors.warmInk,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: AppColors.bgCardSecondary,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFECC6BA).withValues(alpha: 0.65),
+                  width: 0.8,
+                ),
+              ),
+              child: Text(
+                _followUpExchanges[i].sarahReply,
+                style: AppTypography.detailBody.copyWith(
+                  fontSize: 14,
+                  height: 1.65,
+                  color: AppColors.warmInk,
+                ),
+              ),
+            ),
+          ],
+          if (_sendingFollowUp) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.sarahReadingTitle,
+                    style: AppTypography.recordsMeta.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (!completedRounds) ...[
+            if (_followUpExchanges.isNotEmpty) const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.bgPrimary,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.borderLight),
+              ),
+              padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('sarah-followup-input'),
+                      controller: _followUpController,
+                      minLines: 1,
+                      maxLines: 3,
+                      style: AppTypography.bodySecondary.copyWith(
+                        fontSize: 14,
+                        color: AppColors.warmInk,
+                      ),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        isDense: true,
+                        hintText: l10n.sarahFollowUpHint,
+                        hintStyle: AppTypography.bodySecondary.copyWith(
+                          fontSize: 13,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      onSubmitted: (_) => _submitFollowUp(),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    key: const ValueKey('sarah-followup-send-button'),
+                    onPressed: _sendingFollowUp ? null : _submitFollowUp,
+                    style: TextButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(56, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      l10n.sarahFollowUpSend,
+                      style: AppTypography.chipLabel.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            Text(
+              l10n.sarahFollowUpRoundDone,
+              textAlign: TextAlign.center,
+              style: AppTypography.recordsMeta.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 未分析纯文本记录：温柔邀请 Sarah 回应 + 保留感受标签入口
+  List<Widget> _buildUnanalyzedSection(AppLocalizations l10n) {
     return [
-      JournalGroup(children: [
-        JournalRow(
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFDF8),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.borderLight, width: 0.9),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const SarahAvatar(
+                  pose: SarahPose.smile,
+                  size: 48,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l10n.sarahAskResponseTitle,
+                    style: AppTypography.sectionTitle.copyWith(
+                      color: AppColors.warmInk,
+                      fontSize: 15,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            JournalAction(
+              l10n.sarahRespondButton,
+              key: const ValueKey('record-detail-ask-sarah-button'),
+              icon: Icons.auto_awesome_outlined,
+              onPressed: _isAnalyzing ? null : _triggerNVCAnalysis,
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      JournalGroup(
+        children: [
+          JournalRow(
             icon: Icons.favorite_border_rounded,
             emphasized: true,
             title: _selectedMoods.isEmpty
-                ? t.newFeeling
+                ? l10n.newFeeling
                 : _selectedMoods.map(JournalCopy.of(context).text).join('、'),
             onTap: _editMoodTags,
-            trailing: const Icon(Icons.edit_outlined,
-                size: 19, color: AppColors.primary)),
-        JournalRow(
-            icon: Icons.auto_awesome_outlined,
-            emphasized: true,
-            title: t.emotionInputAnalyze,
-            onTap: _isAnalyzing ? null : _triggerNVCAnalysis,
-            trailing: _isAnalyzing
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : null),
-      ])
+            trailing: const Icon(
+              Icons.edit_outlined,
+              size: 19,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final nvc = widget.record.nvc;
-    final dateText = formatRecordDateTime(_selectedDateTime,
-        languageCode: Localizations.localeOf(context).languageCode);
+    final l10n = AppLocalizations.resolve(context);
+    final nvc = _currentNvc;
+    final isCrisis = SarahCompanionService.isHighRiskCrisis(
+      widget.record.transcription,
+      nvc: nvc,
+    );
+    final dateText = formatRecordDateTime(
+      _selectedDateTime,
+      languageCode: Localizations.maybeLocaleOf(context)?.languageCode ?? 'zh',
+    );
     final width = MediaQuery.sizeOf(context).width;
     final measure = TextPainter(
-        text: TextSpan(text: dateText, style: AppTypography.appBarTitle),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context))
-      ..layout();
+      text: TextSpan(text: dateText, style: AppTypography.appBarTitle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
     final separateDate = measure.width + 30 > width - 164;
     measure.layout(maxWidth: width - 30);
     final dateHeight =
         (measure.height + 16).clamp(44.0, double.infinity).toDouble();
     measure.dispose();
+
     final dateButton = GestureDetector(
       onTap: _pickRecordDateTime,
       behavior: HitTestBehavior.opaque,
@@ -604,12 +1498,13 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-                child: Text(
-              dateText,
-              maxLines: 4,
-              textAlign: TextAlign.center,
-              style: AppTypography.appBarTitle.copyWith(fontSize: 16),
-            )),
+              child: Text(
+                dateText,
+                maxLines: 4,
+                textAlign: TextAlign.center,
+                style: AppTypography.appBarTitle.copyWith(fontSize: 16),
+              ),
+            ),
             const SizedBox(width: 2),
             const Icon(
               Icons.expand_more_rounded,
@@ -620,9 +1515,9 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         ),
       ),
     );
+
     return BlocListener<RecordBloc, RecordState>(
       listener: (context, state) {
-        // 处理需要AI授权的情况
         if (state.status == RecordStatus.needsAIAuth && _isAnalyzing) {
           _hideAnalyzingModal();
           setState(() {
@@ -663,29 +1558,35 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               ? PreferredSize(
                   preferredSize: Size.fromHeight(dateHeight),
                   child: SizedBox(
-                      height: dateHeight,
-                      width: double.infinity,
-                      child: Center(child: dateButton)))
+                    height: dateHeight,
+                    width: double.infinity,
+                    child: Center(child: dateButton),
+                  ),
+                )
               : null,
           centerTitle: true,
           actions: [
-            // 分享按钮（使用 IconButton 保证在 AppBar 中始终可见）
             IconButton(
               onPressed: () => SharePosterScreen.show(
                 context: context,
                 record: _buildDraftRecord(),
               ),
-              icon: const Icon(Icons.share_outlined,
-                  size: 22, color: AppColors.primary),
-              tooltip: AppLocalizations.resolve(context).exportActionShare,
+              icon: const Icon(
+                Icons.share_outlined,
+                size: 22,
+                color: AppColors.primary,
+              ),
+              tooltip: l10n.exportActionShare,
             ),
             const SizedBox(width: 4),
-            // 删除按钮（使用 IconButton 避免与分享按钮争抢空间导致被挤出）
             IconButton(
               onPressed: _deleteRecord,
-              icon: const Icon(Icons.delete_outline,
-                  size: 22, color: Color(0xFFB14E43)),
-              tooltip: AppLocalizations.resolve(context).actionDelete,
+              icon: const Icon(
+                Icons.delete_outline,
+                size: 22,
+                color: Color(0xFFB14E43),
+              ),
+              tooltip: l10n.actionDelete,
             ),
           ],
         ),
@@ -706,6 +1607,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             child: SizedBox(
               width: double.infinity,
               child: TextButton(
+                key: const ValueKey('record-detail-done-button'),
                 onPressed: _saveAndClose,
                 style: TextButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -715,7 +1617,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                   ),
                 ),
                 child: Text(
-                  AppLocalizations.resolve(context).actionDone,
+                  l10n.actionDone,
                   style: AppTypography.buttonLarge,
                 ),
               ),
@@ -728,22 +1630,163 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 原文引文卡
               if (widget.record.audioUrl?.isNotEmpty == true)
                 VoicePlayer(path: widget.record.audioUrl!),
+              Padding(
+                padding: const EdgeInsets.only(left: 2, bottom: 8),
+                child: Text(
+                  l10n.sarahOriginalNoteTitle,
+                  style: AppTypography.recordsMeta.copyWith(
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
               TranscriptionQuote(text: widget.record.transcription),
-
               const SizedBox(height: AppSpacing.lg),
-
-              if (nvc != null)
-                ..._buildAnalysisSection(nvc)
+              if (isCrisis)
+                ..._buildCrisisGuardrailSection(l10n, nvc)
+              else if (nvc != null)
+                ..._buildSarahResponseStream(l10n, nvc)
               else ...[
-                ..._buildUnanalyzedSection(),
+                ..._buildUnanalyzedSection(l10n),
                 PatternChips(current: _buildDraftRecord()),
               ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 30 秒慢呼吸陪伴面板（4s 吸气 - 2s 停顿 - 6s 呼气）
+class _SarahBreathingSheet extends StatefulWidget {
+  const _SarahBreathingSheet();
+
+  @override
+  State<_SarahBreathingSheet> createState() => _SarahBreathingSheetState();
+}
+
+class _SarahBreathingSheetState extends State<_SarahBreathingSheet> {
+  static const int _totalSeconds = 30;
+  int _elapsedSeconds = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_elapsedSeconds + 1 >= _totalSeconds) {
+        setState(() {
+          _elapsedSeconds = _totalSeconds;
+        });
+        timer.cancel();
+      } else {
+        setState(() {
+          _elapsedSeconds += 1;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.resolve(context);
+    final reduced = AppMotion.reduced(context);
+    final isDone = _elapsedSeconds >= _totalSeconds;
+    final cycleSecond = _elapsedSeconds % 12;
+
+    late final String phaseText;
+    late final double targetScale;
+    if (isDone) {
+      phaseText = l10n.sarahBreathingDone;
+      targetScale = 1.0;
+    } else if (cycleSecond < 4) {
+      phaseText = l10n.sarahBreathingInhale;
+      targetScale = 1.18;
+    } else if (cycleSecond < 6) {
+      phaseText = l10n.sarahBreathingHold;
+      targetScale = 1.18;
+    } else {
+      phaseText = l10n.sarahBreathingExhale;
+      targetScale = 0.88;
+    }
+
+    final remaining = (_totalSeconds - _elapsedSeconds).clamp(0, _totalSeconds);
+
+    return JournalSheetSurface(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l10n.sarahBreathingTitle,
+            style: AppTypography.modalTitle,
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: 168,
+            height: 168,
+            child: Center(
+              child: AnimatedScale(
+                scale: reduced ? 1.0 : targetScale,
+                duration: reduced
+                    ? Duration.zero
+                    : const Duration(milliseconds: 950),
+                curve: Curves.easeInOut,
+                child: Container(
+                  width: 132,
+                  height: 132,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.primary.withValues(alpha: 0.13),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.42),
+                      width: 1.6,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    isDone ? '✓' : '${remaining}s',
+                    style: AppTypography.pageTitle.copyWith(
+                      fontSize: 24,
+                      color: AppColors.primaryDark,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            phaseText,
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyPrimary.copyWith(
+              fontSize: 16,
+              color: AppColors.warmInk,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: JournalAction(
+              l10n.actionDone,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -822,7 +1865,6 @@ class _TagEditDialogState extends State<_TagEditDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 标题栏
             Row(
               children: [
                 Container(
@@ -843,10 +1885,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                 ),
               ],
             ),
-
             const SizedBox(height: AppSpacing.xl),
-
-            // 已选标签
             if (_selectedTags.isNotEmpty) ...[
               Container(
                 width: double.infinity,
@@ -861,7 +1900,9 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                   children: _selectedTags.map((tag) {
                     return Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: widget.iconBgColor,
                         borderRadius: BorderRadius.circular(16),
@@ -892,8 +1933,6 @@ class _TagEditDialogState extends State<_TagEditDialog> {
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
-
-            // 建议标签
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
@@ -915,7 +1954,9 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                           onTap: () => _toggleTag(tag),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 8),
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? widget.iconBgColor
@@ -947,10 +1988,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                 ),
               ),
             ),
-
             const SizedBox(height: AppSpacing.lg),
-
-            // 自定义输入标题
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -960,10 +1998,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                 ),
               ),
             ),
-
             const SizedBox(height: AppSpacing.sm),
-
-            // 自定义输入框
             Container(
               decoration: BoxDecoration(
                 color: AppColors.bgCard,
@@ -989,7 +2024,9 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                       decoration: InputDecoration(
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         hintText: JournalCopy.of(context).text("输入并添加..."),
                         hintStyle: AppTypography.bodySecondary.copyWith(
                           color: AppColors.textSubtle,
@@ -1022,10 +2059,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                 ],
               ),
             ),
-
             const SizedBox(height: AppSpacing.xl),
-
-            // 按钮
             Row(
               children: [
                 Expanded(

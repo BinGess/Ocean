@@ -26,7 +26,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../bloc/record/record_bloc.dart';
 import '../../bloc/record/record_state.dart';
 import '../../bloc/record/record_event.dart';
-import '../../widgets/nvc_confirmation_modal.dart';
 import '../../widgets/daily_mood_picker.dart';
 import '../record_detail/record_detail_screen.dart';
 
@@ -56,6 +55,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
   final Map<String, String> _dailyMoods = {};
   final Map<String, DailySummary> _dailySummaries = {};
   final Set<String> _generatingSummaries = {};
+  final Map<String, bool> _noteExpandedOverrides = {};
   bool _isRefreshingDailySummary = false;
   StreamSubscription<DailySummaryUpdate>? _dailySummarySubscription;
   StreamSubscription<void>? _accountDataSubscription;
@@ -396,50 +396,15 @@ class _RecordsScreenState extends State<RecordsScreen> {
   }
 
   void _handleRecordTap(Record record) async {
-    if (record.nvc != null) {
-      final result = await NVCConfirmationModal.show(
-        context: context,
-        initialAnalysis: record.nvc!,
-        transcription: record.transcription,
-        onRevert: () {},
-        record: record,
-      );
-
-      if (!mounted) return;
-
-      if (result?.action == NVCModalAction.confirm &&
-          result?.analysis != null) {
-        final updatedRecord = record.copyWith(
-          nvc: result!.analysis,
-          processingMode: ProcessingMode.withNVC,
-          moods: result.analysis!.feelings.map((f) => f.feeling).toList(),
-          needs: result.analysis!.needs.map((n) => n.need).toList(),
-          createdAt: result.selectedDateTime ?? record.createdAt,
-          updatedAt: DateTime.now(),
-        );
-        context.read<RecordBloc>().add(
-              RecordUpdate(
-                record: updatedRecord,
-                deepAnalyses: result.deepAnalyses,
-              ),
-            );
-      } else if (result?.action == NVCModalAction.delete) {
-        context.read<RecordBloc>().add(RecordDelete(id: record.id));
-        final l10n = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.recordDeleted)),
-        );
-      }
-      // RecordUpdate / RecordDelete 已直接更新 bloc 状态，无需再次全量加载
-    } else {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => RecordDetailScreen(record: record),
+    final recordBloc = context.read<RecordBloc>();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider<RecordBloc>.value(
+          value: recordBloc,
+          child: RecordDetailScreen(record: record),
         ),
-      );
-      // 详情页内的编辑/删除操作已通过 RecordBloc dispatch 实时更新列表，
-      // 返回后无需重新加载，避免不必要的 loading 闪烁
-    }
+      ),
+    );
   }
 
   @override
@@ -622,15 +587,37 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
       const SizedBox(height: AppSpacing.md),
 
-      _buildDailyMoodCard(date, records),
+      _buildDailyMoodCard(date, records, isFirst: isFirst),
       for (int i = 0; i < records.length; i++)
         _buildTimelineItem(records[i], i == records.length - 1,
             isSingle: records.length == 1),
     ]);
   }
 
-  /// 每日心情卡片
-  Widget _buildDailyMoodCard(DateTime date, List<Record> records) {
+  bool _isNoteExpanded(DateTime date, {required bool isFirst}) {
+    final key = getDailySummaryKey(date);
+    if (_noteExpandedOverrides.containsKey(key)) {
+      return _noteExpandedOverrides[key]!;
+    }
+    final today = DateUtils.dateOnly(DateTime.now());
+    return isFirst || DateUtils.dateOnly(date) == today;
+  }
+
+  void _toggleNoteExpanded(DateTime date, {required bool isFirst}) {
+    final key = getDailySummaryKey(date);
+    final current = _isNoteExpanded(date, isFirst: isFirst);
+    AppHaptics.selection();
+    setState(() {
+      _noteExpandedOverrides[key] = !current;
+    });
+  }
+
+  /// 二合一每日心情 + Sarah 可折叠小纸条（今天默认展开，历史日期默认折叠为一行胶囊）
+  Widget _buildDailyMoodCard(
+    DateTime date,
+    List<Record> records, {
+    required bool isFirst,
+  }) {
     final l10n = AppLocalizations.of(context)!;
     final dailySummary = _getDailySummary(date);
     final isGenerating = _isGeneratingSummary(date);
@@ -653,73 +640,209 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final title = aiMoodWord.isEmpty || aiMoodWord == displayMoodLabel
         ? displayMoodLabel
         : '$displayMoodLabel · $aiMoodWord';
+    final hasNote = summaryText.isNotEmpty;
+    final noteExpanded = hasNote && _isNoteExpanded(date, isFirst: isFirst);
+    final now = DateTime.now();
+    final isToday = DateUtils.dateOnly(date) == DateUtils.dateOnly(now);
+    final isNightNote = isToday && (now.hour >= 20 || now.hour < 5);
+    final noteTitle = isNightNote
+        ? l10n.sarahDailyNoteNightTitle
+        : l10n.sarahDailyNoteDayTitle;
+    final canRefresh =
+        DailySummaryService.canGenerateForRecords(records) || hasNote;
+
     return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-        child: Material(
-            color: AppColors.bgCardSecondary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(
-                color: AppColors.borderLight,
-                width: 0.6,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Material(
+        color: const Color(0xFFFFFDF8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(
+            color: AppColors.borderLight,
+            width: 0.7,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
                 Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      AppHaptics.selection();
+                      _handleMoodTap(date);
+                    },
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.xs,
+                        AppSpacing.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          MoodIconByPath(
+                            imagePath: displayMoodImagePath,
+                            size: 28,
+                          ),
+                          const SizedBox(width: AppSpacing.sm + 2),
+                          Expanded(
+                            child: Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 10,
+                              runSpacing: 4,
+                              children: [
+                                Text(title, style: AppTypography.recordsMood),
+                                Text(
+                                  dailySummary == null
+                                      ? l10n.recordsCount(records.length)
+                                      : '${l10n.moodIndex} ${dailySummary.score}/10',
+                                  style: AppTypography.recordsMeta,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (hasNote && !noteExpanded)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
                     child: InkWell(
-                        onTap: () {
-                          AppHaptics.selection();
-                          _handleMoodTap(date);
-                        },
-                        child: Container(
-                            constraints: const BoxConstraints(minHeight: 52),
-                            padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
-                                AppSpacing.sm, AppSpacing.xs, AppSpacing.sm),
-                            child: Row(children: [
-                              MoodIconByPath(
-                                  imagePath: displayMoodImagePath, size: 28),
-                              const SizedBox(width: AppSpacing.sm + 2),
-                              Expanded(
-                                  child: Wrap(
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      spacing: 10,
-                                      runSpacing: 4,
-                                      children: [
-                                    Text(title,
-                                        style: AppTypography.recordsMood),
-                                    Text(
-                                        dailySummary == null
-                                            ? l10n.recordsCount(records.length)
-                                            : '${l10n.moodIndex} ${dailySummary.score}/10',
-                                        style: AppTypography.recordsMeta),
-                                  ])),
-                            ])))),
+                      key: ValueKey(
+                        'sarah-daily-note-expand-${getDailySummaryKey(date)}',
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => _toggleNoteExpanded(date, isFirst: isFirst),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.accentWarm,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              l10n.sarahDailyNoteCollapsedPill,
+                              style: AppTypography.recordsMeta.copyWith(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.expand_more_rounded,
+                              size: 15,
+                              color: AppColors.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 if (isGenerating)
                   const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2)))
-                else if (records.length >= DailySummaryService.minRecordCount)
+                    padding: EdgeInsets.all(16),
+                    child: SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else if (canRefresh)
                   IconButton(
-                      tooltip: l10n.refreshSummary,
-                      icon: const Icon(Icons.refresh_rounded, size: 20),
-                      color: AppColors.primary,
-                      onPressed: _isRefreshingDailySummary
-                          ? null
-                          : () => _refreshSummary(date, records)),
-              ]),
-              if (summaryText.isNotEmpty)
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
-                    child:
-                        Text(summaryText, style: AppTypography.recordsSummary)),
-            ])));
+                    tooltip: l10n.refreshSummary,
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    color: AppColors.primary,
+                    onPressed: _isRefreshingDailySummary
+                        ? null
+                        : () => _refreshSummary(date, records),
+                  ),
+              ],
+            ),
+            if (noteExpanded) ...[
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: CustomPaint(
+                  size: const Size(double.infinity, 1),
+                  painter: _PerforatedNoteRulePainter(),
+                ),
+              ),
+              InkWell(
+                key: ValueKey(
+                  'sarah-daily-note-collapse-${getDailySummaryKey(date)}',
+                ),
+                onTap: () => _toggleNoteExpanded(date, isFirst: isFirst),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    10,
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.edit_note_rounded,
+                            size: 15,
+                            color: AppColors.accent,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              noteTitle,
+                              style: AppTypography.recordsMeta.copyWith(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.expand_less_rounded,
+                            size: 17,
+                            color: AppColors.textMuted,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        summaryText,
+                        style: AppTypography.recordsSummary.copyWith(
+                          color: AppColors.warmInk,
+                          height: 1.62,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          l10n.sarahDailyNoteSignature,
+                          style: AppTypography.recordsMeta.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   /// 构建时间轴样式的单条记录
@@ -974,4 +1097,24 @@ String buildDailySummarySyncSignature(
         .join(',');
     return '${date.year}-${date.month}-${date.day}|$recordSignature';
   }).join(';');
+}
+
+/// 暖纸便签撕线虚线分隔器
+class _PerforatedNoteRulePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.border.withValues(alpha: 0.75)
+      ..strokeWidth = 0.8
+      ..strokeCap = StrokeCap.round;
+    const dash = 4.0;
+    const gap = 4.0;
+    for (double x = 0; x < size.width; x += dash + gap) {
+      final end = (x + dash).clamp(0.0, size.width);
+      canvas.drawLine(Offset(x, 0), Offset(end, 0), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

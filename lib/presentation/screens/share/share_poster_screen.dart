@@ -10,7 +10,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:screenshot/screenshot.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../domain/entities/nvc_analysis.dart';
 import '../../../domain/entities/record.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../widgets/share_poster/share_poster.dart';
 
 class SharePosterScreen extends StatefulWidget {
@@ -40,8 +42,9 @@ class SharePosterScreen extends StatefulWidget {
 class _SharePosterScreenState extends State<SharePosterScreen> {
   final ScreenshotController _screenshotController = ScreenshotController();
 
-  PosterStyle _currentStyle = PosterStyle.auraGradient;
+  late PosterStyle _currentStyle;
   bool _isDarkMode = false;
+  bool _hideOriginalText = false;
   bool _isSharing = false;
 
   late PosterData _posterData;
@@ -49,6 +52,9 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
   @override
   void initState() {
     super.initState();
+    final hasSarahCopy = widget.record.nvc?.hasSarahCompanionCopy ?? false;
+    _currentStyle =
+        hasSarahCopy ? PosterStyle.sarahNote : PosterStyle.auraGradient;
     _posterData = PosterData.fromRecord(widget.record);
   }
 
@@ -119,30 +125,37 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
   }
 
   Widget _buildPoster() {
+    final effectiveData =
+        _posterData.copyWith(hideOriginalText: _hideOriginalText);
     switch (_currentStyle) {
+      case PosterStyle.sarahNote:
+        return SarahNotePoster(
+          data: effectiveData,
+          isDarkMode: _isDarkMode,
+        );
       case PosterStyle.soulReceipt:
         return SoulReceiptPoster(
-          data: _posterData,
+          data: effectiveData,
           isDarkMode: _isDarkMode,
         );
       case PosterStyle.auraGradient:
         return AuraGradientPoster(
-          data: _posterData,
+          data: effectiveData,
           isDarkMode: _isDarkMode,
         );
       case PosterStyle.editorial:
         return EditorialPoster(
-          data: _posterData,
+          data: effectiveData,
           isDarkMode: _isDarkMode,
         );
       case PosterStyle.swissMinimal:
         return SwissMinimalPoster(
-          data: _posterData,
+          data: effectiveData,
           isDarkMode: _isDarkMode,
         );
       case PosterStyle.glass:
         return GlassPoster(
-          data: _posterData,
+          data: effectiveData,
           isDarkMode: _isDarkMode,
         );
     }
@@ -166,6 +179,37 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (_currentStyle == PosterStyle.sarahNote &&
+                widget.record.transcription.trim().isNotEmpty) ...[
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilterChip(
+                  key: const ValueKey('poster-hide-original-toggle'),
+                  selected: _hideOriginalText,
+                  label: Text(
+                    AppLocalizations.resolve(context).sarahPosterHideRawToggle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _isDarkMode
+                          ? Colors.white
+                          : const Color(0xFF365160),
+                    ),
+                  ),
+                  selectedColor: _isDarkMode
+                      ? Colors.white24
+                      : const Color(0xFFE6EEF2),
+                  backgroundColor: _isDarkMode
+                      ? Colors.white10
+                      : const Color(0xFFF8F4EF),
+                  checkmarkColor:
+                      _isDarkMode ? Colors.white : const Color(0xFF365160),
+                  onSelected: (value) {
+                    setState(() => _hideOriginalText = value);
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             // 风格选择器
             _buildStyleSelector(),
 
@@ -206,6 +250,12 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          _buildStyleOption(
+            style: PosterStyle.sarahNote,
+            label: AppLocalizations.resolve(context).sarahPosterTabName,
+            icon: Icons.mark_chat_read_outlined,
+          ),
+          const SizedBox(width: 16),
           _buildStyleOption(
             style: PosterStyle.soulReceipt,
             label: JournalCopy.of(context).text("票据"),

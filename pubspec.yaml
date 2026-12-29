@@ -102,6 +102,7 @@ flutter:
   assets:
     - assets/images/
     - assets/images/sarah/
+    - assets/images/sarah/states/
     - assets/images/moods/
     - assets/data/
     - assets/fonts/

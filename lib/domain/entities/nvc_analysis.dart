@@ -1,5 +1,5 @@
-/// NVC 分析结果实体（非暴力沟通）
-/// 对应 TypeScript 的 NVCAnalysis 模型
+/// NVC 分析结果实体（非暴力沟通 + Sarah 拟人化回应扩展）
+/// 对应 TypeScript / Ocean Server 的 NVCAnalysis 模型
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -69,10 +69,26 @@ class NVCAnalysis with _$NVCAnalysis {
     /// boundarySupport / gentleRecovery
     String? recommendedMethod,
 
+    /// Sarah 的第一句安抚（2–3 句拟人化共情接住，旧版历史记录为 null）
+    String? comfort,
+
+    /// Sarah 帮你理一理（第一人称口语化梳理段落，旧版历史记录为 null）
+    String? narrative,
+
+    /// 高危情绪危机保护标记（触发时进入危机守门员卡片）
+    @Default(false) bool isCrisis,
+
     /// 分析时间戳
     required DateTime analyzedAt,
   }) = _NVCAnalysis;
 
   factory NVCAnalysis.fromJson(Map<String, dynamic> json) =>
       _$NVCAnalysisFromJson(json);
+}
+
+extension NVCAnalysisSarahX on NVCAnalysis {
+  /// 是否包含 Sarah 2.0 拟人化回应字段（用于区分新版回应与旧版纯结构化历史记录）
+  bool get hasSarahCompanionCopy =>
+      (comfort?.trim().isNotEmpty ?? false) ||
+      (narrative?.trim().isNotEmpty ?? false);
 }

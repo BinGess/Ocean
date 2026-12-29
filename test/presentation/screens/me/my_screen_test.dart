@@ -116,10 +116,11 @@ void main() {
     await tester.pumpWidget(_buildTestable(insightBloc: fakeInsightBloc));
     await tester.pump();
 
+    expect(find.text('Sarah 记得的你'), findsOneWidget);
     expect(find.text('本周回顾'), findsOneWidget);
     expect(find.text('历史周报'), findsOneWidget);
     expect(find.byTooltip('编辑个人信息'), findsNothing);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(4));
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(5));
 
     await tester.tap(find.text('瞬记用户'));
     await tester.pumpAndSettle();

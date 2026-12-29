@@ -186,8 +186,10 @@ class RecordRepositoryImpl implements RecordRepository {
               OceanRecordSyncMapper.toServerRecord(record),
             )
             .timeout(serverCreateTimeout);
-        final serverRecord =
-            _recordFromResponse(response).copyWith(audioUrl: record.audioUrl);
+        final serverRecord = _mergeLocalSarahCompanion(
+          _recordFromResponse(response).copyWith(audioUrl: record.audioUrl),
+          record,
+        );
         await _cacheRecord(serverRecord, markCurrentAccount: true);
         await pendingSync?.unmarkRecord(serverRecord.id);
         return serverRecord;
@@ -232,8 +234,11 @@ class RecordRepositoryImpl implements RecordRepository {
             var record = OceanRecordSyncMapper.fromServerRecord(
               Map<String, dynamic>.from(item),
             );
-            record = record.copyWith(
-                audioUrl: (await getRecordById(record.id))?.audioUrl);
+            final localExisting = await getRecordById(record.id);
+            record = _mergeLocalSarahCompanion(
+              record.copyWith(audioUrl: localExisting?.audioUrl),
+              localExisting,
+            );
             await _cacheRecord(record, markCurrentAccount: true);
             records.add(record);
             serverRecordIds.add(record.id);
@@ -303,8 +308,10 @@ class RecordRepositoryImpl implements RecordRepository {
           record.id,
           OceanRecordSyncMapper.toServerRecord(record),
         );
-        final serverRecord =
-            _recordFromResponse(response).copyWith(audioUrl: record.audioUrl);
+        final serverRecord = _mergeLocalSarahCompanion(
+          _recordFromResponse(response).copyWith(audioUrl: record.audioUrl),
+          record,
+        );
         await _cacheRecord(serverRecord, markCurrentAccount: true);
         await pendingSync?.unmarkRecord(serverRecord.id);
         return serverRecord;
@@ -382,6 +389,21 @@ class RecordRepositoryImpl implements RecordRepository {
     }
     return OceanRecordSyncMapper.fromServerRecord(
       Map<String, dynamic>.from(data),
+    );
+  }
+
+  /// 当旧版服务端尚未透传 `comfort` / `narrative` / `isCrisis` 时，
+  /// 保留本机已生成的 Sarah 回应字段，同时绝不给纯旧版历史记录伪造回应。
+  Record _mergeLocalSarahCompanion(Record incoming, Record? local) {
+    final incomingNvc = incoming.nvc;
+    final localNvc = local?.nvc;
+    if (incomingNvc == null || localNvc == null) return incoming;
+    return incoming.copyWith(
+      nvc: incomingNvc.copyWith(
+        comfort: incomingNvc.comfort ?? localNvc.comfort,
+        narrative: incomingNvc.narrative ?? localNvc.narrative,
+        isCrisis: incomingNvc.isCrisis || localNvc.isCrisis,
+      ),
     );
   }
 

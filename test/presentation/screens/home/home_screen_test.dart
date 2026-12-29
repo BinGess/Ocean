@@ -17,6 +17,7 @@ import 'package:mindflow/presentation/screens/home/home_screen.dart';
 import 'package:mindflow/presentation/screens/records/mood_calendar_screen.dart';
 import 'package:mindflow/presentation/widgets/quote_card.dart';
 import 'package:mindflow/presentation/widgets/quote_display.dart';
+import 'package:mindflow/presentation/widgets/sarah_avatar.dart';
 
 void main() {
   setUp(() {
@@ -181,6 +182,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MoodCalendarScreen), findsOneWidget);
+  });
+
+  testWidgets(
+      'home integrates Sarah avatar, greeting, and quote into one unified block below week strip',
+      (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    getIt.registerSingleton<QuotePreloader>(
+      _FakeQuotePreloader([
+        _quote(
+          content: '敢面对自己，本身就很酷。',
+          contentEn: 'Facing yourself is already brave.',
+        ),
+      ]),
+    );
+
+    await tester.pumpWidget(_buildHomeTestable(locale: const Locale('zh')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(SarahAvatar), findsOneWidget);
+    expect(find.text('Sarah 想对你说'), findsNothing);
+    expect(find.textContaining('慢慢跟我说'), findsNothing);
+    expect(find.text('敢面对自己，本身就很酷。'), findsOneWidget);
+
+    final todayDay = DateTime.now().day.toString();
+    final weekTop = tester.getTopLeft(find.text(todayDay).first).dy;
+    final avatarTop = tester.getTopLeft(find.byType(SarahAvatar)).dy;
+    expect(avatarTop, greaterThan(weekTop));
   });
 }
 
