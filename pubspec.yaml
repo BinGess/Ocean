@@ -3,7 +3,7 @@ description: 情绪觉察记录 App - Flutter 版本
 
 publish_to: 'none'
 
-version: 2.0.0+7
+version: 2.1.0+8
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
