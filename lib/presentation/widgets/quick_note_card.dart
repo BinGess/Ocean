@@ -190,7 +190,7 @@ class _MoodChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.1),
+        color: AppColors.accentLight,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -203,9 +203,9 @@ class _MoodChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             mood,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12,
-              color: Colors.orange[700],
+              color: AppColors.proTextStrong,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -226,17 +226,17 @@ class _NeedChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.sage.withValues(alpha: 0.15),
+        color: AppColors.bgCardSecondary,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: AppColors.sage.withValues(alpha: 0.3),
+          color: AppColors.borderLight,
         ),
       ),
       child: Text(
         need,
         style: const TextStyle(
           fontSize: 12,
-          color: Color(0xFF4A5746),
+          color: AppColors.textSecondary,
           fontWeight: FontWeight.w500,
           letterSpacing: 0,
         ),

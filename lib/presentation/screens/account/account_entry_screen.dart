@@ -309,7 +309,7 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
                             minimumSize: const Size.fromHeight(44),
                             foregroundColor: AppColors.textSecondary,
                             textStyle: const TextStyle(
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -378,7 +378,7 @@ class _AgreementConsentRow extends StatelessWidget {
                 Text(
                   AppLocalizations.resolve(context).consentPrefix,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     height: 1.4,
                     color: AppColors.textSecondary,
                   ),
@@ -390,7 +390,7 @@ class _AgreementConsentRow extends StatelessWidget {
                 Text(
                   AppLocalizations.resolve(context).consentAnd,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     height: 1.4,
                     color: AppColors.textSecondary,
                   ),
@@ -427,7 +427,7 @@ class _LegalLink extends StatelessWidget {
         child: Text(
           label,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             height: 1.4,
             color: AppColors.primaryDark,
             decoration: TextDecoration.underline,
@@ -722,7 +722,7 @@ class _SmsCodeButton extends StatelessWidget {
           foregroundColor: AppColors.primaryDark,
           disabledForegroundColor: AppColors.textMuted,
           textStyle: const TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -759,7 +759,7 @@ class _PrimaryButton extends StatelessWidget {
         disabledBackgroundColor: AppColors.accent.withValues(alpha: 0.55),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         textStyle: const TextStyle(
-          fontSize: 17,
+          fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -796,7 +796,7 @@ class _MessageCard extends StatelessWidget {
             child: Text(
               message,
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 height: 1.4,
                 color: AppColors.textSecondary,
               ),

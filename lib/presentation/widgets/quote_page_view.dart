@@ -164,7 +164,7 @@ class _QuotePageViewState extends State<QuotePageView>
             shape: BoxShape.circle,
             color: _currentIndex == index
                 ? AppColors.accent
-                : const Color(0xFFE8DCC8),
+                : AppColors.borderLight,
           ),
         ),
       ),

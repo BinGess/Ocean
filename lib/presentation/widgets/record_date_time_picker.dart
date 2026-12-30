@@ -168,9 +168,7 @@ class _DateTimePickerSheetState extends State<_DateTimePickerSheet> {
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       foregroundColor: AppColors.primary,
-                      textStyle: AppTypography.actionLabel.copyWith(
-                        fontSize: 15,
-                      ),
+                      textStyle: AppTypography.actionLabel,
                     ),
                     onPressed: () {
                       AppHaptics.selection();
@@ -190,7 +188,7 @@ class _DateTimePickerSheetState extends State<_DateTimePickerSheet> {
                   textTheme: CupertinoTextThemeData(
                     dateTimePickerTextStyle: TextStyle(
                       color: AppColors.textPrimary,
-                      fontSize: 19,
+                      fontSize: 18,
                     ),
                   ),
                 ),

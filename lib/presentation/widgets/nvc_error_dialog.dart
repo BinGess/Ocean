@@ -68,7 +68,7 @@ class NVCErrorDialog extends StatelessWidget {
               JournalCopy.of(context).text("可以先保存文本\n稍后再进行 NVC 分析"),
               textAlign: TextAlign.center,
               style: AppTypography.modalBody.copyWith(
-                fontSize: 15,
+                fontSize: 14,
                 color: AppColors.textSecondary,
               ),
             ),

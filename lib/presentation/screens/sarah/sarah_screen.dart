@@ -16,6 +16,7 @@ import '../../../domain/entities/sarah_letter.dart';
 import '../../bloc/sarah/sarah_bloc.dart';
 import '../../bloc/sarah/sarah_event.dart';
 import '../../bloc/sarah/sarah_state.dart';
+import '../../widgets/sarah_avatar.dart';
 import 'sarah_about_screen.dart';
 import 'sarah_memory_screen.dart';
 
@@ -212,7 +213,11 @@ class _SarahScreenState extends State<SarahScreen> {
                       ),
                     ],
 
-                    const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: 40 + MediaQuery.paddingOf(context).bottom,
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -347,13 +352,13 @@ class _LetterPaper extends StatelessWidget {
       decoration: BoxDecoration(
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF9C8260).withValues(alpha: 0.13),
+            color: AppColors.textSecondary.withValues(alpha: 0.11),
             blurRadius: 16,
             offset: const Offset(0, 5),
             spreadRadius: -4,
           ),
           BoxShadow(
-            color: const Color(0xFF9C8260).withValues(alpha: 0.07),
+            color: AppColors.textSecondary.withValues(alpha: 0.05),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -578,19 +583,31 @@ class _SarahIllustration extends StatelessWidget {
   final SarahLetter letter;
   final double size;
 
+  SarahPose _poseForLetter() {
+    if (letter.type == LetterType.welcome) return SarahPose.gift;
+    final lower = letter.content.toLowerCase();
+    if (RegExp(r'(开心|旅行|笑|幸福|轻松|温暖|美好|happy|joy|warm|うれしい|기쁨)')
+        .hasMatch(lower)) {
+      return SarahPose.cheer;
+    }
+    if (RegExp(r'(深夜|凌晨|晚安|熬夜|night|late|疲れ|피곤)').hasMatch(lower)) {
+      return SarahPose.night;
+    }
+    if (RegExp(r'(雨|疲惫|累|低落|失落|tired|rain)').hasMatch(lower)) {
+      return SarahPose.umbrella;
+    }
+    if (RegExp(r'(难过|焦虑|委屈|压力|辛苦|迷茫|sad|anxious|stress|つらい|힘들)')
+        .hasMatch(lower)) {
+      return SarahPose.hug;
+    }
+    return SarahPose.writing;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      letter.illustrationAssetPath,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) {
-        return CustomPaint(
-          size: Size(size, size),
-          painter: _SarahPlaceholderPainter(),
-        );
-      },
+    return SarahAvatar(
+      pose: _poseForLetter(),
+      size: size,
     );
   }
 }
@@ -709,46 +726,17 @@ class _PaperPainter extends CustomPainter {
       lineHeight != oldDelegate.lineHeight;
 }
 
-class _SarahPlaceholderPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF2B271F)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final path = Path()
-      ..moveTo(size.width * 0.28, size.height * 0.42)
-      ..quadraticBezierTo(size.width * 0.34, size.height * 0.16,
-          size.width * 0.58, size.height * 0.24)
-      ..quadraticBezierTo(size.width * 0.78, size.height * 0.34,
-          size.width * 0.68, size.height * 0.56)
-      ..quadraticBezierTo(size.width * 0.55, size.height * 0.76,
-          size.width * 0.34, size.height * 0.68);
-    canvas.drawPath(path, paint);
-    canvas.drawLine(
-      Offset(size.width * 0.18, size.height * 0.82),
-      Offset(size.width * 0.72, size.height * 0.82),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _SarahColors {
-  static const paper = Color(0xFFFFFDF8);
+  static const paper = AppColors.bgCard;
   static const active = AppColors.primary;
-  static const mutedGold = Color(0xff816444);
-  static const ink = Color(0xFF2E2A22);
-  static const rule =
-      Color(0xFFBFAE9C); // deeper warm tan for visible ruled lines
-  static const marginLine = Color(0xFFECC6BA);
-  static const paperBorder = Color(0xFFEDE4D7);
-  static const paperFiber = Color(0xFFCDBFA8);
-  static const paperEdge = Color(0xFFD8C9B3);
+  static const mutedGold = AppColors.proTextStrong;
+  static const ink = AppColors.warmInk;
+  static const rule = AppColors.border;
+  static const marginLine = AppColors.accent;
+  static const paperBorder = AppColors.borderLight;
+  static const paperFiber = AppColors.border;
+  static const paperEdge = AppColors.border;
   static const unread = AppColors.unreadDot;
 }

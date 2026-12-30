@@ -274,7 +274,7 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8F4EF),
+                            color: AppColors.bgCardSecondary,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: AppColors.borderLight,
@@ -323,7 +323,7 @@ class _ProcessingChoiceModalState extends State<ProcessingChoiceModal> {
                               const Icon(
                                 Icons.expand_more_rounded,
                                 size: 20,
-                                color: Color(0xFFB8ADA0),
+                                color: AppColors.textTertiary,
                               ),
                             ],
                           ),

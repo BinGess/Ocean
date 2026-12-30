@@ -229,7 +229,7 @@ class _ExportScreenState extends State<ExportScreen>
               child: const Icon(
                 Icons.inbox_outlined,
                 size: 40,
-                color: Color(0xFFCCC5B9),
+                color: AppColors.border,
               ),
             ),
             const SizedBox(height: 20),
@@ -357,8 +357,8 @@ class _ExportScreenState extends State<ExportScreen>
                 ),
                 side: BorderSide(
                   color: enabled
-                      ? const Color(0xFFCCC5B9)
-                      : const Color(0xFFE0E0E0),
+                      ? AppColors.border
+                      : AppColors.borderLight,
                 ),
               ),
             ),
@@ -504,7 +504,7 @@ class _ExportScreenState extends State<ExportScreen>
             color: selected ? AppColors.accent : AppColors.bgInput,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? AppColors.accent : const Color(0xFFE8E4DF),
+              color: selected ? AppColors.accent : AppColors.borderLight,
             ),
           ),
           child: Center(
@@ -532,7 +532,7 @@ class _ExportScreenState extends State<ExportScreen>
           color: isCustom ? AppColors.accent : AppColors.bgInput,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isCustom ? AppColors.accent : const Color(0xFFE8E4DF),
+            color: isCustom ? AppColors.accent : AppColors.borderLight,
           ),
         ),
         child: Row(
@@ -733,7 +733,7 @@ class _ExportScreenState extends State<ExportScreen>
             decoration: const BoxDecoration(
               color: AppColors.bgInput,
               border: Border(
-                bottom: BorderSide(color: Color(0xFFE8E4DF), width: 0.5),
+                bottom: BorderSide(color: AppColors.borderLight, width: 0.5),
               ),
             ),
             child: Row(
@@ -822,7 +822,7 @@ class _ExportScreenState extends State<ExportScreen>
                   onPressed: _hasSelection ? _doExport : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    disabledBackgroundColor: const Color(0xFFE0D8CD),
+                    disabledBackgroundColor: AppColors.border,
                     foregroundColor: Colors.white,
                     disabledForegroundColor:
                         Colors.white.withValues(alpha: 0.6),
@@ -859,7 +859,7 @@ class _ExportScreenState extends State<ExportScreen>
                 widthFactor: _exportProgress,
                 alignment: Alignment.centerLeft,
                 child: Container(
-                  color: const Color(0xFF365160),
+                  color: AppColors.primaryDark,
                 ),
               );
             },

@@ -450,7 +450,7 @@ const messagesKo = <String, String>{
   "sarahAskResponseTitle": "이 기록에 대한 Sarah의 답장을 들어 볼까요?",
   "sarahLayerPerspectivesTitle": "다른 시선으로 함께 살펴볼까요?",
   "sarahLayerPerspectivesSubtitle": "지금 마음에 가장 가까운 동행 시선을 골라 보세요",
-  "sarahFollowUpAction": "Sarah에게 조금 더 위로받기",
+  "sarahFollowUpAction": "Sarah와 조금 더 이야기하기",
   "sarahFollowUpHint": "지금 가장 답답하거나 힘든 한 가지를 적어 보세요…",
   "sarahFollowUpSend": "전하기",
   "sarahFollowUpFreeQuota": "오늘 무료 추가 대화 {count}회 남음",

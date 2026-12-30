@@ -241,7 +241,7 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 20,
+                    fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -252,7 +252,7 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     height: 1.35,
                     color: AppColors.textSecondary,
                   ),

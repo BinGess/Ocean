@@ -328,8 +328,10 @@ class _MyScreenState extends State<MyScreen> {
                               icon: Icons.settings_outlined,
                               onTap: _openSettingsScreen),
                         ]))),
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: 32),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: 32 + MediaQuery.paddingOf(context).bottom,
+                      ),
                     ),
                   ],
                 );

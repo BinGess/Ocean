@@ -26,14 +26,14 @@ class TranscriptionQuote extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
       decoration: BoxDecoration(
-        color: const Color(0xffeaf1ee),
+        color: AppColors.navPill,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.format_quote_rounded,
-              color: Color(0xffb47e49), size: 28),
+              color: AppColors.accent, size: 28),
           const SizedBox(height: 8),
           Text(text,
               style: AppTypography.quoteBody.copyWith(

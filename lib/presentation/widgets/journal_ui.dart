@@ -391,7 +391,7 @@ Future<bool?> showJournalConfirmSheet({
               message,
               textAlign: TextAlign.center,
               style: AppTypography.modalBody.copyWith(
-                fontSize: 15,
+                fontSize: 14,
                 color: AppColors.textSecondary,
                 height: 1.6,
               ),
@@ -461,7 +461,7 @@ Future<void> showJournalInfoSheet({
             Text(
               message,
               style: AppTypography.modalBody.copyWith(
-                fontSize: 15,
+                fontSize: 14,
                 color: AppColors.textSecondary,
                 height: 1.65,
               ),

@@ -100,7 +100,7 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFFDF8),
+                        color: AppColors.bgCard,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: AppColors.borderLight,
@@ -110,8 +110,8 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
                       child: Row(
                         children: [
                           const SarahAvatar(
-                            pose: SarahPose.smile,
-                            size: 58,
+                            pose: SarahPose.gift,
+                            size: 62,
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -121,7 +121,7 @@ class _ProPurchaseScreenState extends State<ProPurchaseScreen> {
                                 Text(
                                   l10n.sarahProTitle,
                                   style: AppTypography.sectionTitle.copyWith(
-                                    fontSize: 17,
+                                    fontSize: 18,
                                     color: AppColors.warmInk,
                                   ),
                                 ),

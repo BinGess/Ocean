@@ -471,7 +471,7 @@ class AppLocalizations {
       'sarahAskResponseTitle': '想听听 Sarah 怎么回应这段心事吗？',
       'sarahLayerPerspectivesTitle': '想换个角度聊聊吗？',
       'sarahLayerPerspectivesSubtitle': '选一个此刻最贴近你的陪伴视角',
-      'sarahFollowUpAction': '想听 Sarah 多安慰几句',
+      'sarahFollowUpAction': '多和 Sarah 聊几句',
       'sarahFollowUpHint': '说说此刻最让你难受或卡住的那一点…',
       'sarahFollowUpSend': '告诉 Sarah',
       'sarahFollowUpFreeQuota': '今日免费追问剩余 {count} 次',
@@ -1007,7 +1007,7 @@ class AppLocalizations {
       'sarahLayerPerspectivesTitle': 'Want to look from another angle?',
       'sarahLayerPerspectivesSubtitle':
           'Pick a companion perspective that fits right now',
-      'sarahFollowUpAction': 'Hear a little more comfort from Sarah',
+      'sarahFollowUpAction': 'Chat a bit more with Sarah',
       'sarahFollowUpHint':
           'Tell Sarah the part that feels heaviest right now…',
       'sarahFollowUpSend': 'Send',

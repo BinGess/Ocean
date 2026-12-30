@@ -65,7 +65,7 @@ class AIAuthDialog extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               strings.aiExplain,
-              style: AppTypography.modalBody.copyWith(fontSize: 15),
+              style: AppTypography.modalBody.copyWith(fontSize: 14),
             ),
             Align(
               alignment: Alignment.centerLeft,

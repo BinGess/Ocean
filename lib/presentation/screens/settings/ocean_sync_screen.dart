@@ -323,7 +323,7 @@ class _OceanSyncScreenState extends State<OceanSyncScreen> {
             child: Text(
               status,
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 height: 1.4,
                 color: AppColors.textSecondary,
               ),
@@ -442,7 +442,7 @@ class _SecondaryButton extends StatelessWidget {
         onPressed: loading ? null : onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: Color(0xFFE8E2D8)),
+          side: const BorderSide(color: AppColors.borderLight),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

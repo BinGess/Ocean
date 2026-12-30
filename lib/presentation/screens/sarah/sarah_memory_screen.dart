@@ -123,7 +123,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
                         minLines: 2,
                         maxLines: 4,
                         style: AppTypography.bodyPrimary.copyWith(
-                          fontSize: 15,
+                          fontSize: 16,
                           color: AppColors.warmInk,
                         ),
                         decoration: const InputDecoration(
@@ -228,7 +228,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFDF8),
+                color: AppColors.bgCard,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.borderLight, width: 0.9),
               ),
@@ -295,7 +295,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
                             Text(
                               l10n.sarahMemoryPauseTitle,
                               style: AppTypography.menuTitle.copyWith(
-                                fontSize: 15,
+                                fontSize: 16,
                               ),
                             ),
                             const SizedBox(height: 3),
@@ -340,7 +340,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.primaryDark,
                     textStyle: AppTypography.buttonMedium.copyWith(
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -427,7 +427,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
                               isDense: true,
                               hintText: l10n.sarahAvoidAddHint,
                               hintStyle: AppTypography.bodySecondary.copyWith(
-                                fontSize: 13,
+                                fontSize: 14,
                                 color: AppColors.textMuted,
                               ),
                             ),
@@ -477,7 +477,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
                                   Text(
                                     topic,
                                     style: AppTypography.tagLabel.copyWith(
-                                      fontSize: 13,
+                                      fontSize: 12,
                                       color: AppColors.textPrimary,
                                     ),
                                   ),
@@ -543,7 +543,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFDF8),
+              color: AppColors.bgCard,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.borderLight, width: 0.8),
             ),
@@ -553,7 +553,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
                 Text(
                   item.content,
                   style: AppTypography.bodyPrimary.copyWith(
-                    fontSize: 15,
+                    fontSize: 16,
                     color: AppColors.warmInk,
                     height: 1.55,
                   ),
@@ -580,7 +580,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
                       ),
                       child: Text(
                         l10n.sarahMemoryEdit,
-                        style: const TextStyle(fontSize: 13),
+                        style: const TextStyle(fontSize: 14),
                       ),
                     ),
                     TextButton(
@@ -593,7 +593,7 @@ class _SarahMemoryScreenState extends State<SarahMemoryScreen> {
                       ),
                       child: Text(
                         l10n.sarahMemoryForget,
-                        style: const TextStyle(fontSize: 13),
+                        style: const TextStyle(fontSize: 14),
                       ),
                     ),
                   ],

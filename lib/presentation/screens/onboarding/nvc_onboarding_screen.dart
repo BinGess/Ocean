@@ -218,7 +218,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
               ),
               child: Text(
                 JournalCopy.of(context).text("跳过"),
-                style: const TextStyle(fontSize: 15),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
           ),
@@ -247,7 +247,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
             ),
           ),
           child: const SarahAvatar(
-            pose: SarahPose.smile,
+            pose: SarahPose.gift,
             size: 92,
           ),
         ),
@@ -256,7 +256,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           l10n.sarahOnboardMeetTitle,
           textAlign: TextAlign.center,
           style: AppTypography.pageTitle.copyWith(
-            fontSize: 26,
+            fontSize: 22,
             color: AppColors.warmInk,
           ),
         ),
@@ -275,7 +275,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFDF8),
+            color: AppColors.bgCard,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.borderLight, width: 0.9),
           ),
@@ -315,7 +315,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                     counterText: '',
                     hintText: l10n.sarahOnboardNicknameHint,
                     hintStyle: AppTypography.bodySecondary.copyWith(
-                      fontSize: 15,
+                      fontSize: 14,
                       color: AppColors.textMuted,
                     ),
                   ),
@@ -361,7 +361,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
         Row(
           children: [
             const SarahAvatar(
-              pose: SarahPose.comfort,
+              pose: SarahPose.thinking,
               size: 64,
             ),
             const SizedBox(width: 14),
@@ -381,7 +381,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                   Text(
                     l10n.sarahOnboardStyleSubtitle,
                     style: AppTypography.sectionSubtle.copyWith(
-                      fontSize: 13,
+                      fontSize: 12,
                     ),
                   ),
                 ],
@@ -431,7 +431,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
   }) {
     final selected = _selectedStyle == style;
     return Material(
-      color: selected ? const Color(0xFFFFFDF8) : AppColors.bgCard,
+      color: AppColors.bgCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
@@ -566,7 +566,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
         Text(
           l10n.sarahOnboardExampleTitle,
           style: AppTypography.pageTitle.copyWith(
-            fontSize: 23,
+            fontSize: 22,
             color: AppColors.warmInk,
           ),
         ),
@@ -604,7 +604,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                 Text(
                   JournalCopy.of(context).text(_entryText),
                   style: const TextStyle(
-                    fontSize: 17,
+                    fontSize: 16,
                     color: AppColors.textPrimary,
                     height: 1.6,
                     fontWeight: FontWeight.w500,
@@ -631,7 +631,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                         ],
                       ),
                       style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: 16,
                         color: AppColors.textPrimary,
                         height: 1.6,
                         fontWeight: FontWeight.w500,
@@ -656,7 +656,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                 l10n.sarahLayerComfortTitle,
                 style: AppTypography.sectionTitle.copyWith(
                   color: AppColors.warmInk,
-                  fontSize: 15,
+                  fontSize: 16,
                 ),
               ),
             ),
@@ -666,7 +666,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFDF8),
+            color: AppColors.bgCard,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.borderLight),
           ),
@@ -675,14 +675,14 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(width: 4, color: const Color(0xFFECC6BA)),
+                Container(width: 4, color: AppColors.accent),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
                       _demoComfortForLocale(lang),
                       style: AppTypography.bodyPrimary.copyWith(
-                        fontSize: 15,
+                        fontSize: 16,
                         height: 1.68,
                         color: AppColors.warmInk,
                       ),
@@ -719,7 +719,7 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
                         ? l10n.sarahCollapseNvcDetails
                         : l10n.sarahExpandNvcDetails,
                     style: AppTypography.bodySecondary.copyWith(
-                      fontSize: 13,
+                      fontSize: 14,
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),
@@ -740,8 +740,8 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           const SizedBox(height: 12),
           _NVCDemoCard(
             icon: Icons.visibility_outlined,
-            iconColor: const Color(0xFF48697A),
-            iconBgColor: const Color(0xFFE6EEF2),
+            iconColor: AppColors.primary,
+            iconBgColor: AppColors.navPill,
             title: JournalCopy.of(context).text("事实观察"),
             subtitle: JournalCopy.of(context).text("客观描述发生的事"),
             body: JournalCopy.of(context).text(_DemoData.observationText),
@@ -749,8 +749,8 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           const SizedBox(height: 10),
           _NVCDemoCard(
             icon: Icons.favorite_border,
-            iconColor: const Color(0xFFB28C7F),
-            iconBgColor: const Color(0xFFF3E8E5),
+            iconColor: AppColors.proTextStrong,
+            iconBgColor: AppColors.accentLight,
             title: JournalCopy.of(context).text("我现在的感受"),
             subtitle: JournalCopy.of(context).text("此刻的情绪状态"),
             body: JournalCopy.of(context).text(_DemoData.feelingsText),
@@ -758,8 +758,8 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           const SizedBox(height: 10),
           _NVCDemoCard(
             icon: Icons.eco_outlined,
-            iconColor: const Color(0xFF8D9D86),
-            iconBgColor: const Color(0xFFE8F0E5),
+            iconColor: AppColors.primary,
+            iconBgColor: AppColors.navPill,
             title: JournalCopy.of(context).text("我需要"),
             subtitle: JournalCopy.of(context).text("未被满足的深层需求"),
             body: JournalCopy.of(context).text(_DemoData.needsText),
@@ -767,8 +767,8 @@ class _NVCOnboardingScreenState extends State<NVCOnboardingScreen>
           const SizedBox(height: 10),
           _NVCDemoCard(
             icon: Icons.tips_and_updates_outlined,
-            iconColor: AppColors.accent,
-            iconBgColor: AppColors.accentWarm,
+            iconColor: AppColors.proTextStrong,
+            iconBgColor: AppColors.accentLight,
             title: JournalCopy.of(context).text("行动 Tips"),
             subtitle: JournalCopy.of(context).text("具体可行的下一步"),
             body: JournalCopy.of(context).text(_DemoData.requestText),

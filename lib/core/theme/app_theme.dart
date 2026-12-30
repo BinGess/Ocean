@@ -155,7 +155,7 @@ class AppTheme {
       // 文本主题（全部显式 letterSpacing: 0，避免 Material 3 西文默认字距污染中文排版）
       textTheme: const TextTheme(
         displayLarge: TextStyle(
-          fontSize: 32,
+          fontSize: 28,
           fontWeight: FontWeight.w700,
           height: 1.15,
           letterSpacing: 0,
@@ -169,7 +169,7 @@ class AppTheme {
           color: AppColors.warmInk,
         ),
         displaySmall: TextStyle(
-          fontSize: 24,
+          fontSize: 22,
           fontWeight: FontWeight.w700,
           height: 1.25,
           letterSpacing: 0,
@@ -183,9 +183,9 @@ class AppTheme {
           color: AppColors.warmInk,
         ),
         headlineMedium: TextStyle(
-          fontSize: 20,
+          fontSize: 18,
           fontWeight: FontWeight.w600,
-          height: 1.25,
+          height: 1.3,
           letterSpacing: 0,
           color: AppColors.warmInk,
         ),

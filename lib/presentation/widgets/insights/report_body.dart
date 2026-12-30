@@ -42,7 +42,7 @@ class ReportBody extends StatelessWidget {
         header: true,
         child: Text(title,
             style: AppTypography.sectionTitle.copyWith(
-                color: AppColors.warmInk, fontSize: 17, height: 23 / 17)));
+                color: AppColors.warmInk, fontSize: 16, height: 24 / 16)));
     final pattern = report.patternHypothesis;
     final highlights = {
       for (final tag in pattern.highlightTags) tag.key: tag.value

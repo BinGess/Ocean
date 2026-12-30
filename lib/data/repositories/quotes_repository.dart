@@ -8,7 +8,7 @@ import '../datasources/local/hive_database.dart';
 class QuotesRepository {
   final HiveDatabase _hiveDatabase;
   static const String _seedVersionKey = 'quote_version';
-  static const String _seedVersion = '2.5.0';
+  static const String _seedVersion = '2.6.1';
 
   QuotesRepository({required HiveDatabase hiveDatabase})
       : _hiveDatabase = hiveDatabase;

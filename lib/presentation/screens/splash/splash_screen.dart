@@ -64,7 +64,7 @@ class SplashScreen extends StatelessWidget {
                 Text(
                   JournalCopy.of(context).text("瞬记"),
                   style: const TextStyle(
-                    fontSize: 32,
+                    fontSize: 28,
                     fontWeight: FontWeight.w600,
                     color: AppColors.warmInk,
                     letterSpacing: 1.2,

@@ -93,7 +93,7 @@ class _QuoteDisplayState extends State<QuoteDisplay>
           l10n.quoteEmptyData,
           style: AppTypography.recordHint.copyWith(
             letterSpacing: 0.3,
-            color: const Color(0xFF8F7760),
+            color: AppColors.textTertiary,
           ),
         ),
       );
@@ -178,7 +178,7 @@ class _QuoteDisplayState extends State<QuoteDisplay>
         Container(
           width: 74,
           height: 1,
-          color: const Color(0xFFE4D3BD).withValues(alpha: 0.9),
+          color: AppColors.border.withValues(alpha: 0.9),
         ),
         const SizedBox(height: 10),
         // 作者信息（无衬线字体）

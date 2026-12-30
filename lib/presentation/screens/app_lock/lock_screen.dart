@@ -232,7 +232,7 @@ class _LockScreenState extends State<LockScreen> {
           JournalCopy.of(context).text(
               "为了保障您的隐私安全，瞬记不存储您的密码，因此无法找回。\n\n若必须重置，您需要卸载并重新安装 App。\n\n⚠️ 警告：此操作将删除所有未备份的本地日记。"),
           style: const TextStyle(
-            fontSize: 15,
+            fontSize: 14,
             color: AppColors.textSecondary,
             height: 1.6,
           ),
@@ -244,7 +244,7 @@ class _LockScreenState extends State<LockScreen> {
               JournalCopy.of(context).text("取消"),
               style: const TextStyle(
                 color: AppColors.textTertiary,
-                fontSize: 15,
+                fontSize: 14,
               ),
             ),
           ),
@@ -254,7 +254,7 @@ class _LockScreenState extends State<LockScreen> {
               JournalCopy.of(context).text("我已知晓"),
               style: const TextStyle(
                 color: AppColors.danger,
-                fontSize: 15,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -314,7 +314,7 @@ class _LockScreenState extends State<LockScreen> {
                       .text("请在 {0} 后重试", [_formatLockoutTime(_lockoutSeconds)])
                   : JournalCopy.of(context).text("请输入密码解锁"),
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 14,
                 color: _isLockedOut ? AppColors.danger : AppColors.textTertiary,
               ),
             ),

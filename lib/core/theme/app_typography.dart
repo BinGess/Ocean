@@ -84,11 +84,11 @@ class AppTypography {
   );
 
   static const TextStyle quoteAuthor = TextStyle(
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: FontWeight.w600,
     color: AppColors.textTertiary,
     height: 1.35,
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
     fontFamily: sansFamily,
     fontFamilyFallback: _sansFallback,
   );
@@ -133,7 +133,7 @@ class AppTypography {
   );
 
   static const TextStyle pageTitle = TextStyle(
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: FontWeight.w700,
     height: 1.25,
     letterSpacing: 0,
@@ -173,7 +173,7 @@ class AppTypography {
   );
 
   static const TextStyle sectionSubtle = TextStyle(
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: FontWeight.w500,
     height: 1.4,
     letterSpacing: 0,
@@ -219,8 +219,8 @@ class AppTypography {
     color: AppColors.textSecondary,
   );
   static final TextStyle menuFootnote = menuSubtitle.copyWith(
-    fontSize: 13,
-    height: 19 / 13,
+    fontSize: 12,
+    height: 16 / 12,
   );
   static final TextStyle menuBadge = menuSubtitle.copyWith(
     fontSize: 12,
@@ -281,7 +281,7 @@ class AppTypography {
   );
 
   static const TextStyle modalTitle = TextStyle(
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: FontWeight.w700,
     color: AppColors.warmInk,
     height: 1.25,
@@ -331,7 +331,7 @@ class AppTypography {
 
   /// 详情页标题（卡片内标题，比 sectionTitle 稍大）
   static const TextStyle detailTitle = TextStyle(
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.35,
     letterSpacing: 0,
@@ -398,7 +398,7 @@ class AppTypography {
 
   /// 标签文字（用于情绪标签等）
   static const TextStyle tagLabel = TextStyle(
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: FontWeight.w500,
     height: 1.3,
     letterSpacing: 0,

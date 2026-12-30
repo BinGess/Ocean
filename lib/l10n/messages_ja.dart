@@ -449,7 +449,7 @@ const messagesJa = <String, String>{
   "sarahAskResponseTitle": "この記録にSarahの返事をもらいますか？",
   "sarahLayerPerspectivesTitle": "別の角度からも見てみますか？",
   "sarahLayerPerspectivesSubtitle": "今の気持ちにいちばん近い視点を選んでみてください",
-  "sarahFollowUpAction": "Sarahにもう少し慰めてもらう",
+  "sarahFollowUpAction": "Sarahともう少し話す",
   "sarahFollowUpHint": "今いちばん引っかかっていることを一言どうぞ…",
   "sarahFollowUpSend": "伝える",
   "sarahFollowUpFreeQuota": "本日の無料やりとり残り {count} 回",

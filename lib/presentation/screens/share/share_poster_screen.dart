@@ -192,17 +192,17 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
                       fontSize: 12,
                       color: _isDarkMode
                           ? Colors.white
-                          : const Color(0xFF365160),
+                          : AppColors.primaryDark,
                     ),
                   ),
                   selectedColor: _isDarkMode
                       ? Colors.white24
-                      : const Color(0xFFE6EEF2),
+                      : AppColors.navPill,
                   backgroundColor: _isDarkMode
                       ? Colors.white10
-                      : const Color(0xFFF8F4EF),
+                      : AppColors.bgCardSecondary,
                   checkmarkColor:
-                      _isDarkMode ? Colors.white : const Color(0xFF365160),
+                      _isDarkMode ? Colors.white : AppColors.primaryDark,
                   onSelected: (value) {
                     setState(() => _hideOriginalText = value);
                   },
@@ -296,9 +296,9 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
     required IconData icon,
   }) {
     final isSelected = _currentStyle == style;
-    final primaryColor = _isDarkMode ? Colors.white : const Color(0xFF48697A);
+    final primaryColor = _isDarkMode ? Colors.white : AppColors.primary;
     final secondaryColor =
-        _isDarkMode ? Colors.white70 : const Color(0xFF626A70);
+        _isDarkMode ? Colors.white70 : AppColors.textTertiary;
 
     return GestureDetector(
       onTap: () {
@@ -311,7 +311,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
           color: isSelected
-              ? (_isDarkMode ? Colors.white12 : const Color(0xFFE6EEF2))
+              ? (_isDarkMode ? Colors.white12 : AppColors.navPill)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
@@ -348,7 +348,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
     required VoidCallback onTap,
     required bool isPrimary,
   }) {
-    const primaryColor = Color(0xFF48697A);
+    const primaryColor = AppColors.primary;
 
     return GestureDetector(
       onTap: _isSharing ? null : onTap,
@@ -358,7 +358,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
         decoration: BoxDecoration(
           color: isPrimary
               ? primaryColor
-              : (_isDarkMode ? Colors.white12 : const Color(0xFFF5F5F5)),
+              : (_isDarkMode ? Colors.white12 : AppColors.bgCardSecondary),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -389,7 +389,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
                   ? JournalCopy.of(context).text("处理中...")
                   : label,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 14,
                 color: isPrimary
                     ? Colors.white
                     : (_isDarkMode ? Colors.white70 : primaryColor),
@@ -449,7 +449,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
                 Text(copy.text("图片已准备好")),
               ],
             ),
-            backgroundColor: const Color(0xFF5D4E3C),
+            backgroundColor: AppColors.textSecondary,
             duration: const Duration(seconds: 2),
           ),
         );
@@ -523,7 +523,7 @@ class _SharePosterScreenState extends State<SharePosterScreen> {
               Text(message),
             ],
           ),
-          backgroundColor: const Color(0xFFEF4444),
+          backgroundColor: AppColors.danger,
           duration: const Duration(seconds: 3),
         ),
       );

@@ -259,9 +259,9 @@ class _ShareInsightScreenState extends State<ShareInsightScreen> {
     required IconData icon,
   }) {
     final isSelected = _currentStyle == style;
-    final primaryColor = _isDarkMode ? Colors.white : const Color(0xFF48697A);
+    final primaryColor = _isDarkMode ? Colors.white : AppColors.primary;
     final secondaryColor =
-        _isDarkMode ? Colors.white70 : const Color(0xFF626A70);
+        _isDarkMode ? Colors.white70 : AppColors.textTertiary;
 
     return GestureDetector(
       onTap: () {
@@ -274,7 +274,7 @@ class _ShareInsightScreenState extends State<ShareInsightScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
           color: isSelected
-              ? (_isDarkMode ? Colors.white12 : const Color(0xFFE6EEF2))
+              ? (_isDarkMode ? Colors.white12 : AppColors.navPill)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
@@ -311,7 +311,7 @@ class _ShareInsightScreenState extends State<ShareInsightScreen> {
     required VoidCallback onTap,
     required bool isPrimary,
   }) {
-    const primaryColor = Color(0xFF48697A);
+    const primaryColor = AppColors.primary;
 
     return GestureDetector(
       onTap: _isSharing ? null : onTap,
@@ -321,7 +321,7 @@ class _ShareInsightScreenState extends State<ShareInsightScreen> {
         decoration: BoxDecoration(
           color: isPrimary
               ? primaryColor
-              : (_isDarkMode ? Colors.white12 : const Color(0xFFF5F5F5)),
+              : (_isDarkMode ? Colors.white12 : AppColors.bgCardSecondary),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -350,7 +350,7 @@ class _ShareInsightScreenState extends State<ShareInsightScreen> {
                   ? JournalCopy.of(context).text("处理中...")
                   : label,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 14,
                 color: isPrimary
                     ? Colors.white
                     : (_isDarkMode ? Colors.white70 : primaryColor),
@@ -480,7 +480,7 @@ class _ShareInsightScreenState extends State<ShareInsightScreen> {
               Flexible(child: Text(message)),
             ],
           ),
-          backgroundColor: const Color(0xFFEF4444),
+          backgroundColor: AppColors.danger,
           duration: const Duration(seconds: 3),
         ),
       );

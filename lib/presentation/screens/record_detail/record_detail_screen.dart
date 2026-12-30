@@ -16,7 +16,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:mindflow/l10n/app_localizations.dart';
 import 'package:mindflow/l10n/journal_copy.dart';
-import 'package:mindflow/presentation/screens/records/local_history.dart';
 import 'package:mindflow/presentation/widgets/journal_ui.dart';
 import 'package:mindflow/presentation/widgets/voice_player.dart';
 import '../../../core/di/injection.dart';
@@ -67,7 +66,10 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
 
   bool _followUpExpanded = false;
   bool _sendingFollowUp = false;
+  String? _pendingFollowUpUserText;
+  final ScrollController _scrollController = ScrollController();
   final TextEditingController _followUpController = TextEditingController();
+  final FocusNode _followUpFocusNode = FocusNode();
   final List<SarahFollowUpExchange> _followUpExchanges = [];
 
   final List<DeepAnalysisResult> _deepAnalyses = [];
@@ -91,12 +93,41 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     // 旧版历史记录（无 comfort/narrative）默认展开 4 项拆解，绝不伪造假回应；新版默认折叠保持呼吸感
     _nvcDetailsExpanded =
         _currentNvc != null && !_currentNvc!.hasSarahCompanionCopy;
+    _followUpFocusNode.addListener(_onFollowUpFocusChanged);
+    _followUpController.addListener(_onFollowUpInputChanged);
     _loadSavedDeepAnalysis();
+  }
+
+  void _onFollowUpFocusChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_followUpFocusNode.hasFocus) {
+      _scrollToBottom();
+    }
+  }
+
+  void _onFollowUpInputChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: AppMotion.of(context, const Duration(milliseconds: 240)),
+        curve: AppMotion.curve,
+      );
+    });
   }
 
   @override
   void dispose() {
+    _followUpFocusNode.removeListener(_onFollowUpFocusChanged);
+    _followUpController.removeListener(_onFollowUpInputChanged);
+    _followUpFocusNode.dispose();
     _followUpController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -211,8 +242,8 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           '愧疚',
           '无奈',
         ],
-        iconColor: const Color(0xFFA35C2A),
-        iconBgColor: const Color(0xFFFAEDDB),
+        iconColor: AppColors.proTextStrong,
+        iconBgColor: AppColors.accentLight,
         icon: Icons.favorite,
       ),
     );
@@ -469,9 +500,15 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       return;
     }
     AppHaptics.selection();
+    final willExpand = !_followUpExpanded;
     setState(() {
-      _followUpExpanded = !_followUpExpanded;
+      _followUpExpanded = willExpand;
     });
+    if (willExpand) {
+      _scrollToBottom();
+    } else {
+      _followUpFocusNode.unfocus();
+    }
   }
 
   Future<void> _submitFollowUp() async {
@@ -486,8 +523,10 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
 
     setState(() {
       _sendingFollowUp = true;
+      _pendingFollowUpUserText = text;
     });
     _followUpController.clear();
+    _scrollToBottom();
 
     final reply = await _sarah.generateFollowUpReply(
       transcription: widget.record.transcription,
@@ -502,10 +541,15 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     AppHaptics.light();
     setState(() {
       _sendingFollowUp = false;
+      _pendingFollowUpUserText = null;
       _followUpExchanges.add(
         (userText: text, sarahReply: reply),
       );
     });
+    if (_followUpExchanges.length >= 2) {
+      _followUpFocusNode.unfocus();
+    }
+    _scrollToBottom();
   }
 
   Future<void> _openBreathingSheet() async {
@@ -548,10 +592,10 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFFDF8),
+          color: AppColors.bgCard,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: AppColors.terracotta.withValues(alpha: 0.48),
+            color: AppColors.dangerBorder,
             width: 1.1,
           ),
         ),
@@ -561,15 +605,15 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             Row(
               children: [
                 const SarahAvatar(
-                  pose: SarahPose.comfort,
-                  size: 52,
+                  pose: SarahPose.hug,
+                  size: 56,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     l10n.sarahCrisisTitle,
                     style: AppTypography.detailTitle.copyWith(
-                      fontSize: 17,
+                      fontSize: 18,
                       color: AppColors.warmInk,
                       height: 1.4,
                     ),
@@ -582,7 +626,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               Text(
                 serverProtection,
                 style: AppTypography.detailBody.copyWith(
-                  fontSize: 15,
+                  fontSize: 16,
                   color: AppColors.textPrimary,
                   height: 1.68,
                 ),
@@ -592,7 +636,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             Text(
               l10n.sarahCrisisBody,
               style: AppTypography.detailBody.copyWith(
-                fontSize: 15,
+                fontSize: 16,
                 color: AppColors.textPrimary,
                 height: 1.68,
               ),
@@ -660,7 +704,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       const SizedBox(height: AppSpacing.lg),
       _buildLayer4LightComfortActions(l10n, nvc),
       const SizedBox(height: AppSpacing.md),
-      PatternChips(current: _buildDraftRecord().copyWith(nvc: nvc)),
       const AiNotice(),
     ];
   }
@@ -673,7 +716,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         key: const ValueKey('sarah-legacy-reread-banner'),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFFDF8),
+          color: AppColors.bgCard,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.borderLight),
         ),
@@ -701,7 +744,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                     child: Text(
                       l10n.sarahLegacyRereadAction,
                       style: AppTypography.bodySecondary.copyWith(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: AppColors.primaryDark,
                         fontWeight: FontWeight.w600,
                       ),
@@ -734,6 +777,8 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     final pose = SarahPose.forComfort(
       timestamp: _selectedDateTime,
       isPositive: isPositive,
+      textHint:
+          '${widget.record.transcription} ${nvc.feelings.map((f) => f.feeling).join(' ')}',
     );
 
     return Column(
@@ -785,7 +830,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFDF8),
+            color: AppColors.bgCard,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.borderLight, width: 0.9),
           ),
@@ -796,7 +841,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               children: [
                 Container(
                   width: 4,
-                  color: const Color(0xFFECC6BA),
+                  color: AppColors.accent,
                 ),
                 Expanded(
                   child: Padding(
@@ -912,18 +957,17 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFAEDDB),
+                          color: AppColors.accentLight,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color:
-                                const Color(0xFFA35C2A).withValues(alpha: 0.22),
+                            color: AppColors.accent.withValues(alpha: 0.35),
                           ),
                         ),
                         child: Text(
                           JournalCopy.of(context).text(tag),
                           style: AppTypography.tagLabel.copyWith(
-                            fontSize: 13,
-                            color: const Color(0xFFA35C2A),
+                            fontSize: 12,
+                            color: AppColors.proTextStrong,
                           ),
                         ),
                       ),
@@ -937,7 +981,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             Text(
               narrative,
               style: AppTypography.detailBody.copyWith(
-                fontSize: 15,
+                fontSize: 16,
                 height: 1.68,
                 color: AppColors.textPrimary,
               ),
@@ -974,7 +1018,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                           ? l10n.sarahCollapseNvcDetails
                           : l10n.sarahExpandNvcDetails,
                       style: AppTypography.bodySecondary.copyWith(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1009,16 +1053,16 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     return [
       NVCInfoCard(
         icon: Icons.remove_red_eye_outlined,
-        iconColor: const Color(0xFF42736A),
-        iconBgColor: const Color(0xFFE6F1ED),
+        iconColor: AppColors.primary,
+        iconBgColor: AppColors.navPill,
         title: l10n.observationTitle,
         content: Text(nvc.observation, style: AppTypography.detailBody),
       ),
       const SizedBox(height: AppSpacing.md),
       NVCInfoCard(
         icon: Icons.favorite,
-        iconColor: const Color(0xFFA35C2A),
-        iconBgColor: const Color(0xFFFAEDDB),
+        iconColor: AppColors.proTextStrong,
+        iconBgColor: AppColors.accentLight,
         title: l10n.feelingsTitle,
         onEdit: _editMoodTags,
         content: Wrap(
@@ -1044,8 +1088,8 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       const SizedBox(height: AppSpacing.md),
       NVCInfoCard(
         icon: Icons.spa_outlined,
-        iconColor: const Color(0xFF42736A),
-        iconBgColor: const Color(0xFFE6F1ED),
+        iconColor: AppColors.primary,
+        iconBgColor: AppColors.navPill,
         title: l10n.needsTitle,
         content: Text(
           nvc.needs.map((n) => n.need).join('、'),
@@ -1055,8 +1099,8 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       const SizedBox(height: AppSpacing.md),
       NVCInfoCard(
         icon: Icons.lightbulb_outline,
-        iconColor: const Color(0xFF906326),
-        iconBgColor: const Color(0xFFF9F0DB),
+        iconColor: AppColors.proTextStrong,
+        iconBgColor: AppColors.accentLight,
         title: l10n.actionIdeas,
         content: NVCActionTipsContent(
           text: insight,
@@ -1173,7 +1217,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               label: Text(
                 l10n.sarahFollowUpAction,
                 style: AppTypography.buttonMedium.copyWith(
-                  fontSize: 13,
+                  fontSize: 14,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -1195,7 +1239,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               label: Text(
                 l10n.sarahBreathingAction,
                 style: AppTypography.buttonMedium.copyWith(
-                  fontSize: 13,
+                  fontSize: 14,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -1240,137 +1284,242 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
 
   Widget _buildFollowUpPanel(AppLocalizations l10n) {
     final completedRounds = _followUpExchanges.length >= 2;
+    final hasInput = _followUpController.text.trim().isNotEmpty;
+    final isFocused = _followUpFocusNode.hasFocus;
+    final copy = JournalCopy.of(context);
+    final quickPrompts = [
+      copy.text('其实我最在意的是…'),
+      copy.text('我只是想有人听我说'),
+      copy.text('我该怎么开口比较好'),
+    ];
+    final currentRound = (_followUpExchanges.length + 1).clamp(1, 2);
 
     return Container(
       key: const ValueKey('sarah-followup-panel'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFDF8),
-        borderRadius: BorderRadius.circular(18),
+        color: AppColors.bgCard,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.borderLight, width: 0.9),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (int i = 0; i < _followUpExchanges.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                decoration: BoxDecoration(
-                  color: AppColors.navPill,
-                  borderRadius: BorderRadius.circular(14),
+          // 顶部极简状态头：轮次指示 + 轻巧收起
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  color: AppColors.accent,
+                  shape: BoxShape.circle,
                 ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
                 child: Text(
-                  _followUpExchanges[i].userText,
-                  style: AppTypography.bodySecondary.copyWith(
-                    fontSize: 14,
-                    color: AppColors.warmInk,
+                  completedRounds
+                      ? l10n.sarahFollowUpAction
+                      : '${l10n.sarahFollowUpAction} · $currentRound/2',
+                  style: AppTypography.recordsMeta.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: AppColors.bgCardSecondary,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFFECC6BA).withValues(alpha: 0.65),
-                  width: 0.8,
+              InkWell(
+                onTap: () {
+                  _followUpFocusNode.unfocus();
+                  setState(() => _followUpExpanded = false);
+                },
+                borderRadius: BorderRadius.circular(999),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.keyboard_arrow_up_rounded,
+                    size: 18,
+                    color: AppColors.textTertiary,
+                  ),
                 ),
               ),
-              child: Text(
-                _followUpExchanges[i].sarahReply,
-                style: AppTypography.detailBody.copyWith(
-                  fontSize: 14,
-                  height: 1.65,
-                  color: AppColors.warmInk,
-                ),
-              ),
+            ],
+          ),
+          if (_followUpExchanges.isEmpty &&
+              _pendingFollowUpUserText == null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: quickPrompts
+                  .map(
+                    (prompt) => GestureDetector(
+                      onTap: () {
+                        AppHaptics.selection();
+                        _followUpController.text = prompt;
+                        _followUpController.selection =
+                            TextSelection.collapsed(offset: prompt.length);
+                        _followUpFocusNode.requestFocus();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.bgCardSecondary,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppColors.borderLight,
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          prompt,
+                          style: AppTypography.tagLabel.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
+          ],
+          for (int i = 0; i < _followUpExchanges.length; i++) ...[
+            const SizedBox(height: 12),
+            _buildUserFollowUpBubble(_followUpExchanges[i].userText),
+            const SizedBox(height: 10),
+            _buildSarahFollowUpBubble(_followUpExchanges[i].sarahReply),
+          ],
+          if (_pendingFollowUpUserText != null) ...[
+            const SizedBox(height: 12),
+            _buildUserFollowUpBubble(_pendingFollowUpUserText!),
           ],
           if (_sendingFollowUp) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.sarahReadingTitle,
-                    style: AppTypography.recordsMeta.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (!completedRounds) ...[
-            if (_followUpExchanges.isNotEmpty) const SizedBox(height: 12),
             Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: AppColors.bgPrimary,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.borderLight),
+                border: Border.all(color: AppColors.borderLight, width: 0.8),
               ),
-              padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
               child: Row(
+                children: [
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.sarahReadingTitle,
+                      style: AppTypography.recordsMeta.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (!completedRounds) ...[
+            const SizedBox(height: 14),
+            AnimatedContainer(
+              duration:
+                  AppMotion.of(context, const Duration(milliseconds: 180)),
+              curve: AppMotion.curve,
+              decoration: BoxDecoration(
+                color: AppColors.bgPrimary,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: isFocused
+                      ? AppColors.primary.withValues(alpha: 0.55)
+                      : AppColors.border,
+                  width: isFocused ? 1.2 : 0.9,
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: TextField(
                       key: const ValueKey('sarah-followup-input'),
                       controller: _followUpController,
+                      focusNode: _followUpFocusNode,
                       minLines: 1,
-                      maxLines: 3,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      scrollPadding: const EdgeInsets.only(bottom: 120),
                       style: AppTypography.bodySecondary.copyWith(
                         fontSize: 14,
+                        height: 1.5,
                         color: AppColors.warmInk,
                       ),
                       decoration: InputDecoration(
+                        filled: false,
+                        fillColor: Colors.transparent,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                        ),
                         isDense: true,
                         hintText: l10n.sarahFollowUpHint,
                         hintStyle: AppTypography.bodySecondary.copyWith(
-                          fontSize: 13,
-                          color: AppColors.textMuted,
+                          fontSize: 14,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                       onSubmitted: (_) => _submitFollowUp(),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  TextButton(
-                    key: const ValueKey('sarah-followup-send-button'),
-                    onPressed: _sendingFollowUp ? null : _submitFollowUp,
-                    style: TextButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(56, 36),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      l10n.sarahFollowUpSend,
-                      style: AppTypography.chipLabel.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Tooltip(
+                      message: l10n.sarahFollowUpSend,
+                      child: Material(
+                        key: const ValueKey('sarah-followup-send-button'),
+                        color: _sendingFollowUp
+                            ? AppColors.primary.withValues(alpha: 0.7)
+                            : hasInput
+                                ? AppColors.primary
+                                : AppColors.borderLight,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _sendingFollowUp ? null : _submitFollowUp,
+                          child: SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Center(
+                              child: _sendingFollowUp
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.arrow_upward_rounded,
+                                      size: 20,
+                                      color: hasInput
+                                          ? Colors.white
+                                          : AppColors.textTertiary,
+                                    ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1378,17 +1527,87 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               ),
             ),
           ] else ...[
-            const SizedBox(height: 12),
-            Text(
-              l10n.sarahFollowUpRoundDone,
-              textAlign: TextAlign.center,
-              style: AppTypography.recordsMeta.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: 12,
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.bgCardSecondary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                l10n.sarahFollowUpRoundDone,
+                textAlign: TextAlign.center,
+                style: AppTypography.recordsMeta.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildUserFollowUpBubble(String text) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: const BoxDecoration(
+            color: AppColors.navPill,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(16),
+              topRight: Radius.circular(16),
+              bottomLeft: Radius.circular(16),
+              bottomRight: Radius.circular(4),
+            ),
+          ),
+          child: Text(
+            text,
+            style: AppTypography.bodySecondary.copyWith(
+              fontSize: 14,
+              height: 1.55,
+              color: AppColors.warmInk,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSarahFollowUpBubble(String text) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.bgPrimary,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.borderLight,
+          width: 0.8,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 3, color: AppColors.accent),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(13, 12, 14, 12),
+                child: Text(
+                  text,
+                  style: AppTypography.detailBody.copyWith(
+                    fontSize: 16,
+                    height: 1.65,
+                    color: AppColors.warmInk,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1399,7 +1618,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
       Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFFDF8),
+          color: AppColors.bgCard,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: AppColors.borderLight, width: 0.9),
         ),
@@ -1418,7 +1637,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                     l10n.sarahAskResponseTitle,
                     style: AppTypography.sectionTitle.copyWith(
                       color: AppColors.warmInk,
-                      fontSize: 15,
+                      fontSize: 16,
                       height: 1.45,
                     ),
                   ),
@@ -1575,47 +1794,52 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               icon: const Icon(
                 Icons.delete_outline,
                 size: 22,
-                color: Color(0xFFB14E43),
+                color: AppColors.danger,
               ),
               tooltip: l10n.actionDelete,
             ),
           ],
         ),
-        bottomNavigationBar: Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: AppColors.bgPrimary,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, -2),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                key: const ValueKey('record-detail-done-button'),
-                onPressed: _saveAndClose,
-                style: TextButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(28),
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+            ? null
+            : Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: AppColors.bgPrimary,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, -2),
+                    ),
+                  ],
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: TextButton(
+                      key: const ValueKey('record-detail-done-button'),
+                      onPressed: _saveAndClose,
+                      style: TextButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        padding:
+                            const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                      ),
+                      child: Text(
+                        l10n.actionDone,
+                        style: AppTypography.buttonLarge,
+                      ),
+                    ),
                   ),
                 ),
-                child: Text(
-                  l10n.actionDone,
-                  style: AppTypography.buttonLarge,
-                ),
               ),
-            ),
-          ),
-        ),
         body: SingleChildScrollView(
+          controller: _scrollController,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
           physics: const BouncingScrollPhysics(),
           child: Column(
@@ -1641,7 +1865,6 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                 ..._buildSarahResponseStream(l10n, nvc)
               else ...[
                 ..._buildUnanalyzedSection(l10n),
-                PatternChips(current: _buildDraftRecord()),
               ],
             ],
           ),
@@ -1724,7 +1947,13 @@ class _SarahBreathingSheetState extends State<_SarahBreathingSheet> {
             l10n.sarahBreathingTitle,
             style: AppTypography.modalTitle,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 14),
+          const SarahAvatar(
+            pose: SarahPose.breathing,
+            size: 68,
+            animate: true,
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: 168,
             height: 168,
@@ -1750,7 +1979,7 @@ class _SarahBreathingSheetState extends State<_SarahBreathingSheet> {
                   child: Text(
                     isDone ? '✓' : '${remaining}s',
                     style: AppTypography.pageTitle.copyWith(
-                      fontSize: 24,
+                      fontSize: 22,
                       color: AppColors.primaryDark,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),

@@ -230,7 +230,7 @@ class _AboutScreenState extends State<AboutScreen> {
               style: AppTypography.pageMeta.copyWith(
                 color: isEmpty ? AppColors.textMuted : AppColors.textPrimary,
                 fontFamily: isEmpty ? null : 'Courier',
-                fontSize: 13,
+                fontSize: 14,
               ),
             ),
           if (!isEmpty) ...[

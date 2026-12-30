@@ -52,6 +52,7 @@ import '../services/ocean_account_cache_service.dart';
 import '../services/ocean_account_service.dart';
 import '../services/ocean_installation_service.dart';
 import '../services/pro_subscription_service.dart';
+import '../services/home_backdrop_service.dart';
 import '../services/sarah_companion_service.dart';
 import '../../presentation/bloc/audio/audio_bloc.dart';
 import '../../presentation/bloc/record/record_bloc.dart';
@@ -276,6 +277,13 @@ Future<void> configureDependencies() async {
       authService: getIt<AIAuthService>(),
       proService: getIt<ProSubscriptionService>(),
       oceanApi: getIt<OceanApiClient>(),
+    ),
+  );
+
+  getIt.registerLazySingleton<HomeBackdropService>(
+    () => HomeBackdropService(
+      database: getIt<HiveDatabase>(),
+      proService: getIt<ProSubscriptionService>(),
     ),
   );
 

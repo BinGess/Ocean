@@ -230,13 +230,13 @@ class SarahAboutScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF9C8260).withValues(alpha: 0.09),
+            color: AppColors.textSecondary.withValues(alpha: 0.08),
             blurRadius: 14,
             offset: const Offset(0, 4),
             spreadRadius: -2,
           ),
           BoxShadow(
-            color: const Color(0xFF9C8260).withValues(alpha: 0.05),
+            color: AppColors.textSecondary.withValues(alpha: 0.04),
             blurRadius: 4,
             offset: const Offset(0, 1),
           ),
@@ -413,7 +413,7 @@ class SarahAboutScreen extends StatelessWidget {
           const Text(
             'Stay with you',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               color: _AboutColors.muted,
               fontStyle: FontStyle.italic,
               fontFamily: AppTypography.serifFamily,
@@ -435,9 +435,9 @@ class _AboutColors {
   static const body = AppColors.textSecondary;
   static const gold = AppColors.proTextStrong;
   static const goldTint = AppColors.proBg;
-  static const muted = Color(0xFFA18E6B);
-  static const divider = Color(0xFFD9CDBB);
-  static const terracotta = Color(0xFFB85C45);
-  static const rose = Color(0xFFC2706A);
-  static const amber = Color(0xFFB8832A);
+  static const muted = AppColors.textTertiary;
+  static const divider = AppColors.divider;
+  static const terracotta = AppColors.primary;
+  static const rose = AppColors.proTextStrong;
+  static const amber = AppColors.accent;
 }

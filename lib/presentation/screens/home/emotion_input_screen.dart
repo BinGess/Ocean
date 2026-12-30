@@ -702,7 +702,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
                     ),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFFDF9),
+                        color: AppColors.bgCard,
                         borderRadius: BorderRadius.circular(22),
                         border: Border.all(
                           color: isRecording
@@ -1031,7 +1031,7 @@ class _EmotionInputScreenState extends State<EmotionInputScreen>
                   Text(
                     _formatRecordingDuration(audioState.duration),
                     style: AppTypography.bodySecondary.copyWith(
-                      fontSize: 13,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppColors.warmInk,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -1282,7 +1282,7 @@ class _JournalPaperPainter extends CustomPainter {
 
     // 2. 与 TextField 行高严丝合缝的横格信纸线
     final linePaint = Paint()
-      ..color = const Color(0xFFC9BFB0).withValues(alpha: 0.32)
+      ..color = AppColors.border.withValues(alpha: 0.32)
       ..strokeWidth = 0.75;
 
     final firstLineY = topPadding + lineHeight - 1.5;
@@ -1306,7 +1306,7 @@ class _JournalPaperPainter extends CustomPainter {
 
     // 4. 确定性纸纤维微粒，让纯白底产生手工棉纸肌理
     final grainPaint = Paint()
-      ..color = const Color(0xFF9C8B74).withValues(alpha: 0.045)
+      ..color = AppColors.textTertiary.withValues(alpha: 0.045)
       ..style = PaintingStyle.fill;
     const cell = 36.0;
     int seed = 17;

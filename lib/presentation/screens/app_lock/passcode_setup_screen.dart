@@ -251,7 +251,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
         Text(
           _title,
           style: const TextStyle(
-            fontSize: 24,
+            fontSize: 22,
             fontWeight: FontWeight.w600,
             color: AppColors.textPrimary,
           ),
@@ -262,7 +262,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
         Text(
           _subtitle,
           style: const TextStyle(
-            fontSize: 15,
+            fontSize: 14,
             color: AppColors.textTertiary,
           ),
         ),
@@ -351,7 +351,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
                     ? 'Enable $biometricName?'
                     : JournalCopy.of(context).text("启用 {0}？", [biometricName]),
                 style: const TextStyle(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
                 ),
@@ -366,7 +366,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
                         "使用 {0} 可以更快速地解锁瞬记，\n同时保持高度安全性。", [biometricName]),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   color: AppColors.textTertiary,
                   height: 1.5,
                 ),
@@ -408,7 +408,7 @@ class _PasscodeSetupScreenState extends State<PasscodeSetupScreen> {
                 child: Text(
                   AppLocalizations.resolve(context).lockLater,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 14,
                     color: AppColors.textTertiary,
                   ),
                 ),

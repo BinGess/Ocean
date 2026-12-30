@@ -477,11 +477,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
                           color: AppColors.primary,
                           backgroundColor: AppColors.bgCard,
                           child: ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(
+                            padding: EdgeInsets.fromLTRB(
                               AppSpacing.xl,
                               AppSpacing.sm,
                               AppSpacing.xl,
-                              AppSpacing.xxl,
+                              AppSpacing.xxl +
+                                  MediaQuery.paddingOf(context).bottom,
                             ),
                             itemCount: dateRange.length,
                             itemBuilder: (context, index) {
@@ -637,9 +638,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final aiMoodWord = dailySummary?.moodWord.trim() ?? '';
     final summaryText = dailySummary?.oneSentence.trim() ?? '';
 
-    final title = aiMoodWord.isEmpty || aiMoodWord == displayMoodLabel
-        ? displayMoodLabel
-        : '$displayMoodLabel · $aiMoodWord';
+    final title =
+        (aiMoodWord.isNotEmpty && dailySummary?.userOverridden != true)
+            ? aiMoodWord
+            : displayMoodLabel;
     final hasNote = summaryText.isNotEmpty;
     final noteExpanded = hasNote && _isNoteExpanded(date, isFirst: isFirst);
     final now = DateTime.now();
@@ -654,7 +656,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Material(
-        color: const Color(0xFFFFFDF8),
+        color: AppColors.bgCard,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: const BorderSide(

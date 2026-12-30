@@ -106,7 +106,6 @@ class _NVCAnalyzingModalState extends State<NVCAnalyzingModal>
                 textAlign: TextAlign.center,
                 style: AppTypography.modalTitle.copyWith(
                   color: AppColors.warmInk,
-                  fontSize: 20,
                 ),
               ),
               const SizedBox(height: 8),

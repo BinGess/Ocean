@@ -421,7 +421,7 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
             const SizedBox(width: 8),
             const Icon(
               Icons.chevron_right,
-              color: Color(0xFFB8ADA0),
+              color: AppColors.textTertiary,
               size: 20,
             ),
           ],
@@ -455,7 +455,7 @@ class _AutoLockDurationPicker extends StatelessWidget {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: const Color(0xFFD4C4B0),
+              color: AppColors.border,
               borderRadius: BorderRadius.circular(2),
             ),
           ),

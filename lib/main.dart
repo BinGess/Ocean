@@ -16,6 +16,7 @@ import 'core/theme/app_typography.dart';
 import 'core/di/injection.dart';
 import 'core/services/app_lock_service.dart';
 import 'core/services/app_entry_flow.dart';
+import 'core/services/home_backdrop_service.dart';
 import 'core/services/icloud_sync_service.dart';
 import 'core/services/ocean_account_service.dart';
 import 'core/services/ocean_record_ownership_service.dart';
@@ -39,6 +40,7 @@ import 'presentation/screens/onboarding/nvc_onboarding_screen.dart';
 import 'presentation/screens/app_lock/lock_screen.dart';
 import 'presentation/screens/account/account_entry_screen.dart';
 import 'presentation/widgets/session_expiry_notice.dart';
+import 'presentation/widgets/liquid_glass.dart';
 import 'presentation/widgets/app_lock/privacy_blur_overlay.dart';
 import 'data/datasources/local/hive_database.dart';
 
@@ -618,7 +620,10 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    final backdropService = HomeBackdropService.resolve();
+
     return Scaffold(
+      extendBody: true,
       // Only paint the selected tab. An outgoing opacity animation would
       // freeze at its last visible frame when its tickers are disabled.
       body: Stack(fit: StackFit.expand, children: [
@@ -633,84 +638,100 @@ class _MainNavigationState extends State<MainNavigation> {
         if (widget.onSignIn != null)
           Align(
               alignment: Alignment.bottomCenter,
-              child: SessionExpiryPrompt(
-                account: getIt<OceanAccountDataRefreshService>(),
-                onSignIn: widget.onSignIn!,
+              child: SafeArea(
+                top: false,
+                child: SessionExpiryPrompt(
+                  account: getIt<OceanAccountDataRefreshService>(),
+                  onSignIn: widget.onSignIn!,
+                ),
               )),
       ]),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.bgCard,
-          border: const Border(
-            top: BorderSide(
-              color: AppColors.borderLight,
-              width: 0.7,
+      bottomNavigationBar: ListenableBuilder(
+        listenable: backdropService,
+        builder: (context, _) {
+          final l10n = AppLocalizations.of(context)!;
+          final isDarkGlass =
+              _currentIndex == 1 && backdropService.resolveTheme().isDark;
+          final rawBottomInset = MediaQuery.paddingOf(context).bottom;
+          // 悬浮液态玻璃胶囊贴合底部安全区：既完全避开 Home Indicator，
+          // 又让首页湖面与列表内容从胶囊四周与下方自然透出。
+          final bottomInset = rawBottomInset > 0
+              ? (rawBottomInset - 14).clamp(12.0, 22.0)
+              : 12.0;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(18, 0, 18, bottomInset),
+            child: Align(
+              heightFactor: 1,
+              alignment: Alignment.bottomCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: LiquidGlassSurface(
+                  dark: isDarkGlass,
+                  borderRadius: BorderRadius.circular(32),
+                  blurSigma: 24,
+                  opacity: isDarkGlass ? 0.56 : 0.72,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 54),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Expanded(
+                            child: _buildNavItem(
+                              index: 0,
+                              icon: Icons.menu_book_outlined,
+                              activeIcon: Icons.menu_book_rounded,
+                              label: l10n.navRecords,
+                              darkGlass: isDarkGlass,
+                            ),
+                          ),
+                          Expanded(
+                            child: _buildNavItem(
+                              index: 1,
+                              icon: Icons.waves_outlined,
+                              activeIcon: Icons.waves_rounded,
+                              label: l10n.navHome,
+                              darkGlass: isDarkGlass,
+                            ),
+                          ),
+                          Expanded(
+                            child: BlocBuilder<SarahBloc, SarahState>(
+                              buildWhen: (previous, current) =>
+                                  previous.unreadCount != current.unreadCount,
+                              builder: (context, state) {
+                                return _buildNavItem(
+                                  index: 2,
+                                  icon: Icons.mail_outline_rounded,
+                                  activeIcon: Icons.mail_rounded,
+                                  label: l10n.navInsights,
+                                  showBadge: state.unreadCount > 0,
+                                  darkGlass: isDarkGlass,
+                                );
+                              },
+                            ),
+                          ),
+                          Expanded(
+                            child: _buildNavItem(
+                              index: 3,
+                              icon: Icons.person_outline,
+                              activeIcon: Icons.person,
+                              label: l10n.navMe,
+                              darkGlass: isDarkGlass,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.textSecondary.withValues(alpha: 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, -1),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 70),
-            child: Builder(
-              builder: (context) {
-                final l10n = AppLocalizations.of(context)!;
-                return IntrinsicHeight(
-                    child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Expanded(
-                      child: _buildNavItem(
-                        index: 0,
-                        icon: Icons.menu_book_outlined,
-                        activeIcon: Icons.menu_book_rounded,
-                        label: l10n.navRecords,
-                      ),
-                    ),
-                    Expanded(
-                      child: _buildNavItem(
-                        index: 1,
-                        icon: Icons.waves_outlined,
-                        activeIcon: Icons.waves_rounded,
-                        label: l10n.navHome,
-                      ),
-                    ),
-                    Expanded(
-                      child: BlocBuilder<SarahBloc, SarahState>(
-                        buildWhen: (previous, current) =>
-                            previous.unreadCount != current.unreadCount,
-                        builder: (context, state) {
-                          return _buildNavItem(
-                            index: 2,
-                            icon: Icons.mail_outline_rounded,
-                            activeIcon: Icons.mail_rounded,
-                            label: l10n.navInsights,
-                            showBadge: state.unreadCount > 0,
-                          );
-                        },
-                      ),
-                    ),
-                    Expanded(
-                      child: _buildNavItem(
-                        index: 3,
-                        icon: Icons.person_outline,
-                        activeIcon: Icons.person,
-                        label: l10n.navMe,
-                      ),
-                    ),
-                  ],
-                ));
-              },
-            ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -721,9 +742,15 @@ class _MainNavigationState extends State<MainNavigation> {
     required IconData activeIcon,
     required String label,
     bool showBadge = false,
+    bool darkGlass = false,
   }) {
     final isActive = _currentIndex == index;
-    final color = isActive ? AppColors.primaryDark : AppColors.navInactive;
+    final color = darkGlass
+        ? (isActive ? const Color(0xFFF6F1E7) : const Color(0xFFAEC1D4))
+        : (isActive ? AppColors.primaryDark : AppColors.navInactive);
+    final pillColor = darkGlass
+        ? Colors.white.withValues(alpha: 0.16)
+        : AppColors.primary.withValues(alpha: 0.12);
     final animDuration =
         AppMotion.of(context, const Duration(milliseconds: 180));
 
@@ -734,7 +761,7 @@ class _MainNavigationState extends State<MainNavigation> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           onTap: () {
             if (_currentIndex == index) return;
             AppHaptics.selection();
@@ -744,9 +771,15 @@ class _MainNavigationState extends State<MainNavigation> {
               setState(() => _currentIndex = index);
             }
           },
-          child: Container(
+          child: AnimatedContainer(
+            duration: animDuration,
+            curve: AppMotion.curve,
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 3),
+            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+            decoration: BoxDecoration(
+              color: isActive ? pillColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(24),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -754,31 +787,21 @@ class _MainNavigationState extends State<MainNavigation> {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    AnimatedContainer(
-                        duration: animDuration,
-                        curve: AppMotion.curve,
-                        width: 52,
-                        height: 30,
-                        decoration: BoxDecoration(
-                            color: isActive
-                                ? AppColors.navPill
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(18)),
-                        child: AnimatedSwitcher(
-                          duration: animDuration,
-                          switchInCurve: AppMotion.curve,
-                          switchOutCurve: AppMotion.curve,
-                          child: Icon(
-                            isActive ? activeIcon : icon,
-                            key: ValueKey(isActive),
-                            size: 23,
-                            color: color,
-                          ),
-                        )),
+                    AnimatedSwitcher(
+                      duration: animDuration,
+                      switchInCurve: AppMotion.curve,
+                      switchOutCurve: AppMotion.curve,
+                      child: Icon(
+                        isActive ? activeIcon : icon,
+                        key: ValueKey(isActive),
+                        size: 22,
+                        color: color,
+                      ),
+                    ),
                     if (showBadge)
                       Positioned(
-                        top: 0,
-                        right: 6,
+                        top: -1,
+                        right: -5,
                         child: Container(
                           width: 8,
                           height: 8,
@@ -790,9 +813,11 @@ class _MainNavigationState extends State<MainNavigation> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: AppTypography.navLabel.copyWith(
                     color: color,

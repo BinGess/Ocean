@@ -257,8 +257,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
     final result = await _showEditDialog(
       title: JournalCopy.of(context).text("编辑事实观察"),
       initialValue: _observation,
-      iconColor: const Color(0xFF42736A),
-      iconBgColor: const Color(0xFFE6F1ED),
+      iconColor: AppColors.primary,
+      iconBgColor: AppColors.navPill,
       icon: Icons.remove_red_eye_outlined,
     );
     if (result != null) {
@@ -270,8 +270,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
     final result = await _showEditDialog(
       title: JournalCopy.of(context).text("编辑行动建议"),
       initialValue: _insight,
-      iconColor: const Color(0xFF906326),
-      iconBgColor: const Color(0xFFF9F0DB),
+      iconColor: AppColors.proTextStrong,
+      iconBgColor: AppColors.accentLight,
       icon: Icons.lightbulb_outline,
     );
     if (result != null) {
@@ -284,8 +284,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
       title: JournalCopy.of(context).text("编辑我的感受"),
       initialTags: _feelings.map((f) => f.feeling).toList(),
       suggestions: ['焦虑', '开心', '平静', '愤怒', '悲伤', '好奇', '思考', '感激', '疲惫', '兴奋'],
-      iconColor: const Color(0xFFA35C2A),
-      iconBgColor: const Color(0xFFFAEDDB),
+      iconColor: AppColors.proTextStrong,
+      iconBgColor: AppColors.accentLight,
       icon: Icons.favorite,
     );
     if (result != null) {
@@ -305,8 +305,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
     final result = await _showEditDialog(
       title: JournalCopy.of(context).text("编辑我的需要"),
       initialValue: currentNeeds,
-      iconColor: const Color(0xFF42736A),
-      iconBgColor: const Color(0xFFE6F1ED),
+      iconColor: AppColors.primary,
+      iconBgColor: AppColors.navPill,
       icon: Icons.spa_outlined,
     );
     if (result != null && result.isNotEmpty) {
@@ -401,9 +401,9 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                       ),
                       child: Text(
                         AppLocalizations.resolve(context).cancel,
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: Colors.grey[700],
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -423,7 +423,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                       child: Text(
                         AppLocalizations.resolve(context).actionDone,
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                         ),
@@ -638,7 +638,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                 color: AppColors.bgPrimary,
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF5D4E3C).withValues(alpha: 0.06),
+                    color: AppColors.textSecondary.withValues(alpha: 0.06),
                     blurRadius: 14,
                     offset: const Offset(0, -4),
                   ),
@@ -664,7 +664,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                         child: Text(
                           AppLocalizations.resolve(context).cancel,
                           style: const TextStyle(
-                            fontSize: 17,
+                            fontSize: 16,
                             color: AppColors.textSecondary,
                             fontWeight: FontWeight.w500,
                           ),
@@ -686,7 +686,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                         child: Text(
                           AppLocalizations.resolve(context).actionDone,
                           style: const TextStyle(
-                            fontSize: 17,
+                            fontSize: 16,
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
                           ),
@@ -709,8 +709,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
       children: [
         NVCInfoCard(
           icon: Icons.remove_red_eye_outlined,
-          iconColor: const Color(0xFF4CAF50),
-          iconBgColor: const Color(0xFFE8F5E9),
+          iconColor: AppColors.primary,
+          iconBgColor: AppColors.navPill,
           title: AppLocalizations.resolve(context).observationTitle,
           content: Text(
             _observation,
@@ -721,8 +721,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
         const SizedBox(height: 12),
         NVCInfoCard(
           icon: Icons.favorite,
-          iconColor: const Color(0xFFFF9500),
-          iconBgColor: const Color(0xFFFFF4E6),
+          iconColor: AppColors.proTextStrong,
+          iconBgColor: AppColors.accentLight,
           title: AppLocalizations.resolve(context).feelingsTitle,
           content: Wrap(
             spacing: 8,
@@ -743,7 +743,7 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
                       f.feeling,
                       style: const TextStyle(
                         color: AppColors.textPrimary,
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -756,8 +756,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
         const SizedBox(height: 12),
         NVCInfoCard(
           icon: Icons.spa_outlined,
-          iconColor: const Color(0xFF34C759),
-          iconBgColor: const Color(0xFFE8F5E9),
+          iconColor: AppColors.primary,
+          iconBgColor: AppColors.navPill,
           title: AppLocalizations.resolve(context).needsTitle,
           content: Text(
             _needs.map((n) => n.need).join('、'),
@@ -768,8 +768,8 @@ class _NVCConfirmationModalState extends State<NVCConfirmationModal> {
         const SizedBox(height: 12),
         NVCInfoCard(
           icon: Icons.lightbulb_outline,
-          iconColor: const Color(0xFFFFB300),
-          iconBgColor: const Color(0xFFFFF8E1),
+          iconColor: AppColors.proTextStrong,
+          iconBgColor: AppColors.accentLight,
           title: (AppLocalizations.of(context) ??
                   AppLocalizations(Localizations.localeOf(context)))
               .actionIdeas,
@@ -925,7 +925,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
         constraints: const BoxConstraints(maxHeight: 600),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFFF5F5F5),
+          color: AppColors.bgPrimary,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
@@ -948,7 +948,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                   child: Text(
                     widget.title,
                     style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: 18,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -985,7 +985,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                           Text(
                             JournalCopy.of(context).text(tag),
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12,
                               color: widget.iconColor,
                               fontWeight: FontWeight.w500,
                             ),
@@ -1016,9 +1016,9 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                   children: [
                     Text(
                       JournalCopy.of(context).text("建议标签"),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[600],
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textTertiary,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1036,22 +1036,22 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? widget.iconBgColor
-                                  : Colors.white,
+                                  : AppColors.bgCard,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: isSelected
                                     ? widget.iconColor
-                                    : const Color(0xFFE0E0E0),
+                                    : AppColors.borderLight,
                                 width: 1,
                               ),
                             ),
                             child: Text(
                               JournalCopy.of(context).text(tag),
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12,
                                 color: isSelected
                                     ? widget.iconColor
-                                    : const Color(0xFF4A4A4A),
+                                    : AppColors.textSecondary,
                                 fontWeight: isSelected
                                     ? FontWeight.w600
                                     : FontWeight.w500,
@@ -1073,9 +1073,9 @@ class _TagEditDialogState extends State<_TagEditDialog> {
               alignment: Alignment.centerLeft,
               child: Text(
                 JournalCopy.of(context).text("自定义标签"),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey[600],
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textTertiary,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -1086,10 +1086,10 @@ class _TagEditDialogState extends State<_TagEditDialog> {
             // 自定义输入框
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.bgCard,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: const Color(0xFFE8E8E8),
+                  color: AppColors.borderLight,
                   width: 1,
                 ),
                 boxShadow: [
@@ -1106,8 +1106,8 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                     child: TextField(
                       controller: _customTagController,
                       style: const TextStyle(
-                        fontSize: 15,
-                        color: Color(0xFF4A4A4A),
+                        fontSize: 14,
+                        color: AppColors.warmInk,
                         fontWeight: FontWeight.w500,
                       ),
                       decoration: InputDecoration(
@@ -1164,9 +1164,9 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                     ),
                     child: Text(
                       AppLocalizations.resolve(context).cancel,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: Colors.grey[700],
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textSecondary,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1186,7 +1186,7 @@ class _TagEditDialogState extends State<_TagEditDialog> {
                     child: Text(
                       AppLocalizations.resolve(context).actionDone,
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 14,
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
                       ),

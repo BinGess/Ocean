@@ -682,7 +682,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
                   Text(
                     analysis.title,
                     style: AppTypography.pageTitle.copyWith(
-                      fontSize: 24,
+                      fontSize: 22,
                       color: AppColors.textPrimary,
                       letterSpacing: 0,
                     ),
@@ -806,7 +806,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const SarahAvatar(
-            pose: SarahPose.reading,
+            pose: SarahPose.thinking,
             size: 72,
             animate: true,
           ),
@@ -816,7 +816,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
             key: const ValueKey('deep-analysis-loading-state'),
             textAlign: TextAlign.center,
             style: AppTypography.sectionTitle.copyWith(
-              fontSize: 15,
+              fontSize: 16,
               color: AppColors.textSecondary,
             ),
           ),
@@ -825,7 +825,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
             JournalCopy.of(context).text("分析完成后，结果会出现在这里"),
             textAlign: TextAlign.center,
             style: AppTypography.sectionSubtle.copyWith(
-              fontSize: 13,
+              fontSize: 12,
               color: AppColors.textMuted,
             ),
           ),
@@ -1045,7 +1045,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
           Text(
             emotion.name,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
@@ -1168,7 +1168,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
           Text(
             analysis.groundedUnderstanding,
             style: AppTypography.bodyPrimary.copyWith(
-              fontSize: 15,
+              fontSize: 16,
               height: 1.68,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
@@ -1239,7 +1239,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
                 child: Text(
                   _actionDone ? doneLabel : actionLabel,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: _actionDone ? _faceAccentDeepColor : Colors.white,
                   ),
@@ -1336,7 +1336,7 @@ class _DeeperSupportScreenState extends State<DeeperSupportScreen> {
           Text(
             title,
             style: AppTypography.sectionTitle.copyWith(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
